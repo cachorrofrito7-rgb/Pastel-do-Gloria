@@ -310,6 +310,9 @@
       enderecoFormatado: ""
     };
 
+    let ultimaAssinaturaCardapio = "";
+    let verificandoAtualizacao = false;
+
     function getQtd(id) {
       const c = carrinho[id] || {};
       return {
@@ -332,13 +335,14 @@
     }
 
     function normalizarProduto(p) {
+      const disponivel = p.disponivel !== undefined ? Boolean(p.disponivel) : (p.ativo !== undefined ? Boolean(p.ativo) : true);
       return {
         id: String(p.id),
         categoria: normalizarCategoria(p.categoria),
         nome: p.nome || "Item",
         descricao: p.descricao || "",
         imagem: p.imagem || "",
-        ativo: p.ativo !== undefined ? Boolean(p.ativo) : true,
+        ativo: disponivel,
         precoUnico: p.precoUnico !== undefined ? Number(p.precoUnico) : null,
         tamanhos: p.tamanhos ? {
           pequeno: p.tamanhos.pequeno !== undefined ? Number(p.tamanhos.pequeno) : null,
@@ -346,6 +350,29 @@
           big: p.tamanhos.big !== undefined ? Number(p.tamanhos.big) : null
         } : null
       };
+    }
+
+    function gerarAssinaturaCardapio(listaProdutos, infoLoja) {
+      return JSON.stringify({
+        produtos: listaProdutos.map(p => ({
+          id: p.id,
+          categoria: p.categoria,
+          nome: p.nome,
+          descricao: p.descricao,
+          imagem: p.imagem,
+          ativo: p.ativo,
+          precoUnico: p.precoUnico,
+          tamanhos: p.tamanhos
+        })),
+        loja: {
+          nome: infoLoja.nome,
+          whatsapp: infoLoja.whatsapp,
+          raioMaximoKm: infoLoja.raioMaximoKm,
+          tempoEntrega: infoLoja.tempoEntrega,
+          entregaAtiva: infoLoja.entregaAtiva,
+          tarifaKm: infoLoja.tarifaKm
+        }
+      });
     }
 
     function verificarLojaAberta(dataReferencia = new Date()) {
@@ -391,7 +418,7 @@
       document.getElementById("opcao-retirada").textContent = `Retirada no Local (${LOJA.enderecoCompleto})`;
 
       const logoEl = document.getElementById("loja-logo");
-      if (LOJA.logoArquivo) {
+      if (LOJA.logoArquivo && !logoEl.getAttribute("src")) {
         logoEl.onerror = function () { this.style.display = "none"; };
         logoEl.onload = function () { this.style.display = "block"; };
         logoEl.src = resolverImagem(LOJA.logoArquivo, "");
@@ -399,30 +426,57 @@
       atualizarStatusLoja();
     }
 
-    async function carregarCardapioBackend() {
-      if (!LOJA.apiUrl) return;
+    async function carregarCardapioBackend(opcoes = {}) {
+      const forcarRender = Boolean(opcoes.forcarRender);
+      if (!LOJA.apiUrl || verificandoAtualizacao) return;
+      verificandoAtualizacao = true;
+
       try {
         const base = LOJA.apiUrl.trim().replace(/\/+$/, "");
-        const res = await fetch(`${base}/api/cardapio`, { signal: AbortSignal.timeout(8000) });
+        const res = await fetch(`${base}/api/cardapio`, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(8000)
+        });
         if (!res.ok) return;
         const data = await res.json();
 
+        const tarifaAnterior = JSON.stringify(LOJA.tarifaKm || {});
         if (data.loja) {
           if (data.loja.nome) LOJA.nome = data.loja.nome;
           if (data.loja.whatsapp) LOJA.whatsapp = data.loja.whatsapp;
           if (data.loja.raioMaximoKm) LOJA.raioMaximoKm = Number(data.loja.raioMaximoKm);
           if (data.loja.tempoEntrega) LOJA.tempoEntrega = data.loja.tempoEntrega;
+          if (data.loja.entregaAtiva !== undefined) LOJA.entregaAtiva = Boolean(data.loja.entregaAtiva);
+          if (data.loja.tarifaKm) LOJA.tarifaKm = data.loja.tarifaKm;
         }
 
-        if (Array.isArray(data.produtos) && data.produtos.length > 0) {
-          produtos = data.produtos.filter(p => p.ativo !== false).map(normalizarProduto);
+        let proximosProdutos = produtos;
+        if (Array.isArray(data.produtos)) {
+          proximosProdutos = data.produtos
+            .map(normalizarProduto)
+            .filter(p => p.ativo !== false);
         }
 
-        aplicarDadosLoja();
-        renderizarAbas();
-        renderizarMenu();
+        const novaAssinatura = gerarAssinaturaCardapio(proximosProdutos, LOJA);
+        const mudou = novaAssinatura !== ultimaAssinaturaCardapio;
+
+        if (mudou || forcarRender) {
+          produtos = proximosProdutos;
+          ultimaAssinaturaCardapio = novaAssinatura;
+          aplicarDadosLoja();
+          renderizarAbas();
+          renderizarMenu();
+
+          const enderecoAtual = document.getElementById("cliente-endereco")?.value?.trim();
+          const ehEntrega = document.getElementById("tipo-entrega")?.value?.includes("Entrega");
+          if (ehEntrega && enderecoAtual && JSON.stringify(LOJA.tarifaKm || {}) !== tarifaAnterior) {
+            calcularEntregaAutomatica();
+          }
+        }
       } catch {
-        // Mantém fallback local
+        // Mantém fallback local sem interromper o cliente
+      } finally {
+        verificandoAtualizacao = false;
       }
     }
 
@@ -522,7 +576,7 @@
     function renderizarMenu() {
       const container = document.getElementById("menu-container");
       const cat = categorias.find(c => c.chave === categoriaAtiva) || categorias[0];
-      const itensCat = produtos.filter(p => p.categoria === cat.chave);
+      const itensCat = produtos.filter(p => p.categoria === cat.chave && p.ativo !== false);
       const padrao = criarIconePadrao(cat.emoji);
 
       const cardsHtml = itensCat.map(p => {
@@ -557,6 +611,7 @@
       let subtotal = 0;
       let totalItens = 0;
       produtos.forEach(p => {
+        if (p.ativo === false) return;
         const qtd = getQtd(p.id);
         totalItens += qtd.pequeno + qtd.medio + qtd.big + qtd.unico;
         if (p.categoria === "bebidas" || (p.precoUnico !== null && p.precoUnico !== undefined && !p.tamanhos)) {
@@ -688,6 +743,7 @@
       }
 
       produtos.forEach(p => {
+        if (p.ativo === false) return;
         const qtd = getQtd(p.id);
         if (qtd.pequeno > 0) {
           const val = Number(p.tamanhos?.pequeno || 0) * qtd.pequeno;
@@ -735,8 +791,26 @@
     aplicarDadosLoja();
     renderizarAbas();
     renderizarMenu();
-    carregarCardapioBackend();
-    setInterval(atualizarStatusLoja, 30000);
+    carregarCardapioBackend({ forcarRender: true });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        carregarCardapioBackend();
+        atualizarStatusLoja();
+      }
+    });
+
+    window.addEventListener("focus", () => {
+      carregarCardapioBackend();
+      atualizarStatusLoja();
+    });
+
+    setInterval(() => {
+      if (document.visibilityState === "visible") {
+        carregarCardapioBackend();
+      }
+      atualizarStatusLoja();
+    }, 15000);
   </script>
 </body>
 </html>
