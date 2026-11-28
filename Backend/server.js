@@ -7,6 +7,8 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3001;
 const DB_PATH = path.join(__dirname, 'db.json');
+const UPLOAD_DIR = path.join(__dirname, 'uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const ADMIN_USER = process.env.ADMIN_USER || 'gloria';
 const ADMIN_PASS = process.env.ADMIN_PASS || 'admin321';
@@ -19,7 +21,9 @@ const DEFAULT_ORIGIN = {
 };
 
 app.use(cors());
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use('/uploads', express.static(UPLOAD_DIR));
 
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
@@ -397,6 +401,52 @@ app.post('/api/auth/login', (req, res) => {
     return res.json({ token, usuario });
   }
   return res.status(401).json({ error: 'Usuário ou senha inválidos.' });
+});
+
+app.post('/api/admin/upload', requireAdmin, (req, res) => {
+  try {
+    const rawBase64 = req.body?.imagemBase64 || req.body?.imagem || '';
+    const nomeOriginal = String(req.body?.nomeArquivo || 'foto.jpg');
+
+    const match = String(rawBase64).match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) {
+      return res.status(400).json({
+        error: 'Imagem inválida. Envie uma imagem em base64 (JPEG, PNG ou WEBP).'
+      });
+    }
+
+    const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+    const buffer = Buffer.from(match[2], 'base64');
+
+    if (buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
+      return res.status(400).json({
+        error: 'Imagem vazia ou maior que 5 MB.'
+      });
+    }
+
+    const baseLimpo =
+      nomeOriginal
+        .replace(/\.[^.]+$/, '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'foto';
+
+    const nomeFinal = `${baseLimpo}-${Date.now()}.${ext}`;
+    const caminhoArquivo = path.join(UPLOAD_DIR, nomeFinal);
+
+    fs.writeFileSync(caminhoArquivo, buffer);
+
+    return res.status(201).json({
+      ok: true,
+      url: `/uploads/${nomeFinal}`,
+      arquivo: nomeFinal
+    });
+  } catch (err) {
+    console.error('Erro ao salvar upload:', err);
+    return res.status(500).json({ error: 'Erro interno ao salvar a imagem.' });
+  }
 });
 
 function responderDadosAdmin(req, res) {
