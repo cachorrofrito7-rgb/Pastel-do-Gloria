@@ -132,6 +132,30 @@
 
     .store-footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 24px; line-height: 1.6; }
 
+    .upsell-bar {
+      position: fixed; bottom: 68px; left: 0; right: 0;
+      background: #fffbeb; border-top: 2px solid var(--accent);
+      box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
+      padding: 8px 12px; z-index: 99;
+    }
+    .upsell-inner { max-width: 620px; margin: 0 auto; }
+    .upsell-header {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 800; color: #78350f; margin-bottom: 6px;
+    }
+    .upsell-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+    .upsell-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #ffffff; border: 1px solid #fcd34d; border-radius: 999px;
+      padding: 5px 10px; font-size: 12px; font-weight: 700; color: var(--text);
+      white-space: nowrap; cursor: pointer; flex-shrink: 0;
+    }
+    .upsell-chip span.preco { color: var(--primary); font-weight: 800; }
+    .upsell-chip span.qtd-badge {
+      background: var(--primary); color: #fff; border-radius: 999px;
+      padding: 1px 6px; font-size: 11px;
+    }
+
     .bottom-bar {
       position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
       padding: 12px 16px; box-shadow: 0 -3px 12px rgba(0,0,0,0.1);
@@ -212,6 +236,8 @@
       Terça-feira: Fechado • Cardápio Digital
     </div>
   </div>
+
+  <div id="cross-sell-checkout"></div>
 
   <div class="bottom-bar">
     <div class="total-box">
@@ -676,6 +702,52 @@
       `;
     }
 
+    function renderizarSugestaoAcimaEnvio() {
+      const box = document.getElementById("cross-sell-checkout");
+      if (!box) return;
+
+      const { totalItens } = calcularSubtotal();
+      const ativos = adicionais.filter(a => a.ativo !== false);
+
+      if (totalItens === 0 || ativos.length === 0) {
+        box.innerHTML = "";
+        document.body.style.paddingBottom = "95px";
+        return;
+      }
+
+      const tipoAtual = getTipoAdicionalPorCategoria(categoriaAtiva);
+      const ordenados = [...ativos].sort((a, b) => {
+        const pesoA = tipoAtual && a.tipo === tipoAtual ? 0 : 1;
+        const pesoB = tipoAtual && b.tipo === tipoAtual ? 0 : 1;
+        return pesoA - pesoB;
+      }).slice(0, 6);
+
+      const chipsHtml = ordenados.map(a => {
+        const qtd = adicionaisSelecionados[a.id] || 0;
+        const icone = a.tipo === "doce" ? "🍫" : "🧀";
+        return `
+          <button type="button" class="upsell-chip" onclick="alterarQtdAdicional('${a.id}', 1)">
+            <span>${icone} + ${a.nome}</span>
+            <span class="preco">${formatarMoeda(a.preco)}</span>
+            ${qtd > 0 ? `<span class="qtd-badge">${qtd}x</span>` : ""}
+          </button>
+        `;
+      }).join("");
+
+      box.innerHTML = `
+        <div class="upsell-bar">
+          <div class="upsell-inner">
+            <div class="upsell-header">
+              <span>✨ Que tal turbinar o pedido antes de enviar?</span>
+              <span>Toque para adicionar</span>
+            </div>
+            <div class="upsell-chips">${chipsHtml}</div>
+          </div>
+        </div>
+      `;
+      document.body.style.paddingBottom = "140px";
+    }
+
     function renderizarMenu() {
       const container = document.getElementById("menu-container");
       const cat = categorias.find(c => c.chave === categoriaAtiva) || categorias[0];
@@ -755,6 +827,8 @@
       } else {
         resumoEl.textContent = `Subtotal ${formatarMoeda(subtotal)} (Informe endereço p/ frete)`;
       }
+
+      renderizarSugestaoAcimaEnvio();
     }
 
     function aoMudarTipoEntrega() {
