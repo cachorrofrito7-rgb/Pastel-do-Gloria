@@ -12,7 +12,6 @@ const ADMIN_USER = process.env.ADMIN_USER || 'gloria';
 const ADMIN_PASS = process.env.ADMIN_PASS || 'admin321';
 const ADMIN_SECRET = process.env.ADMIN_SECRET || 'troque-esta-chave-secreta-em-producao';
 
-// Origem de referência em Porto Alegre (Glória) caso não haja coordenadas exatas
 const DEFAULT_ORIGIN = {
   lat: -30.0565,
   lng: -51.2312,
@@ -22,7 +21,6 @@ const DEFAULT_ORIGIN = {
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
 
-// Garante resposta limpa ao preflight (OPTIONS) e cabeçalhos CORS
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
@@ -314,7 +312,6 @@ function slugifyId(nome) {
   );
 }
 
-// Health check
 app.get('/', (req, res) => {
   res.json({
     ok: true,
@@ -323,7 +320,6 @@ app.get('/', (req, res) => {
   });
 });
 
-// Vitrine: retorna apenas itens/adicionais ativos + dados públicos da loja e faixas
 app.get('/api/cardapio', (req, res) => {
   const produtosAtivos = state.produtos.filter((p) => Boolean(p.ativo));
   const adicionaisAtivos = (state.adicionais || []).filter((a) => Boolean(a.ativo));
@@ -335,7 +331,6 @@ app.get('/api/cardapio', (req, res) => {
   });
 });
 
-// Cálculo de entrega até 5 km (aceita endereco OU lat/lng)
 app.post('/api/entrega/calcular', async (req, res) => {
   try {
     const { endereco, lat, lng } = req.body || {};
@@ -391,7 +386,6 @@ app.post('/api/entrega/calcular', async (req, res) => {
   }
 });
 
-// Autenticação do painel admin
 app.post('/api/auth/login', (req, res) => {
   const { usuario, senha } = req.body || {};
   if (usuario === ADMIN_USER && senha === ADMIN_PASS) {
@@ -405,7 +399,6 @@ app.post('/api/auth/login', (req, res) => {
   return res.status(401).json({ error: 'Usuário ou senha inválidos.' });
 });
 
-// Admin: lista todos os dados (produtos ativos e pausados, adicionais, entrega e loja)
 function responderDadosAdmin(req, res) {
   res.json({
     loja: state.loja,
@@ -418,7 +411,6 @@ function responderDadosAdmin(req, res) {
 app.get('/api/admin/produtos', requireAdmin, responderDadosAdmin);
 app.get('/api/admin/dados', requireAdmin, responderDadosAdmin);
 
-// Admin: salvar lista de adicionais (salgados e doces)
 app.put('/api/admin/adicionais', requireAdmin, (req, res) => {
   const lista = req.body?.adicionais;
   if (!Array.isArray(lista)) {
@@ -430,7 +422,6 @@ app.put('/api/admin/adicionais', requireAdmin, (req, res) => {
   return res.json({ ok: true, adicionais: state.adicionais });
 });
 
-// Admin: criar novo produto / combo
 app.post('/api/admin/produtos', requireAdmin, (req, res) => {
   const body = req.body || {};
   if (!body.nome || !String(body.nome).trim()) {
@@ -473,7 +464,6 @@ app.post('/api/admin/produtos', requireAdmin, (req, res) => {
   return res.status(201).json({ produto: novoProduto });
 });
 
-// Admin: editar produto / combo
 app.put('/api/admin/produtos/:id', requireAdmin, (req, res) => {
   const { id } = req.params;
   const idx = state.produtos.findIndex((p) => p.id === id);
@@ -512,7 +502,6 @@ app.put('/api/admin/produtos/:id', requireAdmin, (req, res) => {
   return res.json({ produto: atualizado });
 });
 
-// Admin: pausar / ativar item rapidamente
 app.patch('/api/admin/produtos/:id/toggle', requireAdmin, (req, res) => {
   const { id } = req.params;
   const produto = state.produtos.find((p) => p.id === id);
@@ -530,7 +519,6 @@ app.patch('/api/admin/produtos/:id/toggle', requireAdmin, (req, res) => {
   return res.json({ produto });
 });
 
-// Admin: excluir produto
 app.delete('/api/admin/produtos/:id', requireAdmin, (req, res) => {
   const { id } = req.params;
   const antes = state.produtos.length;
@@ -542,7 +530,6 @@ app.delete('/api/admin/produtos/:id', requireAdmin, (req, res) => {
   return res.json({ ok: true, id });
 });
 
-// Admin: atualizar faixas de entrega até 5 km
 app.put('/api/admin/entrega', requireAdmin, (req, res) => {
   const { faixasEntrega, raioMaximoKm } = req.body || {};
   if (!Array.isArray(faixasEntrega) || faixasEntrega.length === 0) {
@@ -577,7 +564,6 @@ app.put('/api/admin/entrega', requireAdmin, (req, res) => {
   });
 });
 
-// Admin: atualizar configurações básicas da loja
 app.put('/api/admin/loja', requireAdmin, (req, res) => {
   const body = req.body || {};
   state.loja = {
