@@ -41,6 +41,7 @@
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-save { background: #111827; color: #fff; }
     .btn-logout { background: #e5e7eb; color: #111827; }
+    .btn-upload { background: #fef3c7; color: #78350f; border: 1px solid #f59e0b; }
 
     .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .top-bar > div { flex: 1 1 220px; min-width: 0; }
@@ -115,6 +116,15 @@
     .item-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
     .item-top > strong { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 
+    .foto-upload-box {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px;
+    }
+    .foto-preview {
+      width: 56px; height: 56px; border-radius: 8px; object-fit: cover;
+      border: 1px solid #d1d5db; background: #fef3c7; flex-shrink: 0;
+    }
+    .foto-acoes { display: flex; flex-direction: column; gap: 6px; flex: 1 1 180px; min-width: 0; }
+
     .switch-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; flex-shrink: 0; }
     .switch { position: relative; display: inline-block; width: 46px; height: 25px; flex-shrink: 0; margin: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
@@ -146,7 +156,7 @@
         Entre para pausar/ativar itens e combos na hora, editar preços, tamanhos, adicionais e entrega até 5 km.
       </p>
       <label for="api-url">URL do Backend (API)</label>
-      <input type="text" id="api-url" value="https://www-pastel-do-glo-ria.onrender.com">
+      <input type="text" id="api-url" value="https://www-pasteldogloria.onrender.com">
 
       <label for="login-user">Usuário</label>
       <input type="text" id="login-user" value="gloria">
@@ -164,7 +174,7 @@
       <div class="card top-bar">
         <div>
           <h1>🥟 Painel • Pastel do Glória</h1>
-          <span style="font-size: 12px; color: var(--muted);">Pausar item/combo, editar preço/foto/descrição, adicionais e entrega até 5 km</span>
+          <span style="font-size: 12px; color: var(--muted);">Pausar item/combo, upload de foto pelo celular, adicionais e entrega até 5 km</span>
         </div>
         <button type="button" class="btn-logout" onclick="sair()">Sair</button>
       </div>
@@ -277,7 +287,18 @@
           <label for="novo-desc">Descrição</label>
           <input type="text" id="novo-desc" placeholder="Descrição do combo ou recheio">
           <div class="grid-2">
-            <div><label for="novo-img">Arquivo ou URL da Foto</label><input type="text" id="novo-img" placeholder="pizza.jpg"></div>
+            <div>
+              <label for="novo-img">Foto do Celular / Arquivo ou URL</label>
+              <div class="foto-upload-box">
+                <img id="preview-novo-img" class="foto-preview" src="" alt="Prévia" style="display:none;">
+                <div class="foto-acoes">
+                  <input type="file" id="file-novo-img" accept="image/*" capture="environment" style="display:none;" onchange="handleUploadFoto(this, 'novo-img', 'preview-novo-img', 'status-novo-img')">
+                  <button type="button" class="btn-upload btn-sm" onclick="document.getElementById('file-novo-img').click()">📱 Enviar foto do celular</button>
+                  <input type="text" id="novo-img" placeholder="pizza.jpg ou link da imagem" oninput="atualizarPreviewImagem('novo-img', 'preview-novo-img')">
+                </div>
+              </div>
+              <div id="status-novo-img" class="msg" style="margin-top:4px; font-size:12px;"></div>
+            </div>
             <div><label for="novo-preco">Preço Base (se não usar tamanhos)</label><input type="number" step="0.5" min="0" id="novo-preco" value="22"></div>
           </div>
           <label class="switch-wrap" style="margin-top: 8px;">
@@ -323,12 +344,9 @@
   </div>
 
   <script>
-    const DEFAULT_API = "https://www-pastel-do-glo-ria.onrender.com";
+    const DEFAULT_API = "https://www-pasteldogloria.onrender.com";
     let token = localStorage.getItem("pg_token") || "";
     let apiBase = localStorage.getItem("pg_api") || DEFAULT_API;
-    if (apiBase.includes("localhost:3001") || apiBase.includes("www-pasteldogloria.onrender.com")) {
-      apiBase = DEFAULT_API;
-    }
     document.getElementById("api-url").value = apiBase;
 
     const CATEGORIAS_PAINEL = [
@@ -361,6 +379,123 @@
 
     let produtosCarregados = [];
     let adicionaisCarregados = [];
+
+    function resolverSrcPreview(valor) {
+      const limpo = String(valor || "").trim();
+      if (!limpo) return "";
+      if (limpo.startsWith("http://") || limpo.startsWith("https://") || limpo.startsWith("data:")) {
+        return limpo;
+      }
+      const base = (apiBase || DEFAULT_API).replace(/\/+$/, "");
+      return `${base}/${limpo.replace(/^\/+/, "")}`;
+    }
+
+    function atualizarPreviewImagem(inputId, imgId) {
+      const input = document.getElementById(inputId);
+      const preview = document.getElementById(imgId);
+      if (!input || !preview) return;
+      const src = resolverSrcPreview(input.value);
+      if (!src) {
+        preview.style.display = "none";
+        preview.removeAttribute("src");
+        return;
+      }
+      preview.onerror = () => { preview.style.display = "none"; };
+      preview.onload = () => { preview.style.display = "block"; };
+      preview.src = src;
+    }
+
+    function comprimirImagemArquivo(file, maxLargura = 900, qualidade = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Falha ao ler arquivo."));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Arquivo de imagem inválido."));
+          img.onload = () => {
+            let largura = img.width;
+            let altura = img.height;
+            if (largura > maxLargura) {
+              altura = Math.round((altura * maxLargura) / largura);
+              largura = maxLargura;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = largura;
+            canvas.height = altura;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, largura, altura);
+            const dataUrl = canvas.toDataURL("image/jpeg", qualidade);
+            resolve({
+              dataUrl,
+              nomeBase: (file.name || "foto").replace(/\.[^.]+$/, "") + ".jpg"
+            });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function enviarImagemParaServidor(dataUrl, nomeArquivo) {
+      const base = (apiBase || DEFAULT_API).replace(/\/+$/, "");
+      const headers = { "Content-Type": "application/json" };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      try {
+        const res = await fetch(`${base}/api/admin/upload`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            imagemBase64: dataUrl,
+            imagem: dataUrl,
+            nomeArquivo
+          })
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          const urlFinal = data.url || data.imagem || data.caminho || data.path || data.file;
+          if (urlFinal) {
+            return { valor: String(urlFinal), salvoServidor: true };
+          }
+        }
+      } catch {}
+
+      return { valor: dataUrl, salvoServidor: false };
+    }
+
+    async function handleUploadFoto(fileInput, targetInputId, previewId, statusId) {
+      const file = fileInput?.files?.[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById(statusId);
+      const targetInput = document.getElementById(targetInputId);
+      if (statusEl) {
+        statusEl.className = "msg";
+        statusEl.textContent = "Preparando foto do celular...";
+      }
+
+      try {
+        const { dataUrl, nomeBase } = await comprimirImagemArquivo(file);
+        const resultado = await enviarImagemParaServidor(dataUrl, nomeBase);
+        if (targetInput) {
+          targetInput.value = resultado.valor;
+        }
+        atualizarPreviewImagem(targetInputId, previewId);
+
+        if (statusEl) {
+          statusEl.textContent = resultado.salvoServidor
+            ? `Foto enviada (${nomeBase}). Clique em Salvar para aplicar.`
+            : `Foto carregada do celular (${nomeBase}). Clique em Salvar para aplicar.`;
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.className = "msg err";
+          statusEl.textContent = err.message || "Não foi possível carregar a foto.";
+        }
+      } finally {
+        fileInput.value = "";
+      }
+    }
 
     function aplicarEstadoSecoesFixas() {
       Object.keys(secoesFixasAbertas).forEach(chave => {
@@ -674,6 +809,8 @@
         : Boolean(p.tamanhos && (p.tamanhos.medio !== undefined || p.tamanhos.big !== undefined));
       const precoMedio = p.precoMedio ?? p.tamanhos?.medio ?? 0;
       const precoBig = p.precoBig ?? p.tamanhos?.big ?? 0;
+      const imgEscapada = String(p.imagem || "").replace(/"/g, "&quot;");
+      const srcPreview = resolverSrcPreview(p.imagem);
 
       return `
         <div class="item-row">
@@ -694,8 +831,16 @@
               <input type="text" id="nome-${p.id}" value="${String(p.nome || "").replace(/"/g, "&quot;")}">
             </div>
             <div>
-              <label>Foto (arquivo ou URL)</label>
-              <input type="text" id="img-${p.id}" value="${String(p.imagem || "").replace(/"/g, "&quot;")}">
+              <label>Foto do Celular / Arquivo ou URL</label>
+              <div class="foto-upload-box">
+                <img id="preview-${p.id}" class="foto-preview" src="${srcPreview}" alt="${imgEscapada}" style="display:${srcPreview ? "block" : "none"};" onerror="this.style.display='none';">
+                <div class="foto-acoes">
+                  <input type="file" id="file-${p.id}" accept="image/*" capture="environment" style="display:none;" onchange="handleUploadFoto(this, 'img-${p.id}', 'preview-${p.id}', 'status-img-${p.id}')">
+                  <button type="button" class="btn-upload btn-sm" onclick="document.getElementById('file-${p.id}').click()">📱 Enviar foto do celular</button>
+                  <input type="text" id="img-${p.id}" value="${imgEscapada}" oninput="atualizarPreviewImagem('img-${p.id}', 'preview-${p.id}')">
+                </div>
+              </div>
+              <div id="status-img-${p.id}" class="msg" style="margin-top:4px; font-size:12px;"></div>
             </div>
           </div>
 
@@ -848,6 +993,8 @@
         categoriasAbertas[normalizarCategoriaPainel(cat)] = true;
         msg.textContent = "Item adicionado e atualizado!";
         document.getElementById("novo-nome").value = "";
+        document.getElementById("novo-img").value = "";
+        atualizarPreviewImagem("novo-img", "preview-novo-img");
         carregarPainel();
       } else {
         msg.textContent = "Preencha o nome do item.";
