@@ -62,7 +62,8 @@
     .info-pills { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .pill { background: rgba(255,255,255,0.12); padding: 5px 10px; border-radius: 8px; font-size: 12px; }
 
-    .tabs-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+    .tabs-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 16px 0; }
+    @media (min-width: 520px) { .tabs-bar { grid-template-columns: repeat(4, 1fr); } }
     .tab-btn {
       background: var(--card); border: 1px solid #e5e7eb; color: var(--text);
       padding: 11px 8px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
@@ -215,7 +216,7 @@
       <div id="box-endereco">
         <label for="cliente-endereco">Endereço completo (rua, número e bairro)</label>
         <input type="text" id="cliente-endereco" placeholder="Ex: Rua Manduca Nunes, 160, Glória" onblur="calcularEntregaAutomatica()">
-        <button type="button" class="btn-frete" onclick="calcularEntregaAutomatica()">Calcular entrega automática</button>
+        <button type="button" class="btn-frete" onclick="calcularEntregaAutomatica()">Calcular tele</button>
         <div id="frete-resultado" class="frete-status"></div>
       </div>
 
@@ -274,6 +275,7 @@
     };
 
     const categorias = [
+      { chave: "combos",   titulo: "🍱 Combos",          emoji: "🍱" },
       { chave: "salgados", titulo: "🥟 Pastéis Salgados", emoji: "🥟" },
       { chave: "doces",    titulo: "🍫 Pastéis Doces",    emoji: "🍫" },
       { chave: "bebidas",  titulo: "🥤 Bebidas",         emoji: "🥤" }
@@ -282,6 +284,9 @@
     let categoriaAtiva = "salgados";
 
     let produtos = [
+      { id: "combo-familia", nome: "Combo família", categoria: "combos", descricao: "Combo família completo para compartilhar.", imagem: "carne-panela.jpg", ativo: true, precoUnico: 79 },
+      { id: "combo-casal", nome: "Combo casal", categoria: "combos", descricao: "Combo casal para dois.", imagem: "frango-catupiry.jpg", ativo: true, precoUnico: 48 },
+      { id: "combo-individual", nome: "Individual", categoria: "combos", descricao: "Combo individual.", imagem: "calabresa-cheddar.jpg", ativo: true, precoUnico: 26 },
       { id: "1", nome: "1 - Carne com ovo", categoria: "salgados", descricao: "Carne com ovo.", imagem: "carne-moida-queijo-ovo.jpg", ativo: true, tamanhos: { medio: 20, big: 27 } },
       { id: "2", nome: "2 - Carne, ovo e queijo", categoria: "salgados", descricao: "Carne, ovo e queijo.", imagem: "carne-moida-queijo-ovo.jpg", ativo: true, tamanhos: { medio: 20, big: 27 } },
       { id: "3", nome: "3 - Carne completo", categoria: "salgados", descricao: "Ovo, azeitonas e queijo.", imagem: "carne-moida-queijo-ovo.jpg", ativo: true, tamanhos: { medio: 20, big: 27 } },
@@ -380,6 +385,7 @@
 
     function normalizarCategoria(catRaw) {
       const c = String(catRaw || "").toLowerCase().trim();
+      if (c.includes("combo")) return "combos";
       if (c.includes("doce")) return "doces";
       if (c.includes("bebid")) return "bebidas";
       return "salgados";
@@ -570,7 +576,7 @@
     }
 
     function renderizarControlesPreco(p, qtd) {
-      if (p.categoria === "bebidas" || (p.precoUnico !== null && p.precoUnico !== undefined && !p.tamanhos)) {
+      if (p.categoria === "bebidas" || p.categoria === "combos" || (p.precoUnico !== null && p.precoUnico !== undefined && !p.tamanhos)) {
         const preco = Number(p.precoUnico ?? p.tamanhos?.medio ?? 0);
         return `
           <div class="item-info">
@@ -791,7 +797,7 @@
         if (p.ativo === false) return;
         const qtd = getQtd(p.id);
         totalItens += qtd.pequeno + qtd.medio + qtd.big + qtd.unico;
-        if (p.categoria === "bebidas" || (p.precoUnico !== null && p.precoUnico !== undefined && !p.tamanhos)) {
+        if (p.categoria === "bebidas" || p.categoria === "combos" || (p.precoUnico !== null && p.precoUnico !== undefined && !p.tamanhos)) {
           subtotal += Number(p.precoUnico ?? p.tamanhos?.medio ?? 0) * qtd.unico;
         } else {
           subtotal += Number(p.tamanhos?.pequeno || 0) * qtd.pequeno;
