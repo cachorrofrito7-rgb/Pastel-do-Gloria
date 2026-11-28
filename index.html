@@ -105,7 +105,7 @@
     .adic-box {
       background: var(--card); border-radius: 12px; padding: 14px;
       margin-top: 16px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);
-      border: 1px solid #eef0f2;
+      border: 1px solid #eef0f2; border-left: 4px solid var(--accent);
     }
     .adic-row {
       display: flex; justify-content: space-between; align-items: center;
@@ -641,7 +641,12 @@
       const itensAdic = adicionais.filter(a => a.ativo !== false && a.tipo === tipo);
       if (!itensAdic.length) return "";
 
-      const tituloAdic = tipo === "doce" ? "🍫 Adicionais Doces" : "🧀 Adicionais Salgados";
+      const { totalItens } = calcularSubtotal();
+      const tituloCrossSell = tipo === "doce"
+        ? (totalItens > 0 ? "✨ Combina com seu pastel doce (aumente seu pedido)" : "🍫 Adicionais Doces")
+        : (totalItens > 0 ? "✨ Turbine seu pastel salgado com um extra" : "🧀 Adicionais Salgados");
+
+      const subtituloCrossSell = totalItens > 0 ? "Sugestão • + ticket" : "Opcional";
 
       const linhas = itensAdic.map(a => {
         const qtd = adicionaisSelecionados[a.id] || 0;
@@ -663,8 +668,8 @@
       return `
         <div class="adic-box">
           <div class="section-title" style="margin-top: 0;">
-            <span>${tituloAdic}</span>
-            <span class="section-count">Opcional</span>
+            <span>${tituloCrossSell}</span>
+            <span class="section-count">${subtituloCrossSell}</span>
           </div>
           ${linhas}
         </div>
