@@ -6,154 +6,378 @@
   <title>Painel da Loja | Pastel do Glória</title>
   <style>
     :root {
-      --primary: #d9381e;
+      --primary: #d6361c;
+      --primary-hover: #b82912;
+      --primary-soft: rgba(214, 54, 28, 0.09);
       --accent: #f59e0b;
-      --bg: #f3f4f6;
-      --card: #ffffff;
-      --text: #111827;
-      --muted: #6b7280;
-      --ok: #16a34a;
-      --off: #dc2626;
+      --accent-soft: #fef3c7;
+      --bg: #f6f4ef;
+      --surface: #ffffff;
+      --surface-subtle: #fcfbf8;
+      --surface-muted: #f3f0ea;
+      --text: #18181b;
+      --text-secondary: #52525b;
+      --muted: #71717a;
+      --border: #e7e2d8;
+      --border-strong: #d4cdc0;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --off: #b91c1c;
+      --off-bg: #fee2e2;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px -12px rgba(24, 24, 27, 0.08);
+      --shadow-float: 0 10px 25px -12px rgba(214, 54, 28, 0.35);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 14px 12px 64px; overflow-x: hidden; }
-    @media (min-width: 640px) { body { padding: 20px 16px 70px; } }
 
-    .box { max-width: 820px; width: 100%; margin: 0 auto; }
-    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
-    @media (min-width: 640px) { .card { padding: 18px; } }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif; }
+    body {
+      background: radial-gradient(circle at top right, #fff7ed 0%, var(--bg) 48%, #f1ede4 100%);
+      color: var(--text);
+      padding: 14px 12px 72px;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    @media (min-width: 640px) { body { padding: 24px 18px 84px; } }
 
-    h1 { font-size: 19px; line-height: 1.25; margin-bottom: 4px; overflow-wrap: anywhere; }
-    @media (min-width: 640px) { h1 { font-size: 22px; } }
-    h2 { font-size: 16px; line-height: 1.3; margin-bottom: 12px; }
+    .box { max-width: 840px; width: 100%; margin: 0 auto; }
 
-    label { display: block; font-size: 12px; font-weight: 700; margin: 8px 0 4px; color: #374151; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-card);
+    }
+    @media (min-width: 640px) { .card { padding: 22px; margin-bottom: 16px; } }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    @media (min-width: 640px) { h1 { font-size: 23px; } }
+
+    h2 {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+
+    .subtexto {
+      display: block;
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      margin: 10px 0 5px;
+      color: var(--text-secondary);
+    }
+
     input, select, textarea {
-      width: 100%; min-width: 0; padding: 9px 11px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px;
-      background: #fff;
+      width: 100%;
+      min-width: 0;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      color: var(--text);
+      background: var(--surface);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
     }
+    input:hover, select:hover, textarea:hover { border-color: #b8afa0; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
     button {
-      border: none; border-radius: 8px; padding: 10px 14px; font-weight: 700; cursor: pointer; font-size: 13px;
-      min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 10px 15px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       max-width: 100%;
+      transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
-    .btn-sm { padding: 7px 11px; font-size: 12px; min-height: 34px; }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-save { background: #111827; color: #fff; }
-    .btn-logout { background: #e5e7eb; color: #111827; }
-    .btn-upload { background: #fef3c7; color: #78350f; border: 1px solid #f59e0b; }
+    button:active { transform: scale(0.985); }
+    button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--primary-soft); }
 
-    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .top-bar > div { flex: 1 1 220px; min-width: 0; }
+    .btn-sm { padding: 7px 12px; font-size: 12px; min-height: 35px; border-radius: 8px; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary) 0%, #e0482f 100%);
+      color: #fff;
+      box-shadow: var(--shadow-float);
+    }
+    .btn-primary:hover { background: linear-gradient(135deg, var(--primary-hover) 0%, var(--primary) 100%); }
 
-    .km-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+    .btn-save { background: var(--text); color: #fff; }
+    .btn-save:hover { background: #27272a; }
+
+    .btn-logout {
+      background: var(--surface-muted);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-logout:hover { background: #eae5da; border-color: var(--border-strong); }
+
+    .btn-upload {
+      background: var(--accent-soft);
+      color: #78350f;
+      border-color: #fcd34d;
+    }
+    .btn-upload:hover { background: #fde68a; }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: linear-gradient(135deg, #ffffff 0%, #fffaf2 100%);
+    }
+    .top-bar > div { flex: 1 1 240px; min-width: 0; }
+
+    .km-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
     @media (min-width: 600px) { .km-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 
     .busca-bar {
-      display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; margin-bottom: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: stretch;
+      margin-bottom: 14px;
+      padding: 10px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
     }
-    .busca-bar input { flex: 1 1 190px; min-width: 0; }
-    .busca-bar select { flex: 0 1 170px; min-width: 140px; }
+    .busca-bar input { flex: 1 1 200px; min-width: 0; background: #fff; }
+    .busca-bar select { flex: 0 1 175px; min-width: 145px; background: #fff; }
     @media (max-width: 520px) {
       .busca-bar select, .busca-bar button { flex: 1 1 100%; }
     }
 
     .cat-header-acoes {
-      display: flex; justify-content: space-between; align-items: center;
-      flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
     }
     .cat-botoes-acao { display: flex; gap: 6px; flex-wrap: wrap; }
 
     .cat-bloco {
-      border: 1px solid #e5e7eb;
-      border-radius: 10px;
-      margin-bottom: 10px;
-      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      margin-bottom: 12px;
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
       overflow: hidden;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
     }
+    .cat-bloco:hover { border-color: var(--border-strong); }
     .cat-bloco:last-child { margin-bottom: 0; }
+
     .cat-toggle-btn {
       width: 100%;
-      background: #f3f4f6;
+      background: linear-gradient(180deg, #ffffff 0%, var(--surface-subtle) 100%);
       color: var(--text);
-      padding: 12px 14px;
+      padding: 14px 16px;
       border-radius: 0;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       text-align: left;
       font-size: 14px;
       font-weight: 800;
-      min-height: 44px;
+      min-height: 50px;
     }
-    .cat-toggle-btn:hover { background: #e5e7eb; }
-    .cat-toggle-esq { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+    .cat-toggle-btn:hover { background: var(--surface-muted); }
+
+    .cat-toggle-esq { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
     .cat-toggle-esq > span:last-child { overflow-wrap: anywhere; }
-    .cat-seta { font-size: 11px; color: var(--muted); flex-shrink: 0; width: 12px; }
+
+    .cat-seta {
+      font-size: 10px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--surface-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.18s ease, background-color 0.16s ease, color 0.16s ease;
+    }
+    .cat-bloco.aberta .cat-seta {
+      transform: rotate(90deg);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
     .cat-contador {
-      background: #ffffff;
-      border: 1px solid #d1d5db;
-      color: #374151;
-      padding: 3px 9px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 4px 10px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
       white-space: nowrap;
       flex-shrink: 0;
     }
+    .cat-contador.badge-ok {
+      background: var(--ok-bg);
+      border-color: #bbf7d0;
+      color: var(--ok);
+    }
+    .cat-contador.badge-accent {
+      background: var(--accent-soft);
+      border-color: #fde68a;
+      color: #92400e;
+    }
+
     .cat-conteudo {
       display: none;
-      padding: 12px;
-      background: #ffffff;
-      border-top: 1px solid #e5e7eb;
+      padding: 14px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
     }
-    @media (min-width: 640px) { .cat-conteudo { padding: 14px; } }
+    @media (min-width: 640px) { .cat-conteudo { padding: 18px; } }
     .cat-bloco.aberta .cat-conteudo { display: block; }
 
-    .item-row { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-bottom: 12px; background: #fafafa; }
+    .item-row {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 12px;
+      background: var(--surface-subtle);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .item-row:hover { border-color: var(--border-strong); background: #fff; }
     .item-row:last-child { margin-bottom: 0; }
-    .item-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
-    .item-top > strong { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      margin-bottom: 6px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .item-top > strong {
+      flex: 1 1 180px;
+      min-width: 0;
+      font-size: 14px;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
 
     .foto-upload-box {
-      display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border);
     }
     .foto-preview {
-      width: 56px; height: 56px; border-radius: 8px; object-fit: cover;
-      border: 1px solid #d1d5db; background: #fef3c7; flex-shrink: 0;
+      width: 62px;
+      height: 62px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--border-strong);
+      background: var(--accent-soft);
+      flex-shrink: 0;
     }
-    .foto-acoes { display: flex; flex-direction: column; gap: 6px; flex: 1 1 180px; min-width: 0; }
+    .foto-acoes { display: flex; flex-direction: column; gap: 7px; flex: 1 1 180px; min-width: 0; }
 
-    .switch-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; flex-shrink: 0; }
-    .switch { position: relative; display: inline-block; width: 46px; height: 25px; flex-shrink: 0; margin: 0; }
+    .switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; margin: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
-      position: absolute; inset: 0; background-color: var(--off); transition: .2s; border-radius: 999px;
+      position: absolute; inset: 0; background-color: #d4d4d8; transition: 0.2s; border-radius: 999px;
     }
     .slider:before {
-      position: absolute; content: ""; height: 19px; width: 19px; left: 3px; bottom: 3px;
-      background-color: white; transition: .2s; border-radius: 50%;
+      position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px;
+      background-color: #fff; transition: 0.2s; border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
     }
-    input:checked + .slider { background-color: var(--ok); }
-    input:checked + .slider:before { transform: translateX(21px); }
+    input:checked + .slider { background-color: #16a34a; }
+    input:checked + .slider:before { transform: translateX(20px); }
 
-    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
     @media (min-width: 600px) {
       .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .grid-3 { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); }
     }
-    .msg { font-size: 13px; margin-top: 8px; font-weight: 600; color: var(--ok); overflow-wrap: anywhere; }
+
+    .msg { font-size: 12px; margin-top: 8px; font-weight: 700; color: var(--ok); overflow-wrap: anywhere; }
     .err { color: var(--off); }
   </style>
 </head>
 <body>
   <div class="box">
     <div id="login-screen" class="card">
+      <div class="eyebrow">Acesso Administrativo</div>
       <h1>🔐 Painel Pastel do Glória</h1>
-      <p style="font-size: 13px; color: var(--muted); margin-bottom: 12px;">
-        Entre para pausar/ativar itens e combos na hora, editar preços, tamanhos, adicionais e entrega até 5 km.
+      <p class="subtexto" style="margin-bottom: 14px;">
+        Gerencie disponibilidade de itens e combos, preços, tamanhos, adicionais, fotos pelo celular e entrega até 5 km.
       </p>
       <label for="api-url">URL do Backend (API)</label>
       <input type="text" id="api-url" value="https://www-pasteldogloria.onrender.com">
@@ -164,7 +388,7 @@
       <label for="login-pass">Senha</label>
       <input type="password" id="login-pass" placeholder="admin321">
 
-      <div style="margin-top: 12px;">
+      <div style="margin-top: 16px;">
         <button class="btn-primary" onclick="fazerLogin()">Entrar no Painel</button>
       </div>
       <div id="login-erro" class="msg err"></div>
@@ -173,10 +397,11 @@
     <div id="painel-screen" style="display: none;">
       <div class="card top-bar">
         <div>
+          <div class="eyebrow">Gestão da Loja</div>
           <h1>🥟 Painel • Pastel do Glória</h1>
-          <span style="font-size: 12px; color: var(--muted);">Pausar item/combo, upload de foto pelo celular, adicionais e entrega até 5 km</span>
+          <span class="subtexto">Pausar item/combo, upload de foto pelo celular, adicionais e entrega até 5 km</span>
         </div>
-        <button type="button" class="btn-logout" onclick="sair()">Sair</button>
+        <button type="button" class="btn-logout btn-sm" onclick="sair()">Sair</button>
       </div>
 
       <!-- Entrega por Distância (abre e fecha) -->
@@ -186,10 +411,10 @@
             <span class="cat-seta" id="seta-entrega">▶</span>
             <span>🛵 Entrega por Distância (até 5 km)</span>
           </span>
-          <span class="cat-contador" id="badge-entrega">Ativa • até 5 km</span>
+          <span class="cat-contador badge-ok" id="badge-entrega">Ativa • até 5 km</span>
         </button>
         <div class="cat-conteudo">
-          <label class="switch-wrap" style="margin-bottom: 8px;">
+          <label class="switch-wrap" style="margin-bottom: 10px;">
             <label class="switch">
               <input type="checkbox" id="entrega-ativa" checked onchange="atualizarBadgeEntrega()">
               <span class="slider"></span>
@@ -209,7 +434,7 @@
             <div><label for="km-5">Até 5 km</label><input type="number" step="0.5" min="0" id="km-5"></div>
           </div>
 
-          <div style="margin-top: 12px;">
+          <div style="margin-top: 14px;">
             <button class="btn-save" onclick="salvarEntrega()">Salvar Regras de Entrega</button>
           </div>
           <div id="msg-entrega" class="msg"></div>
@@ -226,7 +451,7 @@
           <span class="cat-contador" id="badge-adicionais">0/0 ativos</span>
         </button>
         <div class="cat-conteudo">
-          <p style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">
+          <p class="subtexto" style="margin-bottom: 12px;">
             Cadastre ou edite os adicionais que aparecem para o cliente nos pastéis salgados e doces.
           </p>
 
@@ -248,13 +473,13 @@
             </div>
           </div>
 
-          <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
             <button type="button" class="btn-primary" onclick="adicionarAdicional()">Adicionar Adicional</button>
             <button type="button" class="btn-save" onclick="salvarAdicionais()">Salvar Adicionais</button>
           </div>
           <div id="msg-adicionais" class="msg"></div>
 
-          <div id="lista-adicionais" style="margin-top: 12px;"></div>
+          <div id="lista-adicionais" style="margin-top: 14px;"></div>
         </div>
       </div>
 
@@ -265,7 +490,7 @@
             <span class="cat-seta" id="seta-novoItem">▶</span>
             <span>➕ Novo Item ou Combo</span>
           </span>
-          <span class="cat-contador">Cadastrar</span>
+          <span class="cat-contador badge-accent">Cadastrar</span>
         </button>
         <div class="cat-conteudo">
           <div class="grid-2">
@@ -301,7 +526,7 @@
             </div>
             <div><label for="novo-preco">Preço Base (se não usar tamanhos)</label><input type="number" step="0.5" min="0" id="novo-preco" value="22"></div>
           </div>
-          <label class="switch-wrap" style="margin-top: 8px;">
+          <label class="switch-wrap" style="margin-top: 12px;">
             <input type="checkbox" id="novo-tamanhos" onchange="toggleCamposTamanho('novo')">
             <span>Trabalha com 2 tamanhos (Médio e Big)</span>
           </label>
@@ -309,7 +534,7 @@
             <div><label for="novo-medio">Preço Médio (R$)</label><input type="number" step="0.5" min="0" id="novo-medio" value="20"></div>
             <div><label for="novo-big">Preço Big (R$)</label><input type="number" step="0.5" min="0" id="novo-big" value="27"></div>
           </div>
-          <div style="margin-top: 12px;">
+          <div style="margin-top: 14px;">
             <button class="btn-primary" onclick="criarProduto()">Adicionar Item</button>
           </div>
           <div id="msg-novo" class="msg"></div>
@@ -336,7 +561,7 @@
             <option value="porcoes">Porções</option>
             <option value="bebidas">Bebidas</option>
           </select>
-          <button type="button" class="btn-logout" onclick="limparPesquisaItem()">Limpar</button>
+          <button type="button" class="btn-logout btn-sm" onclick="limparPesquisaItem()">Limpar</button>
         </div>
         <div id="lista-admin"></div>
       </div>
@@ -500,10 +725,8 @@
     function aplicarEstadoSecoesFixas() {
       Object.keys(secoesFixasAbertas).forEach(chave => {
         const bloco = document.getElementById(mapaIdSecaoFixa[chave]);
-        const seta = document.getElementById(`seta-${chave}`);
         const aberta = Boolean(secoesFixasAbertas[chave]);
         if (bloco) bloco.classList.toggle("aberta", aberta);
-        if (seta) seta.textContent = aberta ? "▼" : "▶";
       });
     }
 
@@ -515,7 +738,10 @@
     function atualizarBadgeEntrega() {
       const ativa = document.getElementById("entrega-ativa")?.checked !== false;
       const badge = document.getElementById("badge-entrega");
-      if (badge) badge.textContent = ativa ? "Ativa • até 5 km" : "Pausada • até 5 km";
+      if (badge) {
+        badge.textContent = ativa ? "Ativa • até 5 km" : "Pausada • até 5 km";
+        badge.classList.toggle("badge-ok", ativa);
+      }
     }
 
     function atualizarBadgeAdicionais() {
@@ -638,7 +864,7 @@
       atualizarBadgeAdicionais();
       const cont = document.getElementById("lista-adicionais");
       if (!adicionaisCarregados.length) {
-        cont.innerHTML = `<p style="font-size: 12px; color: var(--muted);">Nenhum adicional cadastrado ainda.</p>`;
+        cont.innerHTML = `<p class="subtexto">Nenhum adicional cadastrado ainda.</p>`;
         return;
       }
 
@@ -671,7 +897,7 @@
               <input type="number" step="0.5" min="0" id="adic-preco-${idx}" value="${a.preco}" onchange="atualizarCampoAdicional(${idx})">
             </div>
           </div>
-          <div style="margin-top: 8px;">
+          <div style="margin-top: 10px;">
             <button type="button" class="btn-logout btn-sm" onclick="removerAdicional(${idx})">Remover</button>
           </div>
         </div>
@@ -871,9 +1097,9 @@
             </div>
           </div>
 
-          <div style="margin-top: 10px;">
-            <button class="btn-save" onclick="salvarProduto('${p.id}', ${disponivel})">Salvar Item</button>
-            <span class="msg" id="msg-item-${p.id}" style="margin-left: 8px;"></span>
+          <div style="margin-top: 12px; display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+            <button class="btn-save btn-sm" onclick="salvarProduto('${p.id}', ${disponivel})">Salvar Item</button>
+            <span class="msg" id="msg-item-${p.id}" style="margin-top:0;"></span>
           </div>
         </div>
       `;
@@ -882,7 +1108,7 @@
     function renderizarListaAdmin(produtos, termo = "", catFiltro = "todas") {
       const cont = document.getElementById("lista-admin");
       if (!produtos.length) {
-        cont.innerHTML = `<p style="font-size: 13px; color: var(--muted);">Nenhum item encontrado para a pesquisa.</p>`;
+        cont.innerHTML = `<p class="subtexto">Nenhum item encontrado para a pesquisa.</p>`;
         return;
       }
 
@@ -904,13 +1130,13 @@
           <div class="cat-bloco ${aberta ? "aberta" : ""}">
             <button type="button" class="cat-toggle-btn" onclick="toggleCategoriaPainel('${sec.chave}')">
               <span class="cat-toggle-esq">
-                <span class="cat-seta">${aberta ? "▼" : "▶"}</span>
+                <span class="cat-seta">▶</span>
                 <span>${sec.titulo}</span>
               </span>
               <span class="cat-contador">${ativosCount}/${itensSecao.length} ativos</span>
             </button>
             <div class="cat-conteudo">
-              ${itensSecao.length ? itensSecao.map(renderizarCardItem).join("") : `<p style="font-size: 12px; color: var(--muted);">Nenhum item nesta categoria.</p>`}
+              ${itensSecao.length ? itensSecao.map(renderizarCardItem).join("") : `<p class="subtexto">Nenhum item nesta categoria.</p>`}
             </div>
           </div>
         `;
