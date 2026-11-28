@@ -28,6 +28,7 @@
     button {
       border: none; border-radius: 8px; padding: 10px 14px; font-weight: 700; cursor: pointer; font-size: 13px;
     }
+    .btn-sm { padding: 7px 11px; font-size: 12px; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-save { background: #111827; color: #fff; }
     .btn-logout { background: #e5e7eb; color: #111827; }
@@ -42,7 +43,55 @@
     .busca-bar input { flex: 1; min-width: 200px; }
     .busca-bar select { width: auto; min-width: 150px; }
 
+    .cat-header-acoes {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+    }
+    .cat-botoes-acao { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .cat-bloco {
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      background: #f9fafb;
+      overflow: hidden;
+    }
+    .cat-toggle-btn {
+      width: 100%;
+      background: #f3f4f6;
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .cat-toggle-btn:hover { background: #e5e7eb; }
+    .cat-toggle-esq { display: flex; align-items: center; gap: 8px; }
+    .cat-seta { font-size: 11px; color: var(--muted); display: inline-block; width: 12px; }
+    .cat-contador {
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      color: #374151;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .cat-conteudo {
+      display: none;
+      padding: 12px;
+      background: #ffffff;
+      border-top: 1px solid #e5e7eb;
+    }
+    .cat-bloco.aberta .cat-conteudo { display: block; }
+
     .item-row { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-bottom: 12px; background: #fafafa; }
+    .item-row:last-child { margin-bottom: 0; }
     .item-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 
     .switch-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
@@ -198,7 +247,14 @@
       </div>
 
       <div class="card">
-        <h2>📋 Itens e Combos do Cardápio (Play / Pause rápido)</h2>
+        <div class="cat-header-acoes">
+          <h2 style="margin-bottom: 0;">📋 Itens e Combos por Categoria (Play / Pause rápido)</h2>
+          <div class="cat-botoes-acao">
+            <button type="button" class="btn-logout btn-sm" onclick="definirTodasCategorias(true)">Abrir todas</button>
+            <button type="button" class="btn-logout btn-sm" onclick="definirTodasCategorias(false)">Fechar todas</button>
+          </div>
+        </div>
+
         <div class="busca-bar">
           <input type="search" id="busca-item" oninput="aplicarFiltroItens()" placeholder="Pesquisar item ou combo por nome, ID ou descrição...">
           <select id="filtro-cat-item" onchange="aplicarFiltroItens()">
@@ -225,8 +281,45 @@
     }
     document.getElementById("api-url").value = apiBase;
 
+    const CATEGORIAS_PAINEL = [
+      { chave: "combos",   titulo: "🍱 Combos" },
+      { chave: "salgados", titulo: "🥟 Pastéis Salgados" },
+      { chave: "doces",    titulo: "🍫 Pastéis Doces" },
+      { chave: "porcoes",  titulo: "🍟 Porções" },
+      { chave: "bebidas",  titulo: "🥤 Bebidas" }
+    ];
+
+    const categoriasAbertas = {
+      combos: true,
+      salgados: false,
+      doces: false,
+      porcoes: false,
+      bebidas: false
+    };
+
     let produtosCarregados = [];
     let adicionaisCarregados = [];
+
+    function normalizarCategoriaPainel(catRaw) {
+      const c = String(catRaw || "").toLowerCase().trim();
+      if (c.includes("combo")) return "combos";
+      if (c.includes("doce")) return "doces";
+      if (c.includes("porc")) return "porcoes";
+      if (c.includes("bebid")) return "bebidas";
+      return "salgados";
+    }
+
+    function toggleCategoriaPainel(chave) {
+      categoriasAbertas[chave] = !categoriasAbertas[chave];
+      aplicarFiltroItens();
+    }
+
+    function definirTodasCategorias(abrir) {
+      CATEGORIAS_PAINEL.forEach(c => {
+        categoriasAbertas[c.chave] = abrir;
+      });
+      aplicarFiltroItens();
+    }
 
     function toggleCamposTamanho(prefixo) {
       const checked = document.getElementById(`${prefixo}-tamanhos`).checked;
@@ -449,11 +542,11 @@
 
     function aplicarFiltroItens() {
       const termo = (document.getElementById("busca-item")?.value || "").trim().toLowerCase();
-      const cat = document.getElementById("filtro-cat-item")?.value || "todas";
+      const catFiltro = document.getElementById("filtro-cat-item")?.value || "todas";
 
       const filtrados = produtosCarregados.filter(p => {
-        const catItem = String(p.categoria || "").toLowerCase();
-        const bateCat = cat === "todas" || catItem === cat || (cat === "combos" && catItem.includes("combo"));
+        const catItem = normalizarCategoriaPainel(p.categoria);
+        const bateCat = catFiltro === "todas" || catItem === catFiltro;
         if (!bateCat) return false;
         if (!termo) return true;
         const nome = String(p.nome || "").toLowerCase();
@@ -462,7 +555,7 @@
         return nome.includes(termo) || desc.includes(termo) || id.includes(termo);
       });
 
-      renderizarListaAdmin(filtrados);
+      renderizarListaAdmin(filtrados, termo, catFiltro);
     }
 
     function limparPesquisaItem() {
@@ -471,76 +564,106 @@
       aplicarFiltroItens();
     }
 
-    function renderizarListaAdmin(produtos) {
+    function renderizarCardItem(p) {
+      const disponivel = p.disponivel !== undefined ? Boolean(p.disponivel) : (p.ativo !== false);
+      const precoBase = p.precoBase ?? p.precoUnico ?? p.tamanhos?.medio ?? 0;
+      const temTamanhos = p.temTamanhos !== undefined
+        ? Boolean(p.temTamanhos)
+        : Boolean(p.tamanhos && (p.tamanhos.medio !== undefined || p.tamanhos.big !== undefined));
+      const precoMedio = p.precoMedio ?? p.tamanhos?.medio ?? 0;
+      const precoBig = p.precoBig ?? p.tamanhos?.big ?? 0;
+
+      return `
+        <div class="item-row">
+          <div class="item-top">
+            <strong>#${p.id} • ${p.nome}</strong>
+            <label class="switch-wrap">
+              <span>${disponivel ? "Disponível (Play)" : "Pausado"}</span>
+              <label class="switch">
+                <input type="checkbox" ${disponivel ? "checked" : ""} onchange="alternarDisponibilidade('${p.id}', this.checked)">
+                <span class="slider"></span>
+              </label>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label>Nome</label>
+              <input type="text" id="nome-${p.id}" value="${String(p.nome || "").replace(/"/g, "&quot;")}">
+            </div>
+            <div>
+              <label>Foto (arquivo ou URL)</label>
+              <input type="text" id="img-${p.id}" value="${String(p.imagem || "").replace(/"/g, "&quot;")}">
+            </div>
+          </div>
+
+          <label>Descrição</label>
+          <input type="text" id="desc-${p.id}" value="${String(p.descricao || "").replace(/"/g, "&quot;")}">
+
+          <div class="grid-2" style="margin-top: 6px;">
+            <div>
+              <label>Preço Base (R$)</label>
+              <input type="number" step="0.5" min="0" id="base-${p.id}" value="${precoBase}">
+            </div>
+            <div style="display:flex; align-items:flex-end; padding-bottom: 6px;">
+              <label class="switch-wrap">
+                <input type="checkbox" id="tam-${p.id}" ${temTamanhos ? "checked" : ""} onchange="toggleCamposTamanho('item-${p.id}')">
+                <span>2 tamanhos (Médio / Big)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="grid-2" id="box-tamanhos-item-${p.id}" style="display: ${temTamanhos ? "grid" : "none"};">
+            <div>
+              <label>Preço Médio (R$)</label>
+              <input type="number" step="0.5" min="0" id="medio-${p.id}" value="${precoMedio}">
+            </div>
+            <div>
+              <label>Preço Big (R$)</label>
+              <input type="number" step="0.5" min="0" id="big-${p.id}" value="${precoBig}">
+            </div>
+          </div>
+
+          <div style="margin-top: 10px;">
+            <button class="btn-save" onclick="salvarProduto('${p.id}', ${disponivel})">Salvar Item</button>
+            <span class="msg" id="msg-item-${p.id}" style="margin-left: 8px;"></span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderizarListaAdmin(produtos, termo = "", catFiltro = "todas") {
       const cont = document.getElementById("lista-admin");
       if (!produtos.length) {
         cont.innerHTML = `<p style="font-size: 13px; color: var(--muted);">Nenhum item encontrado para a pesquisa.</p>`;
         return;
       }
 
-      cont.innerHTML = produtos.map(p => {
-        const disponivel = p.disponivel !== undefined ? Boolean(p.disponivel) : (p.ativo !== false);
-        const precoBase = p.precoBase ?? p.precoUnico ?? p.tamanhos?.medio ?? 0;
-        const temTamanhos = p.temTamanhos !== undefined
-          ? Boolean(p.temTamanhos)
-          : Boolean(p.tamanhos && (p.tamanhos.medio !== undefined || p.tamanhos.big !== undefined));
-        const precoMedio = p.precoMedio ?? p.tamanhos?.medio ?? 0;
-        const precoBig = p.precoBig ?? p.tamanhos?.big ?? 0;
+      const secoesExibidas = catFiltro === "todas"
+        ? CATEGORIAS_PAINEL
+        : CATEGORIAS_PAINEL.filter(c => c.chave === catFiltro);
+
+      cont.innerHTML = secoesExibidas.map(sec => {
+        const itensSecao = produtos.filter(p => normalizarCategoriaPainel(p.categoria) === sec.chave);
+        if (!itensSecao.length && (termo || catFiltro !== "todas")) return "";
+
+        const aberta = termo
+          ? itensSecao.length > 0
+          : (catFiltro !== "todas" ? true : Boolean(categoriasAbertas[sec.chave]));
+
+        const ativosCount = itensSecao.filter(p => (p.disponivel !== undefined ? Boolean(p.disponivel) : (p.ativo !== false))).length;
 
         return `
-          <div class="item-row">
-            <div class="item-top">
-              <strong>#${p.id} • ${p.nome}</strong>
-              <label class="switch-wrap">
-                <span>${disponivel ? "Disponível (Play)" : "Pausado"}</span>
-                <label class="switch">
-                  <input type="checkbox" ${disponivel ? "checked" : ""} onchange="alternarDisponibilidade('${p.id}', this.checked)">
-                  <span class="slider"></span>
-                </label>
-              </label>
-            </div>
-
-            <div class="grid-2">
-              <div>
-                <label>Nome</label>
-                <input type="text" id="nome-${p.id}" value="${String(p.nome || "").replace(/"/g, "&quot;")}">
-              </div>
-              <div>
-                <label>Foto (arquivo ou URL)</label>
-                <input type="text" id="img-${p.id}" value="${String(p.imagem || "").replace(/"/g, "&quot;")}">
-              </div>
-            </div>
-
-            <label>Descrição</label>
-            <input type="text" id="desc-${p.id}" value="${String(p.descricao || "").replace(/"/g, "&quot;")}">
-
-            <div class="grid-2" style="margin-top: 6px;">
-              <div>
-                <label>Preço Base (R$)</label>
-                <input type="number" step="0.5" min="0" id="base-${p.id}" value="${precoBase}">
-              </div>
-              <div style="display:flex; align-items:flex-end; padding-bottom: 6px;">
-                <label class="switch-wrap">
-                  <input type="checkbox" id="tam-${p.id}" ${temTamanhos ? "checked" : ""} onchange="toggleCamposTamanho('item-${p.id}')">
-                  <span>2 tamanhos (Médio / Big)</span>
-                </label>
-              </div>
-            </div>
-
-            <div class="grid-2" id="box-tamanhos-item-${p.id}" style="display: ${temTamanhos ? "grid" : "none"};">
-              <div>
-                <label>Preço Médio (R$)</label>
-                <input type="number" step="0.5" min="0" id="medio-${p.id}" value="${precoMedio}">
-              </div>
-              <div>
-                <label>Preço Big (R$)</label>
-                <input type="number" step="0.5" min="0" id="big-${p.id}" value="${precoBig}">
-              </div>
-            </div>
-
-            <div style="margin-top: 10px;">
-              <button class="btn-save" onclick="salvarProduto('${p.id}', ${disponivel})">Salvar Item</button>
-              <span class="msg" id="msg-item-${p.id}" style="margin-left: 8px;"></span>
+          <div class="cat-bloco ${aberta ? "aberta" : ""}">
+            <button type="button" class="cat-toggle-btn" onclick="toggleCategoriaPainel('${sec.chave}')">
+              <span class="cat-toggle-esq">
+                <span class="cat-seta">${aberta ? "▼" : "▶"}</span>
+                <span>${sec.titulo}</span>
+              </span>
+              <span class="cat-contador">${ativosCount}/${itensSecao.length} ativos</span>
+            </button>
+            <div class="cat-conteudo">
+              ${itensSecao.length ? itensSecao.map(renderizarCardItem).join("") : `<p style="font-size: 12px; color: var(--muted);">Nenhum item nesta categoria.</p>`}
             </div>
           </div>
         `;
@@ -593,13 +716,14 @@
     }
 
     async function criarProduto() {
+      const cat = document.getElementById("novo-cat").value;
       const precoBase = Number(document.getElementById("novo-preco").value);
       const temTamanhos = document.getElementById("novo-tamanhos").checked;
       const precoMedio = Number(document.getElementById("novo-medio").value);
       const precoBig = Number(document.getElementById("novo-big").value);
 
       const payload = {
-        categoria: document.getElementById("novo-cat").value,
+        categoria: cat,
         nome: document.getElementById("novo-nome").value.trim(),
         descricao: document.getElementById("novo-desc").value.trim(),
         imagem: document.getElementById("novo-img").value.trim(),
@@ -619,6 +743,7 @@
       });
       const msg = document.getElementById("msg-novo");
       if (res.ok) {
+        categoriasAbertas[normalizarCategoriaPainel(cat)] = true;
         msg.textContent = "Item adicionado e atualizado!";
         document.getElementById("novo-nome").value = "";
         carregarPainel();
