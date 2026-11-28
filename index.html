@@ -103,6 +103,12 @@
     .qty-btn.minus { background: #9ca3af; }
     .qty-val { font-weight: 700; min-width: 16px; text-align: center; }
 
+    .btn-remove-item {
+      width: 24px; height: 24px; border: none; border-radius: 6px;
+      background: #fee2e2; color: #dc2626; font-size: 12px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+
     .adic-box {
       background: var(--card); border-radius: 12px; padding: 14px;
       margin-top: 16px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);
@@ -160,12 +166,17 @@
     .bottom-bar {
       position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
       padding: 12px 16px; box-shadow: 0 -3px 12px rgba(0,0,0,0.1);
-      display: flex; justify-content: space-between; align-items: center; z-index: 100;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; z-index: 100;
+    }
+    .bottom-actions { display: flex; align-items: center; gap: 8px; }
+    .btn-limpar-pedido {
+      background: #f3f4f6; color: #374151; border: 1px solid #d1d5db;
+      padding: 10px 11px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
     }
     .total-box span { display: block; font-size: 12px; color: var(--muted); }
     .total-box strong { font-size: 18px; color: var(--text); }
     .btn-whats {
-      background: var(--whatsapp); color: #fff; border: none; padding: 12px 18px;
+      background: var(--whatsapp); color: #fff; border: none; padding: 12px 16px;
       border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer;
     }
     .btn-whats:disabled { background: #9ca3af; cursor: not-allowed; }
@@ -245,9 +256,14 @@
       <span id="resumo-frete-bar">Subtotal + Entrega</span>
       <strong id="total-valor">R$ 0,00</strong>
     </div>
-    <button class="btn-whats" id="btn-enviar" onclick="enviarWhatsApp()" disabled>
-      Enviar no WhatsApp
-    </button>
+    <div class="bottom-actions">
+      <button type="button" class="btn-limpar-pedido" id="btn-limpar-pedido" onclick="limparCarrinhoCompleto()" style="display: none;">
+        Remover tudo
+      </button>
+      <button class="btn-whats" id="btn-enviar" onclick="enviarWhatsApp()" disabled>
+        Enviar no WhatsApp
+      </button>
+    </div>
   </div>
 
   <script>
@@ -273,6 +289,8 @@
         6: { abre: 18 * 60, fecha: 23 * 60 + 30 }
       }
     };
+
+    const STORAGE_PEDIDO_KEY = "pastel_do_gloria_rascunho_pedido_v1";
 
     const categorias = [
       { chave: "combos",   titulo: "🍱 Combos",          emoji: "🍱" },
@@ -368,6 +386,90 @@
 
     let ultimaAssinaturaCardapio = "";
     let verificandoAtualizacao = false;
+
+    function salvarPedidoLocal() {
+      try {
+        const payload = {
+          carrinho,
+          adicionaisSelecionados,
+          freteCalculado,
+          categoriaAtiva,
+          campos: {
+            nome: document.getElementById("cliente-nome")?.value || "",
+            telefone: document.getElementById("cliente-telefone")?.value || "",
+            tipoEntrega: document.getElementById("tipo-entrega")?.value || "Entrega (Delivery)",
+            endereco: document.getElementById("cliente-endereco")?.value || "",
+            pagamento: document.getElementById("forma-pagamento")?.value || "Pix",
+            obs: document.getElementById("cliente-obs")?.value || ""
+          }
+        };
+        localStorage.setItem(STORAGE_PEDIDO_KEY, JSON.stringify(payload));
+      } catch {}
+    }
+
+    function carregarPedidoLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_PEDIDO_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+
+        if (data.carrinho && typeof data.carrinho === "object") {
+          Object.keys(carrinho).forEach(k => delete carrinho[k]);
+          Object.assign(carrinho, data.carrinho);
+        }
+        if (data.adicionaisSelecionados && typeof data.adicionaisSelecionados === "object") {
+          Object.keys(adicionaisSelecionados).forEach(k => delete adicionaisSelecionados[k]);
+          Object.assign(adicionaisSelecionados, data.adicionaisSelecionados);
+        }
+        if (data.freteCalculado && typeof data.freteCalculado === "object") {
+          freteCalculado = { ...freteCalculado, ...data.freteCalculado };
+        }
+        if (data.categoriaAtiva && categorias.some(c => c.chave === data.categoriaAtiva)) {
+          categoriaAtiva = data.categoriaAtiva;
+        }
+
+        const c = data.campos || {};
+        if (c.nome !== undefined && document.getElementById("cliente-nome")) document.getElementById("cliente-nome").value = c.nome;
+        if (c.telefone !== undefined && document.getElementById("cliente-telefone")) document.getElementById("cliente-telefone").value = c.telefone;
+        if (c.tipoEntrega !== undefined && document.getElementById("tipo-entrega")) document.getElementById("tipo-entrega").value = c.tipoEntrega;
+        if (c.endereco !== undefined && document.getElementById("cliente-endereco")) document.getElementById("cliente-endereco").value = c.endereco;
+        if (c.pagamento !== undefined && document.getElementById("forma-pagamento")) document.getElementById("forma-pagamento").value = c.pagamento;
+        if (c.obs !== undefined && document.getElementById("cliente-obs")) document.getElementById("cliente-obs").value = c.obs;
+
+        aoMudarTipoEntrega();
+        if (freteCalculado.calculado && freteCalculado.disponivel && document.getElementById("frete-resultado")) {
+          document.getElementById("frete-resultado").className = "frete-status";
+          document.getElementById("frete-resultado").textContent =
+            `Distância: ${freteCalculado.distanciaKm} km • Taxa de entrega: ${formatarMoeda(freteCalculado.taxa)}`;
+        }
+      } catch {}
+    }
+
+    function removerItemTamanho(id, tam) {
+      const atual = getQtd(id);
+      carrinho[id] = { ...atual, [tam]: 0 };
+      salvarPedidoLocal();
+      renderizarMenu();
+    }
+
+    function removerAdicional(id) {
+      adicionaisSelecionados[id] = 0;
+      salvarPedidoLocal();
+      renderizarMenu();
+    }
+
+    function limparCarrinhoCompleto() {
+      Object.keys(carrinho).forEach(k => delete carrinho[k]);
+      Object.keys(adicionaisSelecionados).forEach(k => delete adicionaisSelecionados[k]);
+      freteCalculado = { calculado: false, disponivel: false, taxa: 0, distanciaKm: null, enderecoFormatado: "" };
+      const freteEl = document.getElementById("frete-resultado");
+      if (freteEl) {
+        freteEl.className = "frete-status";
+        freteEl.textContent = "";
+      }
+      localStorage.removeItem(STORAGE_PEDIDO_KEY);
+      renderizarMenu();
+    }
 
     function getQtd(id) {
       const c = carrinho[id] || {};
@@ -563,6 +665,7 @@
 
     function trocarAba(chave) {
       categoriaAtiva = chave;
+      salvarPedidoLocal();
       renderizarAbas();
       renderizarMenu();
     }
@@ -578,6 +681,9 @@
     function renderizarControlesPreco(p, qtd) {
       if (p.categoria === "bebidas" || p.categoria === "combos" || (p.precoUnico !== null && p.precoUnico !== undefined && !p.tamanhos)) {
         const preco = Number(p.precoUnico ?? p.tamanhos?.medio ?? 0);
+        const btnRemover = qtd.unico > 0
+          ? `<button type="button" class="btn-remove-item" title="Remover item" onclick="removerItemTamanho('${p.id}', 'unico')">✕</button>`
+          : "";
         return `
           <div class="item-info">
             <h3>${p.nome}</h3>
@@ -591,6 +697,7 @@
                 <span class="qty-val">${qtd.unico}</span>
                 <button type="button" class="qty-btn" onclick="alterarQtd('${p.id}', 'unico', 1)">+</button>
               </div>
+              ${btnRemover}
             </div>
           </div>
         `;
@@ -602,6 +709,9 @@
 
       if (t.pequeno !== null && t.pequeno !== undefined) {
         linhasPreco.push(`Peq: ${formatarMoeda(t.pequeno)}`);
+        const remPeq = qtd.pequeno > 0
+          ? `<button type="button" class="btn-remove-item" title="Remover Pequeno" onclick="removerItemTamanho('${p.id}', 'pequeno')">✕</button>`
+          : "";
         linhasBotoes.push(`
           <div class="size-row">
             <span class="size-label">Pequeno</span>
@@ -610,12 +720,16 @@
               <span class="qty-val">${qtd.pequeno}</span>
               <button type="button" class="qty-btn" onclick="alterarQtd('${p.id}', 'pequeno', 1)">+</button>
             </div>
+            ${remPeq}
           </div>
         `);
       }
 
       if (t.medio !== null && t.medio !== undefined) {
         linhasPreco.push(`Médio: ${formatarMoeda(t.medio)}`);
+        const remMed = qtd.medio > 0
+          ? `<button type="button" class="btn-remove-item" title="Remover Médio" onclick="removerItemTamanho('${p.id}', 'medio')">✕</button>`
+          : "";
         linhasBotoes.push(`
           <div class="size-row">
             <span class="size-label">Médio</span>
@@ -624,12 +738,16 @@
               <span class="qty-val">${qtd.medio}</span>
               <button type="button" class="qty-btn" onclick="alterarQtd('${p.id}', 'medio', 1)">+</button>
             </div>
+            ${remMed}
           </div>
         `);
       }
 
       if (t.big !== null && t.big !== undefined) {
         linhasPreco.push(`Big: ${formatarMoeda(t.big)}`);
+        const remBig = qtd.big > 0
+          ? `<button type="button" class="btn-remove-item" title="Remover Big" onclick="removerItemTamanho('${p.id}', 'big')">✕</button>`
+          : "";
         linhasBotoes.push(`
           <div class="size-row">
             <span class="size-label">Big</span>
@@ -638,6 +756,7 @@
               <span class="qty-val">${qtd.big}</span>
               <button type="button" class="qty-btn" onclick="alterarQtd('${p.id}', 'big', 1)">+</button>
             </div>
+            ${remBig}
           </div>
         `);
       }
@@ -663,6 +782,7 @@
     function alterarQtdAdicional(id, delta) {
       const atual = adicionaisSelecionados[id] || 0;
       adicionaisSelecionados[id] = Math.max(0, atual + delta);
+      salvarPedidoLocal();
       renderizarMenu();
     }
 
@@ -682,16 +802,22 @@
 
       const linhas = itensAdic.map(a => {
         const qtd = adicionaisSelecionados[a.id] || 0;
+        const btnRem = qtd > 0
+          ? `<button type="button" class="btn-remove-item" title="Remover adicional" onclick="removerAdicional('${a.id}')">✕</button>`
+          : "";
         return `
           <div class="adic-row">
             <div class="adic-meta">
               <strong>${a.nome}</strong>
               <span>+ ${formatarMoeda(a.preco)}</span>
             </div>
-            <div class="qty-control">
-              <button type="button" class="qty-btn minus" onclick="alterarQtdAdicional('${a.id}', -1)">-</button>
-              <span class="qty-val">${qtd}</span>
-              <button type="button" class="qty-btn" onclick="alterarQtdAdicional('${a.id}', 1)">+</button>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <div class="qty-control">
+                <button type="button" class="qty-btn minus" onclick="alterarQtdAdicional('${a.id}', -1)">-</button>
+                <span class="qty-val">${qtd}</span>
+                <button type="button" class="qty-btn" onclick="alterarQtdAdicional('${a.id}', 1)">+</button>
+              </div>
+              ${btnRem}
             </div>
           </div>
         `;
@@ -786,6 +912,7 @@
     function alterarQtd(id, tam, delta) {
       const atual = getQtd(id);
       carrinho[id] = { ...atual, [tam]: Math.max(0, (atual[tam] || 0) + delta) };
+      salvarPedidoLocal();
       renderizarMenu();
     }
 
@@ -824,6 +951,7 @@
 
       document.getElementById("total-valor").innerText = formatarMoeda(totalGeral);
       document.getElementById("btn-enviar").disabled = totalItens === 0;
+      document.getElementById("btn-limpar-pedido").style.display = totalItens > 0 ? "inline-flex" : "none";
 
       const resumoEl = document.getElementById("resumo-frete-bar");
       if (!ehEntrega) {
@@ -844,6 +972,7 @@
         freteCalculado = { calculado: false, disponivel: false, taxa: 0, distanciaKm: null, enderecoFormatado: "" };
         document.getElementById("frete-resultado").textContent = "";
       }
+      salvarPedidoLocal();
       atualizarTotal();
     }
 
@@ -856,6 +985,7 @@
       if (!endereco) {
         freteCalculado = { calculado: false, disponivel: false, taxa: 0, distanciaKm: null, enderecoFormatado: "" };
         statusEl.textContent = "";
+        salvarPedidoLocal();
         atualizarTotal();
         return;
       }
@@ -876,6 +1006,7 @@
           freteCalculado = { calculado: true, disponivel: false, taxa: 0, distanciaKm: null, enderecoFormatado: "" };
           statusEl.className = "frete-status frete-erro";
           statusEl.textContent = data.error || "Não foi possível calcular o frete para esse endereço.";
+          salvarPedidoLocal();
           atualizarTotal();
           return;
         }
@@ -884,6 +1015,7 @@
           freteCalculado = { calculado: true, disponivel: false, taxa: 0, distanciaKm: data.distanciaKm, enderecoFormatado: data.endereco };
           statusEl.className = "frete-status frete-erro";
           statusEl.textContent = data.mensagem || `Fora do raio de ${LOJA.raioMaximoKm} km (${data.distanciaKm} km).`;
+          salvarPedidoLocal();
           atualizarTotal();
           return;
         }
@@ -897,11 +1029,13 @@
         };
         statusEl.className = "frete-status";
         statusEl.textContent = `Distância: ${data.distanciaKm} km • Taxa de entrega: ${formatarMoeda(freteCalculado.taxa)}`;
+        salvarPedidoLocal();
         atualizarTotal();
       } catch {
         freteCalculado = { calculado: false, disponivel: false, taxa: 0, distanciaKm: null, enderecoFormatado: "" };
         statusEl.className = "frete-status frete-erro";
         statusEl.textContent = "Erro ao consultar o servidor de entrega.";
+        salvarPedidoLocal();
         atualizarTotal();
       }
     }
@@ -988,10 +1122,20 @@
       msg += `*Pagamento:* ${pagamento}\n`;
       msg += `_Gerado às ${horaFormatada}_`;
 
+      localStorage.removeItem(STORAGE_PEDIDO_KEY);
       window.open(`https://wa.me/${LOJA.whatsapp}?text=${encodeURIComponent(msg)}`, "_blank");
     }
 
+    ["cliente-nome", "cliente-telefone", "tipo-entrega", "cliente-endereco", "forma-pagamento", "cliente-obs"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener("input", salvarPedidoLocal);
+        el.addEventListener("change", salvarPedidoLocal);
+      }
+    });
+
     aplicarDadosLoja();
+    carregarPedidoLocal();
     renderizarAbas();
     renderizarMenu();
     carregarCardapioBackend({ forcarRender: true });
