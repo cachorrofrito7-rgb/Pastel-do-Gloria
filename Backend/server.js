@@ -33,6 +33,17 @@ app.use((req, res, next) => {
   next();
 });
 
+const DEFAULT_ADICIONAIS = [
+  { id: 'sal-catupiry', nome: 'Catupiry', tipo: 'salgado', preco: 5.0, ativo: true },
+  { id: 'sal-cheddar', nome: 'Cheddar', tipo: 'salgado', preco: 5.0, ativo: true },
+  { id: 'sal-bacon', nome: 'Bacon', tipo: 'salgado', preco: 6.0, ativo: true },
+  { id: 'sal-ovo', nome: 'Ovo', tipo: 'salgado', preco: 3.0, ativo: true },
+  { id: 'doce-nutella', nome: 'Nutella', tipo: 'doce', preco: 7.0, ativo: true },
+  { id: 'doce-ninho', nome: 'Leite Ninho', tipo: 'doce', preco: 5.0, ativo: true },
+  { id: 'doce-coco', nome: 'Coco ralado', tipo: 'doce', preco: 4.0, ativo: true },
+  { id: 'doce-banana', nome: 'Banana', tipo: 'doce', preco: 3.0, ativo: true }
+];
+
 const DEFAULT_DB = {
   loja: {
     nome: 'Pastel do Glória',
@@ -52,6 +63,7 @@ const DEFAULT_DB = {
     { ateKm: 4, taxa: 11.0 },
     { ateKm: 5, taxa: 13.0 }
   ],
+  adicionais: DEFAULT_ADICIONAIS,
   produtos: [
     // Pastel Tradicional (1 a 13: Médio 20,00 | Big 27,00)
     { id: '1', nome: '1 - Carne com ovo', categoria: 'salgados', descricao: 'Pastel tradicional de carne com ovo.', imagem: 'carne-moida-queijo-ovo.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
@@ -120,6 +132,19 @@ const DEFAULT_DB = {
   ]
 };
 
+function normalizarAdicionais(lista) {
+  if (!Array.isArray(lista)) return DEFAULT_ADICIONAIS;
+  return lista
+    .map((a, idx) => ({
+      id: String(a.id || `adic-${idx + 1}`),
+      nome: String(a.nome || '').trim(),
+      tipo: String(a.tipo || 'salgado').toLowerCase().includes('doce') ? 'doce' : 'salgado',
+      preco: Number.isNaN(Number(a.preco)) ? 0 : Number(Number(a.preco).toFixed(2)),
+      ativo: a.ativo !== undefined ? Boolean(a.ativo) : true
+    }))
+    .filter((a) => a.nome);
+}
+
 function loadDb() {
   try {
     if (!fs.existsSync(DB_PATH)) {
@@ -131,6 +156,7 @@ function loadDb() {
     return {
       loja: { ...DEFAULT_DB.loja, ...(parsed.loja || {}) },
       faixasEntrega: Array.isArray(parsed.faixasEntrega) ? parsed.faixasEntrega : DEFAULT_DB.faixasEntrega,
+      adicionais: Array.isArray(parsed.adicionais) ? normalizarAdicionais(parsed.adicionais) : DEFAULT_ADICIONAIS,
       produtos: Array.isArray(parsed.produtos) && parsed.produtos.length > 0 ? parsed.produtos : DEFAULT_DB.produtos
     };
   } catch (err) {
@@ -287,12 +313,14 @@ app.get('/', (req, res) => {
   });
 });
 
-// Vitrine: retorna apenas itens ativos + dados públicos da loja e faixas
+// Vitrine: retorna apenas itens/adicionais ativos + dados públicos da loja e faixas
 app.get('/api/cardapio', (req, res) => {
   const produtosAtivos = state.produtos.filter((p) => Boolean(p.ativo));
+  const adicionaisAtivos = (state.adicionais || []).filter((a) => Boolean(a.ativo));
   res.json({
     loja: state.loja,
     faixasEntrega: state.faixasEntrega,
+    adicionais: adicionaisAtivos,
     produtos: produtosAtivos
   });
 });
@@ -367,13 +395,29 @@ app.post('/api/auth/login', (req, res) => {
   return res.status(401).json({ error: 'Usuário ou senha inválidos.' });
 });
 
-// Admin: lista todos os produtos (ativos e pausados)
-app.get('/api/admin/produtos', requireAdmin, (req, res) => {
+// Admin: lista todos os dados (produtos ativos e pausados, adicionais, entrega e loja)
+function responderDadosAdmin(req, res) {
   res.json({
     loja: state.loja,
     faixasEntrega: state.faixasEntrega,
+    adicionais: state.adicionais || [],
     produtos: state.produtos
   });
+}
+
+app.get('/api/admin/produtos', requireAdmin, responderDadosAdmin);
+app.get('/api/admin/dados', requireAdmin, responderDadosAdmin);
+
+// Admin: salvar lista de adicionais (salgados e doces)
+app.put('/api/admin/adicionais', requireAdmin, (req, res) => {
+  const lista = req.body?.adicionais;
+  if (!Array.isArray(lista)) {
+    return res.status(400).json({ error: 'Envie uma lista válida em adicionais.' });
+  }
+
+  state.adicionais = normalizarAdicionais(lista);
+  saveDb(state);
+  return res.json({ ok: true, adicionais: state.adicionais });
 });
 
 // Admin: criar novo produto
