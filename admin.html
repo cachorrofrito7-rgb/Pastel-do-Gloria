@@ -192,7 +192,7 @@
             <span class="cat-seta" id="seta-adicionais">▶</span>
             <span>🧀 Adicionais (Salgados e Doces)</span>
           </span>
-          <span class="cat-contador" id="badge-adicionais">0 adicionais</span>
+          <span class="cat-contador" id="badge-adicionais">0/0 ativos</span>
         </button>
         <div class="cat-conteudo">
           <p style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">
@@ -227,43 +227,51 @@
         </div>
       </div>
 
-      <!-- Novo Item ou Combo -->
-      <div class="card">
-        <h2>➕ Novo Item ou Combo</h2>
-        <div class="grid-2">
-          <div>
-            <label for="novo-cat">Categoria</label>
-            <select id="novo-cat">
-              <option value="combos">Combos</option>
-              <option value="salgados">Pastéis Salgados</option>
-              <option value="doces">Pastéis Doces</option>
-              <option value="porcoes">Porções</option>
-              <option value="bebidas">Bebidas</option>
-            </select>
+      <!-- Novo Item ou Combo (abre e fecha) -->
+      <div class="cat-bloco" id="bloco-novo-item">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('novoItem')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-novoItem">▶</span>
+            <span>➕ Novo Item ou Combo</span>
+          </span>
+          <span class="cat-contador">Cadastrar</span>
+        </button>
+        <div class="cat-conteudo">
+          <div class="grid-2">
+            <div>
+              <label for="novo-cat">Categoria</label>
+              <select id="novo-cat">
+                <option value="combos">Combos</option>
+                <option value="salgados">Pastéis Salgados</option>
+                <option value="doces">Pastéis Doces</option>
+                <option value="porcoes">Porções</option>
+                <option value="bebidas">Bebidas</option>
+              </select>
+            </div>
+            <div>
+              <label for="novo-nome">Nome</label>
+              <input type="text" id="novo-nome" placeholder="Ex: Combo Família ou Pastel de Pizza">
+            </div>
           </div>
-          <div>
-            <label for="novo-nome">Nome</label>
-            <input type="text" id="novo-nome" placeholder="Ex: Combo Família ou Pastel de Pizza">
+          <label for="novo-desc">Descrição</label>
+          <input type="text" id="novo-desc" placeholder="Descrição do combo ou recheio">
+          <div class="grid-2">
+            <div><label for="novo-img">Arquivo ou URL da Foto</label><input type="text" id="novo-img" placeholder="pizza.jpg"></div>
+            <div><label for="novo-preco">Preço Base (se não usar tamanhos)</label><input type="number" step="0.5" min="0" id="novo-preco" value="22"></div>
           </div>
+          <label class="switch-wrap" style="margin-top: 8px;">
+            <input type="checkbox" id="novo-tamanhos" onchange="toggleCamposTamanho('novo')">
+            <span>Trabalha com 2 tamanhos (Médio e Big)</span>
+          </label>
+          <div class="grid-2" id="box-tamanhos-novo" style="display: none;">
+            <div><label for="novo-medio">Preço Médio (R$)</label><input type="number" step="0.5" min="0" id="novo-medio" value="20"></div>
+            <div><label for="novo-big">Preço Big (R$)</label><input type="number" step="0.5" min="0" id="novo-big" value="27"></div>
+          </div>
+          <div style="margin-top: 12px;">
+            <button class="btn-primary" onclick="criarProduto()">Adicionar Item</button>
+          </div>
+          <div id="msg-novo" class="msg"></div>
         </div>
-        <label for="novo-desc">Descrição</label>
-        <input type="text" id="novo-desc" placeholder="Descrição do combo ou recheio">
-        <div class="grid-2">
-          <div><label for="novo-img">Arquivo ou URL da Foto</label><input type="text" id="novo-img" placeholder="pizza.jpg"></div>
-          <div><label for="novo-preco">Preço Base (se não usar tamanhos)</label><input type="number" step="0.5" min="0" id="novo-preco" value="22"></div>
-        </div>
-        <label class="switch-wrap" style="margin-top: 8px;">
-          <input type="checkbox" id="novo-tamanhos" onchange="toggleCamposTamanho('novo')">
-          <span>Trabalha com 2 tamanhos (Médio e Big)</span>
-        </label>
-        <div class="grid-2" id="box-tamanhos-novo" style="display: none;">
-          <div><label for="novo-medio">Preço Médio (R$)</label><input type="number" step="0.5" min="0" id="novo-medio" value="20"></div>
-          <div><label for="novo-big">Preço Big (R$)</label><input type="number" step="0.5" min="0" id="novo-big" value="27"></div>
-        </div>
-        <div style="margin-top: 12px;">
-          <button class="btn-primary" onclick="criarProduto()">Adicionar Item</button>
-        </div>
-        <div id="msg-novo" class="msg"></div>
       </div>
 
       <!-- Itens e Combos por Categoria (abre e fecha) -->
@@ -312,7 +320,14 @@
 
     const secoesFixasAbertas = {
       entrega: false,
-      adicionais: false
+      adicionais: false,
+      novoItem: false
+    };
+
+    const mapaIdSecaoFixa = {
+      entrega: "bloco-entrega",
+      adicionais: "bloco-adicionais",
+      novoItem: "bloco-novo-item"
     };
 
     const categoriasAbertas = {
@@ -327,8 +342,8 @@
     let adicionaisCarregados = [];
 
     function aplicarEstadoSecoesFixas() {
-      ["entrega", "adicionais"].forEach(chave => {
-        const bloco = document.getElementById(`bloco-${chave}`);
+      Object.keys(secoesFixasAbertas).forEach(chave => {
+        const bloco = document.getElementById(mapaIdSecaoFixa[chave]);
         const seta = document.getElementById(`seta-${chave}`);
         const aberta = Boolean(secoesFixasAbertas[chave]);
         if (bloco) bloco.classList.toggle("aberta", aberta);
@@ -370,8 +385,9 @@
     }
 
     function definirTodasCategorias(abrir) {
-      secoesFixasAbertas.entrega = abrir;
-      secoesFixasAbertas.adicionais = abrir;
+      Object.keys(secoesFixasAbertas).forEach(chave => {
+        secoesFixasAbertas[chave] = abrir;
+      });
       CATEGORIAS_PAINEL.forEach(c => {
         categoriasAbertas[c.chave] = abrir;
       });
