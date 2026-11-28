@@ -102,6 +102,19 @@
     .qty-btn.minus { background: #9ca3af; }
     .qty-val { font-weight: 700; min-width: 16px; text-align: center; }
 
+    .adic-box {
+      background: var(--card); border-radius: 12px; padding: 14px;
+      margin-top: 16px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      border: 1px solid #eef0f2;
+    }
+    .adic-row {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 10px; padding: 9px 0; border-bottom: 1px solid #f1f5f9;
+    }
+    .adic-row:last-child { border-bottom: none; padding-bottom: 2px; }
+    .adic-meta strong { display: block; font-size: 14px; color: var(--text); }
+    .adic-meta span { font-size: 12px; font-weight: 700; color: var(--primary); }
+
     .checkout-box {
       background: var(--card); border-radius: 12px; padding: 16px;
       margin-top: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.05);
@@ -191,7 +204,7 @@
       </select>
 
       <label for="cliente-obs">Observações / Adicionais (opcional)</label>
-      <input type="text" id="cliente-obs" placeholder="Ex: Sem cebola, adicional de catupiry...">
+      <input type="text" id="cliente-obs" placeholder="Ex: Sem cebola, ponto da massa...">
     </div>
 
     <div class="store-footer" id="loja-rodape">
@@ -300,7 +313,19 @@
       { id: "beb-agua-gas", nome: "Água com gás", categoria: "bebidas", descricao: "Água mineral com gás.", imagem: "agua-500ml.jpg", ativo: true, precoUnico: 3.5 }
     ];
 
+    let adicionais = [
+      { id: "sal-catupiry", nome: "Catupiry", tipo: "salgado", preco: 5, ativo: true },
+      { id: "sal-cheddar", nome: "Cheddar", tipo: "salgado", preco: 5, ativo: true },
+      { id: "sal-bacon", nome: "Bacon", tipo: "salgado", preco: 6, ativo: true },
+      { id: "sal-ovo", nome: "Ovo", tipo: "salgado", preco: 3, ativo: true },
+      { id: "doce-nutella", nome: "Nutella", tipo: "doce", preco: 7, ativo: true },
+      { id: "doce-ninho", nome: "Leite Ninho", tipo: "doce", preco: 5, ativo: true },
+      { id: "doce-coco", nome: "Coco ralado", tipo: "doce", preco: 4, ativo: true },
+      { id: "doce-banana", nome: "Banana", tipo: "doce", preco: 3, ativo: true }
+    ];
+
     const carrinho = {};
+    const adicionaisSelecionados = {};
 
     let freteCalculado = {
       calculado: false,
@@ -352,7 +377,18 @@
       };
     }
 
-    function gerarAssinaturaCardapio(listaProdutos, infoLoja) {
+    function normalizarAdicionaisLista(listaBruta) {
+      if (!Array.isArray(listaBruta)) return null;
+      return listaBruta.map((a, idx) => ({
+        id: String(a.id || `adic-${idx + 1}`),
+        nome: String(a.nome || "").trim(),
+        tipo: String(a.tipo || a.categoria || "salgado").toLowerCase().includes("doce") ? "doce" : "salgado",
+        preco: Number(a.preco ?? a.valor ?? 0),
+        ativo: a.ativo !== undefined ? Boolean(a.ativo) : (a.disponivel !== undefined ? Boolean(a.disponivel) : true)
+      })).filter(a => a.nome);
+    }
+
+    function gerarAssinaturaCardapio(listaProdutos, listaAdicionais, infoLoja) {
       return JSON.stringify({
         produtos: listaProdutos.map(p => ({
           id: p.id,
@@ -363,6 +399,13 @@
           ativo: p.ativo,
           precoUnico: p.precoUnico,
           tamanhos: p.tamanhos
+        })),
+        adicionais: listaAdicionais.map(a => ({
+          id: a.id,
+          nome: a.nome,
+          tipo: a.tipo,
+          preco: a.preco,
+          ativo: a.ativo
         })),
         loja: {
           nome: infoLoja.nome,
@@ -457,11 +500,17 @@
             .filter(p => p.ativo !== false);
         }
 
-        const novaAssinatura = gerarAssinaturaCardapio(proximosProdutos, LOJA);
+        const listaAdicApi = normalizarAdicionaisLista(data.adicionais ?? data.loja?.adicionais);
+        const proximosAdicionais = listaAdicApi
+          ? listaAdicApi.filter(a => a.ativo !== false)
+          : adicionais.filter(a => a.ativo !== false);
+
+        const novaAssinatura = gerarAssinaturaCardapio(proximosProdutos, proximosAdicionais, LOJA);
         const mudou = novaAssinatura !== ultimaAssinaturaCardapio;
 
         if (mudou || forcarRender) {
           produtos = proximosProdutos;
+          adicionais = proximosAdicionais;
           ultimaAssinaturaCardapio = novaAssinatura;
           aplicarDadosLoja();
           renderizarAbas();
@@ -573,6 +622,55 @@
       `;
     }
 
+    function getTipoAdicionalPorCategoria(catChave) {
+      if (catChave === "salgados") return "salgado";
+      if (catChave === "doces") return "doce";
+      return null;
+    }
+
+    function alterarQtdAdicional(id, delta) {
+      const atual = adicionaisSelecionados[id] || 0;
+      adicionaisSelecionados[id] = Math.max(0, atual + delta);
+      renderizarMenu();
+    }
+
+    function renderizarBlocoAdicionais(catChave) {
+      const tipo = getTipoAdicionalPorCategoria(catChave);
+      if (!tipo) return "";
+
+      const itensAdic = adicionais.filter(a => a.ativo !== false && a.tipo === tipo);
+      if (!itensAdic.length) return "";
+
+      const tituloAdic = tipo === "doce" ? "🍫 Adicionais Doces" : "🧀 Adicionais Salgados";
+
+      const linhas = itensAdic.map(a => {
+        const qtd = adicionaisSelecionados[a.id] || 0;
+        return `
+          <div class="adic-row">
+            <div class="adic-meta">
+              <strong>${a.nome}</strong>
+              <span>+ ${formatarMoeda(a.preco)}</span>
+            </div>
+            <div class="qty-control">
+              <button type="button" class="qty-btn minus" onclick="alterarQtdAdicional('${a.id}', -1)">-</button>
+              <span class="qty-val">${qtd}</span>
+              <button type="button" class="qty-btn" onclick="alterarQtdAdicional('${a.id}', 1)">+</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="adic-box">
+          <div class="section-title" style="margin-top: 0;">
+            <span>${tituloAdic}</span>
+            <span class="section-count">Opcional</span>
+          </div>
+          ${linhas}
+        </div>
+      `;
+    }
+
     function renderizarMenu() {
       const container = document.getElementById("menu-container");
       const cat = categorias.find(c => c.chave === categoriaAtiva) || categorias[0];
@@ -596,6 +694,7 @@
           <span class="section-count">${itensCat.length} opções</span>
         </div>
         ${cardsHtml || "<p>Nenhum item disponível.</p>"}
+        ${renderizarBlocoAdicionais(cat.chave)}
       `;
 
       atualizarTotal();
@@ -610,6 +709,7 @@
     function calcularSubtotal() {
       let subtotal = 0;
       let totalItens = 0;
+
       produtos.forEach(p => {
         if (p.ativo === false) return;
         const qtd = getQtd(p.id);
@@ -622,6 +722,14 @@
           subtotal += Number(p.tamanhos?.big || 0) * qtd.big;
         }
       });
+
+      adicionais.forEach(a => {
+        if (a.ativo === false) return;
+        const qtdAdic = adicionaisSelecionados[a.id] || 0;
+        totalItens += qtdAdic;
+        subtotal += Number(a.preco || 0) * qtdAdic;
+      });
+
       return { subtotal, totalItens };
     }
 
@@ -760,6 +868,16 @@
         if (qtd.unico > 0) {
           const unit = Number(p.precoUnico ?? p.tamanhos?.medio ?? 0);
           msg += `*${qtd.unico}x ${p.nome} - ${formatarMoeda(unit * qtd.unico)}*\n`;
+        }
+      });
+
+      adicionais.forEach(a => {
+        if (a.ativo === false) return;
+        const qtdAdic = adicionaisSelecionados[a.id] || 0;
+        if (qtdAdic > 0) {
+          const valAdic = Number(a.preco || 0) * qtdAdic;
+          const rotuloTipo = a.tipo === "doce" ? "Doce" : "Salgado";
+          msg += `*${qtdAdic}x Adicional ${a.nome} (${rotuloTipo}) - ${formatarMoeda(valAdic)}*\n`;
         }
       });
 
