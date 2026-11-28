@@ -9,7 +9,7 @@ const PORT = process.env.PORT || 3001;
 const DB_PATH = path.join(__dirname, 'db.json');
 
 const ADMIN_USER = process.env.ADMIN_USER || 'gloria';
-const ADMIN_PASS = process.env.ADMIN_PASS || 'pastelgloria2026';
+const ADMIN_PASS = process.env.ADMIN_PASS || 'admin321';
 const ADMIN_SECRET = process.env.ADMIN_SECRET || 'troque-esta-chave-secreta-em-producao';
 
 // Origem de referência em Porto Alegre (Glória) caso não haja coordenadas exatas
