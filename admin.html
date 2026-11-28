@@ -163,10 +163,12 @@
   </div>
 
   <script>
-    const DEFAULT_API = "https://www.pastel-do-glo-ria.onrender.com";
+    const DEFAULT_API = "https://www-pastel-do-glo-ria.onrender.com";
     let token = localStorage.getItem("pg_token") || "";
     let apiBase = localStorage.getItem("pg_api") || DEFAULT_API;
-    if (apiBase.includes("localhost:3001")) apiBase = DEFAULT_API;
+    if (apiBase.includes("localhost:3001") || apiBase.includes("www-pasteldogloria.onrender.com")) {
+      apiBase = DEFAULT_API;
+    }
     document.getElementById("api-url").value = apiBase;
 
     function toggleCamposTamanho(prefixo) {
@@ -175,7 +177,7 @@
     }
 
     async function fazerLogin() {
-      apiBase = document.getElementById("api-url").value.trim().replace(/\/+$/, "");
+      apiBase = document.getElementById("api-url").value.trim().replace(/\/+$/, "") || DEFAULT_API;
       const usuario = document.getElementById("login-user").value.trim();
       const senha = document.getElementById("login-pass").value;
       const errEl = document.getElementById("login-erro");
@@ -187,9 +189,9 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ usuario, senha })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          errEl.textContent = data.erro || "Falha no login.";
+          errEl.textContent = data.erro || data.error || "Falha no login.";
           return;
         }
         token = data.token;
@@ -208,105 +210,150 @@
       document.getElementById("login-screen").style.display = "block";
     }
 
+    async function buscarDadosPainel() {
+      const headers = { Authorization: `Bearer ${token}` };
+      let res = await fetch(`${apiBase}/api/admin/dados`, { headers });
+      if (res.status === 404) {
+        res = await fetch(`${apiBase}/api/admin/produtos`, { headers });
+      }
+      return res;
+    }
+
+    function preencherTarifas(data) {
+      const loja = data.loja || {};
+      const tarifaKm = loja.tarifaKm || {};
+      const faixas = Array.isArray(data.faixasEntrega) ? data.faixasEntrega : [];
+
+      document.getElementById("entrega-ativa").checked = loja.entregaAtiva !== false;
+      document.getElementById("tempo-entrega-input").value = loja.tempoEntrega || "";
+
+      for (let km = 1; km <= 5; km++) {
+        let valor = tarifaKm[String(km)];
+        if (valor === undefined && faixas.length) {
+          const faixa = faixas.find(f => Number(f.ateKm) >= km) || faixas[faixas.length - 1];
+          valor = faixa ? faixa.taxa : 0;
+        }
+        document.getElementById(`km-${km}`).value = valor ?? 0;
+      }
+    }
+
     async function carregarPainel() {
-      const res = await fetch(`${apiBase}/api/admin/dados`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await buscarDadosPainel();
       if (res.status === 401) return sair();
       const data = await res.json();
 
       document.getElementById("login-screen").style.display = "none";
       document.getElementById("painel-screen").style.display = "block";
 
-      document.getElementById("entrega-ativa").checked = data.loja.entregaAtiva;
-      document.getElementById("tempo-entrega-input").value = data.loja.tempoEntrega;
-      for (let km = 1; km <= 5; km++) {
-        document.getElementById(`km-${km}`).value = data.loja.tarifaKm[String(km)] ?? 0;
-      }
-
-      renderizarListaAdmin(data.produtos);
+      preencherTarifas(data);
+      renderizarListaAdmin(Array.isArray(data.produtos) ? data.produtos : []);
     }
 
     function renderizarListaAdmin(produtos) {
       const cont = document.getElementById("lista-admin");
-      cont.innerHTML = produtos.map(p => `
-        <div class="item-row">
-          <div class="item-top">
-            <strong>#${p.id} • ${p.nome}</strong>
-            <label class="switch-wrap">
-              <span>${p.disponivel ? "Disponível (Play)" : "Pausado"}</span>
-              <label class="switch">
-                <input type="checkbox" ${p.disponivel ? "checked" : ""} onchange="alternarDisponibilidade(${p.id}, this.checked)">
-                <span class="slider"></span>
-              </label>
-            </label>
-          </div>
+      cont.innerHTML = produtos.map(p => {
+        const disponivel = p.disponivel !== undefined ? Boolean(p.disponivel) : (p.ativo !== false);
+        const precoBase = p.precoBase ?? p.precoUnico ?? p.tamanhos?.medio ?? 0;
+        const temTamanhos = p.temTamanhos !== undefined
+          ? Boolean(p.temTamanhos)
+          : Boolean(p.tamanhos && (p.tamanhos.medio !== undefined || p.tamanhos.big !== undefined));
+        const precoMedio = p.precoMedio ?? p.tamanhos?.medio ?? 0;
+        const precoBig = p.precoBig ?? p.tamanhos?.big ?? 0;
 
-          <div class="grid-2">
-            <div>
-              <label>Nome</label>
-              <input type="text" id="nome-${p.id}" value="${p.nome.replace(/"/g, "&quot;")}">
-            </div>
-            <div>
-              <label>Foto (arquivo ou URL)</label>
-              <input type="text" id="img-${p.id}" value="${p.imagem.replace(/"/g, "&quot;")}">
-            </div>
-          </div>
-
-          <label>Descrição</label>
-          <input type="text" id="desc-${p.id}" value="${p.descricao.replace(/"/g, "&quot;")}">
-
-          <div class="grid-2" style="margin-top: 6px;">
-            <div>
-              <label>Preço Base (R$)</label>
-              <input type="number" step="0.5" min="0" id="base-${p.id}" value="${p.precoBase}">
-            </div>
-            <div style="display:flex; align-items:flex-end; padding-bottom: 6px;">
+        return `
+          <div class="item-row">
+            <div class="item-top">
+              <strong>#${p.id} • ${p.nome}</strong>
               <label class="switch-wrap">
-                <input type="checkbox" id="tam-${p.id}" ${p.temTamanhos ? "checked" : ""} onchange="toggleCamposTamanho('item-${p.id}')">
-                <span>2 tamanhos (Médio / Big)</span>
+                <span>${disponivel ? "Disponível (Play)" : "Pausado"}</span>
+                <label class="switch">
+                  <input type="checkbox" ${disponivel ? "checked" : ""} onchange="alternarDisponibilidade('${p.id}', this.checked)">
+                  <span class="slider"></span>
+                </label>
               </label>
             </div>
-          </div>
 
-          <div class="grid-2" id="box-tamanhos-item-${p.id}" style="display: ${p.temTamanhos ? "grid" : "none"};">
-            <div>
-              <label>Preço Médio (R$)</label>
-              <input type="number" step="0.5" min="0" id="medio-${p.id}" value="${p.precoMedio}">
+            <div class="grid-2">
+              <div>
+                <label>Nome</label>
+                <input type="text" id="nome-${p.id}" value="${String(p.nome || "").replace(/"/g, "&quot;")}">
+              </div>
+              <div>
+                <label>Foto (arquivo ou URL)</label>
+                <input type="text" id="img-${p.id}" value="${String(p.imagem || "").replace(/"/g, "&quot;")}">
+              </div>
             </div>
-            <div>
-              <label>Preço Big (R$)</label>
-              <input type="number" step="0.5" min="0" id="big-${p.id}" value="${p.precoBig}">
-            </div>
-          </div>
 
-          <div style="margin-top: 10px;">
-            <button class="btn-save" onclick="salvarProduto(${p.id}, ${p.disponivel})">Salvar Item</button>
-            <span class="msg" id="msg-item-${p.id}" style="margin-left: 8px;"></span>
+            <label>Descrição</label>
+            <input type="text" id="desc-${p.id}" value="${String(p.descricao || "").replace(/"/g, "&quot;")}">
+
+            <div class="grid-2" style="margin-top: 6px;">
+              <div>
+                <label>Preço Base (R$)</label>
+                <input type="number" step="0.5" min="0" id="base-${p.id}" value="${precoBase}">
+              </div>
+              <div style="display:flex; align-items:flex-end; padding-bottom: 6px;">
+                <label class="switch-wrap">
+                  <input type="checkbox" id="tam-${p.id}" ${temTamanhos ? "checked" : ""} onchange="toggleCamposTamanho('item-${p.id}')">
+                  <span>2 tamanhos (Médio / Big)</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="grid-2" id="box-tamanhos-item-${p.id}" style="display: ${temTamanhos ? "grid" : "none"};">
+              <div>
+                <label>Preço Médio (R$)</label>
+                <input type="number" step="0.5" min="0" id="medio-${p.id}" value="${precoMedio}">
+              </div>
+              <div>
+                <label>Preço Big (R$)</label>
+                <input type="number" step="0.5" min="0" id="big-${p.id}" value="${precoBig}">
+              </div>
+            </div>
+
+            <div style="margin-top: 10px;">
+              <button class="btn-save" onclick="salvarProduto('${p.id}', ${disponivel})">Salvar Item</button>
+              <span class="msg" id="msg-item-${p.id}" style="margin-left: 8px;"></span>
+            </div>
           </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     async function alternarDisponibilidade(id, disponivel) {
-      await fetch(`${apiBase}/api/admin/produtos/${id}/disponibilidade`, {
+      let res = await fetch(`${apiBase}/api/admin/produtos/${id}/disponibilidade`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ disponivel })
+        body: JSON.stringify({ disponivel, ativo: disponivel })
       });
+      if (res.status === 404) {
+        res = await fetch(`${apiBase}/api/admin/produtos/${id}/toggle`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ disponivel, ativo: disponivel })
+        });
+      }
       carregarPainel();
     }
 
     async function salvarProduto(id, disponivelAtual) {
+      const precoBase = Number(document.getElementById(`base-${id}`).value);
+      const temTamanhos = document.getElementById(`tam-${id}`).checked;
+      const precoMedio = Number(document.getElementById(`medio-${id}`).value);
+      const precoBig = Number(document.getElementById(`big-${id}`).value);
+
       const payload = {
         nome: document.getElementById(`nome-${id}`).value.trim(),
         imagem: document.getElementById(`img-${id}`).value.trim(),
         descricao: document.getElementById(`desc-${id}`).value.trim(),
-        precoBase: Number(document.getElementById(`base-${id}`).value),
-        temTamanhos: document.getElementById(`tam-${id}`).checked,
-        precoMedio: Number(document.getElementById(`medio-${id}`).value),
-        precoBig: Number(document.getElementById(`big-${id}`).value),
-        disponivel: disponivelAtual
+        precoBase,
+        precoUnico: temTamanhos ? null : precoBase,
+        temTamanhos,
+        precoMedio,
+        precoBig,
+        tamanhos: temTamanhos ? { medio: precoMedio, big: precoBig } : null,
+        disponivel: disponivelAtual,
+        ativo: disponivelAtual
       };
       const res = await fetch(`${apiBase}/api/admin/produtos/${id}`, {
         method: "PUT",
@@ -318,16 +365,24 @@
     }
 
     async function criarProduto() {
+      const precoBase = Number(document.getElementById("novo-preco").value);
+      const temTamanhos = document.getElementById("novo-tamanhos").checked;
+      const precoMedio = Number(document.getElementById("novo-medio").value);
+      const precoBig = Number(document.getElementById("novo-big").value);
+
       const payload = {
         categoria: document.getElementById("novo-cat").value,
         nome: document.getElementById("novo-nome").value.trim(),
         descricao: document.getElementById("novo-desc").value.trim(),
         imagem: document.getElementById("novo-img").value.trim(),
-        precoBase: Number(document.getElementById("novo-preco").value),
-        temTamanhos: document.getElementById("novo-tamanhos").checked,
-        precoMedio: Number(document.getElementById("novo-medio").value),
-        precoBig: Number(document.getElementById("novo-big").value),
-        disponivel: true
+        precoBase,
+        precoUnico: temTamanhos ? null : precoBase,
+        temTamanhos,
+        precoMedio,
+        precoBig,
+        tamanhos: temTamanhos ? { medio: precoMedio, big: precoBig } : null,
+        disponivel: true,
+        ativo: true
       };
       const res = await fetch(`${apiBase}/api/admin/produtos`, {
         method: "POST",
@@ -346,8 +401,11 @@
 
     async function salvarEntrega() {
       const tarifaKm = {};
+      const faixasEntrega = [];
       for (let km = 1; km <= 5; km++) {
-        tarifaKm[String(km)] = Number(document.getElementById(`km-${km}`).value);
+        const taxa = Number(document.getElementById(`km-${km}`).value);
+        tarifaKm[String(km)] = taxa;
+        faixasEntrega.push({ ateKm: km, taxa });
       }
       const res = await fetch(`${apiBase}/api/admin/entrega`, {
         method: "PUT",
@@ -355,7 +413,8 @@
         body: JSON.stringify({
           entregaAtiva: document.getElementById("entrega-ativa").checked,
           tempoEntrega: document.getElementById("tempo-entrega-input").value.trim(),
-          tarifaKm
+          tarifaKm,
+          faixasEntrega
         })
       });
       document.getElementById("msg-entrega").textContent = res.ok ? "Entrega até 5 km salva!" : "Erro ao salvar.";
