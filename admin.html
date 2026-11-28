@@ -60,7 +60,10 @@
     input:checked + .slider:before { transform: translateX(21px); }
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+    .grid-3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
     .msg { font-size: 13px; margin-top: 8px; font-weight: 600; color: var(--ok); }
     .err { color: var(--off); }
   </style>
@@ -70,7 +73,7 @@
     <div id="login-screen" class="card">
       <h1>🔐 Painel Pastel do Glória</h1>
       <p style="font-size: 13px; color: var(--muted); margin-bottom: 12px;">
-        Entre para pausar/ativar itens na hora, editar preços, tamanhos e entrega até 5 km.
+        Entre para pausar/ativar itens na hora, editar preços, tamanhos, adicionais e entrega até 5 km.
       </p>
       <label for="api-url">URL do Backend (API)</label>
       <input type="text" id="api-url" value="https://www-pastel-do-glo-ria.onrender.com">
@@ -91,12 +94,9 @@
       <div class="card top-bar">
         <div>
           <h1>🥟 Painel • Pastel do Glória</h1>
-          <span style="font-size: 12px; color: var(--muted);">Pausar item, editar preço/foto/descrição e entrega até 5 km</span>
+          <span style="font-size: 12px; color: var(--muted);">Pausar item, editar preço/foto/descrição, adicionais e entrega até 5 km</span>
         </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
-          <button type="button" class="btn-logout" onclick="carregarPainel()">🔄 Atualizar</button>
-          <button type="button" class="btn-logout" onclick="sair()">Sair</button>
-        </div>
+        <button type="button" class="btn-logout" onclick="sair()">Sair</button>
       </div>
 
       <div class="card">
@@ -125,6 +125,39 @@
           <button class="btn-save" onclick="salvarEntrega()">Salvar Regras de Entrega</button>
         </div>
         <div id="msg-entrega" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>🧀 Adicionais (Salgados e Doces)</h2>
+        <p style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">
+          Cadastre ou edite os adicionais que aparecem para o cliente nos pastéis salgados e doces.
+        </p>
+
+        <div class="grid-3">
+          <div>
+            <label for="novo-adic-nome">Nome do adicional</label>
+            <input type="text" id="novo-adic-nome" placeholder="Ex: Catupiry, Nutella, Banana...">
+          </div>
+          <div>
+            <label for="novo-adic-tipo">Tipo</label>
+            <select id="novo-adic-tipo">
+              <option value="salgado">Salgado</option>
+              <option value="doce">Doce</option>
+            </select>
+          </div>
+          <div>
+            <label for="novo-adic-preco">Valor (R$)</label>
+            <input type="number" step="0.5" min="0" id="novo-adic-preco" value="5">
+          </div>
+        </div>
+
+        <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <button type="button" class="btn-primary" onclick="adicionarAdicional()">Adicionar Adicional</button>
+          <button type="button" class="btn-save" onclick="salvarAdicionais()">Salvar Adicionais</button>
+        </div>
+        <div id="msg-adicionais" class="msg"></div>
+
+        <div id="lista-adicionais" style="margin-top: 12px;"></div>
       </div>
 
       <div class="card">
@@ -192,6 +225,7 @@
     document.getElementById("api-url").value = apiBase;
 
     let produtosCarregados = [];
+    let adicionaisCarregados = [];
 
     function toggleCamposTamanho(prefixo) {
       const checked = document.getElementById(`${prefixo}-tamanhos`).checked;
@@ -234,9 +268,9 @@
 
     async function buscarDadosPainel() {
       const headers = { Authorization: `Bearer ${token}` };
-      let res = await fetch(`${apiBase}/api/admin/dados`, { headers });
+      let res = await fetch(`${apiBase}/api/admin/dados`, { headers, cache: "no-store" });
       if (res.status === 404) {
-        res = await fetch(`${apiBase}/api/admin/produtos`, { headers });
+        res = await fetch(`${apiBase}/api/admin/produtos`, { headers, cache: "no-store" });
       }
       return res;
     }
@@ -259,6 +293,144 @@
       }
     }
 
+    function normalizarListaAdicionais(data) {
+      const listaBruta = Array.isArray(data.adicionais)
+        ? data.adicionais
+        : Array.isArray(data.loja?.adicionais)
+          ? data.loja.adicionais
+          : [];
+
+      return listaBruta.map((a, idx) => ({
+        id: String(a.id || `adic-${idx + 1}`),
+        nome: String(a.nome || "").trim(),
+        tipo: String(a.tipo || a.categoria || "salgado").toLowerCase().includes("doce") ? "doce" : "salgado",
+        preco: Number(a.preco ?? a.valor ?? 0),
+        ativo: a.ativo !== undefined ? Boolean(a.ativo) : (a.disponivel !== undefined ? Boolean(a.disponivel) : true)
+      })).filter(a => a.nome);
+    }
+
+    function renderizarAdicionais() {
+      const cont = document.getElementById("lista-adicionais");
+      if (!adicionaisCarregados.length) {
+        cont.innerHTML = `<p style="font-size: 12px; color: var(--muted);">Nenhum adicional cadastrado ainda.</p>`;
+        return;
+      }
+
+      cont.innerHTML = adicionaisCarregados.map((a, idx) => `
+        <div class="item-row">
+          <div class="item-top">
+            <strong>${a.tipo === "doce" ? "🍫 Doce" : "🥟 Salgado"} • ${a.nome}</strong>
+            <label class="switch-wrap">
+              <span>${a.ativo ? "Ativo" : "Pausado"}</span>
+              <label class="switch">
+                <input type="checkbox" ${a.ativo ? "checked" : ""} onchange="alternarAdicionalLocal(${idx}, this.checked)">
+                <span class="slider"></span>
+              </label>
+            </label>
+          </div>
+          <div class="grid-3" style="margin-top: 6px;">
+            <div>
+              <label>Nome</label>
+              <input type="text" id="adic-nome-${idx}" value="${a.nome.replace(/"/g, "&quot;")}" onchange="atualizarCampoAdicional(${idx})">
+            </div>
+            <div>
+              <label>Tipo</label>
+              <select id="adic-tipo-${idx}" onchange="atualizarCampoAdicional(${idx})">
+                <option value="salgado" ${a.tipo === "salgado" ? "selected" : ""}>Salgado</option>
+                <option value="doce" ${a.tipo === "doce" ? "selected" : ""}>Doce</option>
+              </select>
+            </div>
+            <div>
+              <label>Valor (R$)</label>
+              <input type="number" step="0.5" min="0" id="adic-preco-${idx}" value="${a.preco}" onchange="atualizarCampoAdicional(${idx})">
+            </div>
+          </div>
+          <div style="margin-top: 8px;">
+            <button type="button" class="btn-logout" onclick="removerAdicional(${idx})">Remover</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function atualizarCampoAdicional(idx) {
+      if (!adicionaisCarregados[idx]) return;
+      adicionaisCarregados[idx].nome = document.getElementById(`adic-nome-${idx}`).value.trim();
+      adicionaisCarregados[idx].tipo = document.getElementById(`adic-tipo-${idx}`).value;
+      adicionaisCarregados[idx].preco = Number(document.getElementById(`adic-preco-${idx}`).value || 0);
+    }
+
+    function alternarAdicionalLocal(idx, ativo) {
+      if (!adicionaisCarregados[idx]) return;
+      adicionaisCarregados[idx].ativo = ativo;
+      renderizarAdicionais();
+      salvarAdicionais();
+    }
+
+    function adicionarAdicional() {
+      const nome = document.getElementById("novo-adic-nome").value.trim();
+      const tipo = document.getElementById("novo-adic-tipo").value;
+      const preco = Number(document.getElementById("novo-adic-preco").value || 0);
+      const msg = document.getElementById("msg-adicionais");
+
+      if (!nome) {
+        msg.textContent = "Informe o nome do adicional.";
+        return;
+      }
+
+      adicionaisCarregados.push({
+        id: `adic-${Date.now()}`,
+        nome,
+        tipo,
+        preco,
+        ativo: true
+      });
+      document.getElementById("novo-adic-nome").value = "";
+      renderizarAdicionais();
+      salvarAdicionais();
+    }
+
+    function removerAdicional(idx) {
+      adicionaisCarregados.splice(idx, 1);
+      renderizarAdicionais();
+      salvarAdicionais();
+    }
+
+    async function salvarAdicionais() {
+      const msg = document.getElementById("msg-adicionais");
+      const listaLimpa = adicionaisCarregados.map((a, idx) => {
+        const nomeEl = document.getElementById(`adic-nome-${idx}`);
+        const tipoEl = document.getElementById(`adic-tipo-${idx}`);
+        const precoEl = document.getElementById(`adic-preco-${idx}`);
+        return {
+          id: a.id || `adic-${idx + 1}`,
+          nome: nomeEl ? nomeEl.value.trim() : a.nome,
+          tipo: tipoEl ? tipoEl.value : a.tipo,
+          preco: precoEl ? Number(precoEl.value || 0) : Number(a.preco || 0),
+          ativo: Boolean(a.ativo)
+        };
+      }).filter(a => a.nome);
+
+      adicionaisCarregados = listaLimpa;
+
+      const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+      let res = await fetch(`${apiBase}/api/admin/adicionais`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ adicionais: listaLimpa })
+      });
+
+      if (res.status === 404) {
+        res = await fetch(`${apiBase}/api/admin/loja`, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({ adicionais: listaLimpa })
+        });
+      }
+
+      msg.textContent = res.ok ? "Adicionais salvos e atualizados!" : "Salvo localmente (confira rota /api/admin/adicionais no servidor).";
+      if (res.ok) carregarPainel();
+    }
+
     async function carregarPainel() {
       const res = await buscarDadosPainel();
       if (res.status === 401) return sair();
@@ -268,6 +440,8 @@
       document.getElementById("painel-screen").style.display = "block";
 
       preencherTarifas(data);
+      adicionaisCarregados = normalizarListaAdicionais(data);
+      renderizarAdicionais();
       produtosCarregados = Array.isArray(data.produtos) ? data.produtos : [];
       aplicarFiltroItens();
     }
@@ -412,7 +586,8 @@
         body: JSON.stringify(payload)
       });
       const msg = document.getElementById(`msg-item-${id}`);
-      msg.textContent = res.ok ? "Salvo!" : "Erro ao salvar";
+      msg.textContent = res.ok ? "Salvo e atualizado!" : "Erro ao salvar";
+      if (res.ok) carregarPainel();
     }
 
     async function criarProduto() {
@@ -442,7 +617,7 @@
       });
       const msg = document.getElementById("msg-novo");
       if (res.ok) {
-        msg.textContent = "Item adicionado!";
+        msg.textContent = "Item adicionado e atualizado!";
         document.getElementById("novo-nome").value = "";
         carregarPainel();
       } else {
@@ -468,7 +643,8 @@
           faixasEntrega
         })
       });
-      document.getElementById("msg-entrega").textContent = res.ok ? "Entrega até 5 km salva!" : "Erro ao salvar.";
+      document.getElementById("msg-entrega").textContent = res.ok ? "Entrega até 5 km salva e atualizada!" : "Erro ao salvar.";
+      if (res.ok) carregarPainel();
     }
 
     if (token) carregarPainel();
