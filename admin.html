@@ -36,6 +36,12 @@
     .km-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
     @media (max-width: 600px) { .km-grid { grid-template-columns: repeat(2, 1fr); } }
 
+    .busca-bar {
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px;
+    }
+    .busca-bar input { flex: 1; min-width: 200px; }
+    .busca-bar select { width: auto; min-width: 150px; }
+
     .item-row { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-bottom: 12px; background: #fafafa; }
     .item-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 
@@ -160,6 +166,17 @@
 
       <div class="card">
         <h2>📋 Itens do Cardápio (Play / Pause rápido)</h2>
+        <div class="busca-bar">
+          <input type="search" id="busca-item" oninput="aplicarFiltroItens()" placeholder="Pesquisar item por nome, ID ou descrição...">
+          <select id="filtro-cat-item" onchange="aplicarFiltroItens()">
+            <option value="todas">Todas categorias</option>
+            <option value="salgados">Salgados</option>
+            <option value="doces">Doces</option>
+            <option value="porcoes">Porções</option>
+            <option value="bebidas">Bebidas</option>
+          </select>
+          <button type="button" class="btn-logout" onclick="limparPesquisaItem()">Limpar</button>
+        </div>
         <div id="lista-admin"></div>
       </div>
     </div>
@@ -173,6 +190,8 @@
       apiBase = DEFAULT_API;
     }
     document.getElementById("api-url").value = apiBase;
+
+    let produtosCarregados = [];
 
     function toggleCamposTamanho(prefixo) {
       const checked = document.getElementById(`${prefixo}-tamanhos`).checked;
@@ -249,11 +268,40 @@
       document.getElementById("painel-screen").style.display = "block";
 
       preencherTarifas(data);
-      renderizarListaAdmin(Array.isArray(data.produtos) ? data.produtos : []);
+      produtosCarregados = Array.isArray(data.produtos) ? data.produtos : [];
+      aplicarFiltroItens();
+    }
+
+    function aplicarFiltroItens() {
+      const termo = (document.getElementById("busca-item")?.value || "").trim().toLowerCase();
+      const cat = document.getElementById("filtro-cat-item")?.value || "todas";
+
+      const filtrados = produtosCarregados.filter(p => {
+        const bateCat = cat === "todas" || String(p.categoria || "").toLowerCase() === cat;
+        if (!bateCat) return false;
+        if (!termo) return true;
+        const nome = String(p.nome || "").toLowerCase();
+        const desc = String(p.descricao || "").toLowerCase();
+        const id = String(p.id || "").toLowerCase();
+        return nome.includes(termo) || desc.includes(termo) || id.includes(termo);
+      });
+
+      renderizarListaAdmin(filtrados);
+    }
+
+    function limparPesquisaItem() {
+      document.getElementById("busca-item").value = "";
+      document.getElementById("filtro-cat-item").value = "todas";
+      aplicarFiltroItens();
     }
 
     function renderizarListaAdmin(produtos) {
       const cont = document.getElementById("lista-admin");
+      if (!produtos.length) {
+        cont.innerHTML = `<p style="font-size: 13px; color: var(--muted);">Nenhum item encontrado para a pesquisa.</p>`;
+        return;
+      }
+
       cont.innerHTML = produtos.map(p => {
         const disponivel = p.disponivel !== undefined ? Boolean(p.disponivel) : (p.ativo !== false);
         const precoBase = p.precoBase ?? p.precoUnico ?? p.tamanhos?.medio ?? 0;
