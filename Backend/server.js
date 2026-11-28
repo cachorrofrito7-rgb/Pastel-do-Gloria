@@ -65,6 +65,11 @@ const DEFAULT_DB = {
   ],
   adicionais: DEFAULT_ADICIONAIS,
   produtos: [
+    // Combos
+    { id: 'combo-familia', nome: 'Combo família', categoria: 'combos', descricao: 'Combo família completo para compartilhar.', imagem: 'carne-panela.jpg', ativo: true, precoUnico: 79.00 },
+    { id: 'combo-casal', nome: 'Combo casal', categoria: 'combos', descricao: 'Combo casal para dois.', imagem: 'frango-catupiry.jpg', ativo: true, precoUnico: 48.00 },
+    { id: 'combo-individual', nome: 'Individual', categoria: 'combos', descricao: 'Combo individual.', imagem: 'calabresa-cheddar.jpg', ativo: true, precoUnico: 26.00 },
+
     // Pastel Tradicional (1 a 13: Médio 20,00 | Big 27,00)
     { id: '1', nome: '1 - Carne com ovo', categoria: 'salgados', descricao: 'Pastel tradicional de carne com ovo.', imagem: 'carne-moida-queijo-ovo.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
     { id: '2', nome: '2 - Carne, ovo e queijo', categoria: 'salgados', descricao: 'Carne, ovo e queijo.', imagem: 'carne-moida-queijo-ovo.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
@@ -153,11 +158,16 @@ function loadDb() {
     }
     const raw = fs.readFileSync(DB_PATH, 'utf8');
     const parsed = JSON.parse(raw);
+    const produtosBase = Array.isArray(parsed.produtos) && parsed.produtos.length > 0 ? parsed.produtos : DEFAULT_DB.produtos;
+    const combosPadrao = DEFAULT_DB.produtos.filter((p) => p.categoria === 'combos');
+    const temAlgumCombo = produtosBase.some((p) => String(p.categoria || '').toLowerCase().includes('combo'));
+    const produtosComCombos = temAlgumCombo ? produtosBase : [...combosPadrao, ...produtosBase];
+
     return {
       loja: { ...DEFAULT_DB.loja, ...(parsed.loja || {}) },
       faixasEntrega: Array.isArray(parsed.faixasEntrega) ? parsed.faixasEntrega : DEFAULT_DB.faixasEntrega,
       adicionais: Array.isArray(parsed.adicionais) ? normalizarAdicionais(parsed.adicionais) : DEFAULT_ADICIONAIS,
-      produtos: Array.isArray(parsed.produtos) && parsed.produtos.length > 0 ? parsed.produtos : DEFAULT_DB.produtos
+      produtos: produtosComCombos
     };
   } catch (err) {
     console.error('Erro ao ler db.json, usando padrão em memória:', err.message);
@@ -420,7 +430,7 @@ app.put('/api/admin/adicionais', requireAdmin, (req, res) => {
   return res.json({ ok: true, adicionais: state.adicionais });
 });
 
-// Admin: criar novo produto
+// Admin: criar novo produto / combo
 app.post('/api/admin/produtos', requireAdmin, (req, res) => {
   const body = req.body || {};
   if (!body.nome || !String(body.nome).trim()) {
@@ -463,7 +473,7 @@ app.post('/api/admin/produtos', requireAdmin, (req, res) => {
   return res.status(201).json({ produto: novoProduto });
 });
 
-// Admin: editar produto
+// Admin: editar produto / combo
 app.put('/api/admin/produtos/:id', requireAdmin, (req, res) => {
   const { id } = req.params;
   const idx = state.produtos.findIndex((p) => p.id === id);
