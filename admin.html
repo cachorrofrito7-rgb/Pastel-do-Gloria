@@ -45,7 +45,6 @@
     .item-row { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-bottom: 12px; background: #fafafa; }
     .item-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-    /* Botão play/pause estilo iFood */
     .switch-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
     .switch { position: relative; display: inline-block; width: 46px; height: 25px; }
     .switch input { opacity: 0; width: 0; height: 0; }
@@ -73,7 +72,7 @@
     <div id="login-screen" class="card">
       <h1>🔐 Painel Pastel do Glória</h1>
       <p style="font-size: 13px; color: var(--muted); margin-bottom: 12px;">
-        Entre para pausar/ativar itens na hora, editar preços, tamanhos, adicionais e entrega até 5 km.
+        Entre para pausar/ativar itens e combos na hora, editar preços, tamanhos, adicionais e entrega até 5 km.
       </p>
       <label for="api-url">URL do Backend (API)</label>
       <input type="text" id="api-url" value="https://www-pastel-do-glo-ria.onrender.com">
@@ -94,7 +93,7 @@
       <div class="card top-bar">
         <div>
           <h1>🥟 Painel • Pastel do Glória</h1>
-          <span style="font-size: 12px; color: var(--muted);">Pausar item, editar preço/foto/descrição, adicionais e entrega até 5 km</span>
+          <span style="font-size: 12px; color: var(--muted);">Pausar item/combo, editar preço/foto/descrição, adicionais e entrega até 5 km</span>
         </div>
         <button type="button" class="btn-logout" onclick="sair()">Sair</button>
       </div>
@@ -161,11 +160,12 @@
       </div>
 
       <div class="card">
-        <h2>➕ Novo Item</h2>
+        <h2>➕ Novo Item ou Combo</h2>
         <div class="grid-2">
           <div>
             <label for="novo-cat">Categoria</label>
             <select id="novo-cat">
+              <option value="combos">Combos</option>
               <option value="salgados">Pastéis Salgados</option>
               <option value="doces">Pastéis Doces</option>
               <option value="porcoes">Porções</option>
@@ -174,11 +174,11 @@
           </div>
           <div>
             <label for="novo-nome">Nome</label>
-            <input type="text" id="novo-nome" placeholder="Ex: Pastel de Pizza">
+            <input type="text" id="novo-nome" placeholder="Ex: Combo Família ou Pastel de Pizza">
           </div>
         </div>
         <label for="novo-desc">Descrição</label>
-        <input type="text" id="novo-desc" placeholder="Descrição do recheio">
+        <input type="text" id="novo-desc" placeholder="Descrição do combo ou recheio">
         <div class="grid-2">
           <div><label for="novo-img">Arquivo ou URL da Foto</label><input type="text" id="novo-img" placeholder="pizza.jpg"></div>
           <div><label for="novo-preco">Preço Base (se não usar tamanhos)</label><input type="number" step="0.5" min="0" id="novo-preco" value="22"></div>
@@ -198,11 +198,12 @@
       </div>
 
       <div class="card">
-        <h2>📋 Itens do Cardápio (Play / Pause rápido)</h2>
+        <h2>📋 Itens e Combos do Cardápio (Play / Pause rápido)</h2>
         <div class="busca-bar">
-          <input type="search" id="busca-item" oninput="aplicarFiltroItens()" placeholder="Pesquisar item por nome, ID ou descrição...">
+          <input type="search" id="busca-item" oninput="aplicarFiltroItens()" placeholder="Pesquisar item ou combo por nome, ID ou descrição...">
           <select id="filtro-cat-item" onchange="aplicarFiltroItens()">
             <option value="todas">Todas categorias</option>
+            <option value="combos">Combos</option>
             <option value="salgados">Salgados</option>
             <option value="doces">Doces</option>
             <option value="porcoes">Porções</option>
@@ -451,7 +452,8 @@
       const cat = document.getElementById("filtro-cat-item")?.value || "todas";
 
       const filtrados = produtosCarregados.filter(p => {
-        const bateCat = cat === "todas" || String(p.categoria || "").toLowerCase() === cat;
+        const catItem = String(p.categoria || "").toLowerCase();
+        const bateCat = cat === "todas" || catItem === cat || (cat === "combos" && catItem.includes("combo"));
         if (!bateCat) return false;
         if (!termo) return true;
         const nome = String(p.nome || "").toLowerCase();
