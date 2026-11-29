@@ -384,7 +384,7 @@
       <div class="eyebrow">Acesso Administrativo</div>
       <h1>🔐 Painel Pastel do Glória</h1>
       <p class="subtexto" style="margin-bottom: 14px;">
-        Gerencie disponibilidade de itens e combos, preços, tamanhos, adicionais, fotos pelo celular e entrega até 5 km.
+        Gerencie disponibilidade de itens e combos, preços, tamanhos, adicionais, fotos pelo celular e entrega até 10 km.
       </p>
       <form id="login-form" onsubmit="event.preventDefault(); fazerLogin();">
         <label for="api-url">URL do Backend (API)</label>
@@ -408,7 +408,7 @@
         <div>
           <div class="eyebrow">Gestão da Loja</div>
           <h1>🥟 Painel • Pastel do Glória</h1>
-          <span class="subtexto">Pausar item/combo, upload de foto pelo celular, adicionais e entrega até 5 km</span>
+          <span class="subtexto">Pausar item/combo, upload de foto pelo celular, adicionais e entrega até 10 km</span>
         </div>
         <button type="button" class="btn-logout btn-sm" onclick="sair()">Sair</button>
       </div>
@@ -419,7 +419,7 @@
             <span class="cat-seta" id="seta-entrega">▶</span>
             <span>🛵 Entrega por Distância (até 10 km)</span>
           </span>
-          <span class="cat-contador badge-ok" id="badge-entrega">Ativa • até 5 km</span>
+          <span class="cat-contador badge-ok" id="badge-entrega">Ativa • até 10 km</span>
         </button>
         <div class="cat-conteudo">
           <label class="switch-wrap" style="margin-bottom: 10px;">
@@ -440,11 +440,11 @@
             <div><label for="km-3">Até 3 km</label><input type="number" step="0.5" min="0" id="km-3"></div>
             <div><label for="km-4">Até 4 km</label><input type="number" step="0.5" min="0" id="km-4"></div>
             <div><label for="km-5">Até 5 km</label><input type="number" step="0.5" min="0" id="km-5"></div>
-            <div><label for="km-5">Até 6 km</label><input type="number" step="0.5" min="0" id="km-6"></div>
-            <div><label for="km-5">Até 7 km</label><input type="number" step="0.5" min="0" id="km-7"></div>
-            <div><label for="km-5">Até 8 km</label><input type="number" step="0.5" min="0" id="km-8"></div>
-            <div><label for="km-5">Até 9 km</label><input type="number" step="0.5" min="0" id="km-9"></div>
-            <div><label for="km-5">Até 10 km</label><input type="number" step="0.5" min="0" id="km-10"></div>
+            <div><label for="km-6">Até 6 km</label><input type="number" step="0.5" min="0" id="km-6"></div>
+            <div><label for="km-7">Até 7 km</label><input type="number" step="0.5" min="0" id="km-7"></div>
+            <div><label for="km-8">Até 8 km</label><input type="number" step="0.5" min="0" id="km-8"></div>
+            <div><label for="km-9">Até 9 km</label><input type="number" step="0.5" min="0" id="km-9"></div>
+            <div><label for="km-10">Até 10 km</label><input type="number" step="0.5" min="0" id="km-10"></div>
           </div>
           <div style="margin-top: 14px;">
             <button type="button" class="btn-save" onclick="salvarEntrega()">Salvar Regras de Entrega</button>
@@ -774,7 +774,7 @@
       const ativa = document.getElementById("entrega-ativa")?.checked !== false;
       const badge = document.getElementById("badge-entrega");
       if (badge) {
-        badge.textContent = ativa ? "Ativa • até 5 km" : "Pausada • até 5 km";
+        badge.textContent = ativa ? "Ativa • até 10 km" : "Pausada • até 10 km";
         badge.classList.toggle("badge-ok", ativa);
       }
     }
@@ -898,7 +898,7 @@
       document.getElementById("entrega-ativa").checked = loja.entregaAtiva !== false;
       document.getElementById("tempo-entrega-input").value = loja.tempoEntrega || "";
 
-      for (let km = 1; km <= 5; km++) {
+      for (let km = 1; km <= 10; km++) {
         let valor = tarifaKm[String(km)];
         if (valor === undefined && faixas.length) {
           const faixa = faixas.find(f => Number(f.ateKm) >= km) || faixas[faixas.length - 1];
@@ -1295,7 +1295,7 @@
     async function salvarEntrega() {
       const tarifaKm = {};
       const faixasEntrega = [];
-      for (let km = 1; km <= 5; km++) {
+      for (let km = 1; km <= 10; km++) {
         const taxa = Number(document.getElementById(`km-${km}`).value);
         tarifaKm[String(km)] = taxa;
         faixasEntrega.push({ ateKm: km, taxa });
@@ -1306,11 +1306,12 @@
         body: JSON.stringify({
           entregaAtiva: document.getElementById("entrega-ativa").checked,
           tempoEntrega: document.getElementById("tempo-entrega-input").value.trim(),
+          raioMaximoKm: 10,
           tarifaKm,
           faixasEntrega
         })
       });
-      document.getElementById("msg-entrega").textContent = res.ok ? "Entrega até 5 km salva e atualizada!" : "Erro ao salvar.";
+      document.getElementById("msg-entrega").textContent = res.ok ? "Entrega até 10 km salva e atualizada!" : "Erro ao salvar.";
       if (res.ok) carregarPainel();
     }
 
