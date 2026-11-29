@@ -522,12 +522,12 @@
         <button type="button" class="btn-logout btn-sm" onclick="sair()">Sair</button>
       </div>
 
-      <!-- MÓDULO FLUXO DE CAIXA COM DATA E HORA DE PONTA A PONTA -->
+      <!-- MÓDULO FLUXO DE CAIXA COM DATA E HORA, BANCO E PEDIDOS DA VITRINE -->
       <div class="cat-bloco" id="bloco-fluxo-caixa">
         <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('fluxoCaixa')">
           <span class="cat-toggle-esq">
             <span class="cat-seta" id="seta-fluxoCaixa">▶</span>
-            <span>💰 Fluxo de Caixa (Data e Hora)</span>
+            <span>💰 Fluxo de Caixa (Data e Hora + Vitrine)</span>
           </span>
           <span class="cat-contador badge-ok" id="badge-fluxo-caixa">Saldo: R$ 0,00</span>
         </button>
@@ -580,6 +580,7 @@
               <label for="fc-categoria">Categoria</label>
               <select id="fc-categoria">
                 <option value="Venda Balcão / Delivery">Venda Balcão / Delivery</option>
+                <option value="Pedido Vitrine">Pedido Vitrine</option>
                 <option value="Abertura / Troco">Abertura / Troco</option>
                 <option value="Suprimento">Suprimento</option>
                 <option value="Motoboy / Entrega">Motoboy / Entrega</option>
@@ -1544,11 +1545,13 @@
     }
 
     /* ============================================================
-       MÓDULO ISOLADO: FLUXO DE CAIXA COM DATA E HORA DE PONTA A PONTA
+       MÓDULO FLUXO DE CAIXA: DATA/HORA + BANCO/NEON + PEDIDOS VITRINE
        ============================================================ */
     const FluxoCaixaAdmin = (() => {
       const STORAGE_KEY = "pg_fluxo_caixa_v1";
+      const DELETED_KEY = "pg_fluxo_caixa_deleted_v1";
       let lancamentos = [];
+      let idsExcluidos = new Set();
 
       function pad2(n) {
         return String(n).padStart(2, "0");
@@ -1562,7 +1565,6 @@
       function parseDateTimeLocal(str) {
         if (!str) return null;
         const clean = String(str).trim();
-        // Aceita YYYY-MM-DDTHH:MM ou YYYY-MM-DDTHH:MM:SS ou ISO
         const normalized = clean.length === 16 ? `${clean}:00` : clean;
         const d = new Date(normalized);
         return isNaN(d.getTime()) ? null : d;
@@ -1591,7 +1593,7 @@
 
       function normalizarRegistro(item) {
         if (!item) return null;
-        let dataHoraLocal = item.dataHoraLocal || "";
+        let dataHoraLocal = item.dataHoraLocal || item.data_hora_local || "";
         if (!dataHoraLocal && item.timestamp) {
           dataHoraLocal = toDateTimeLocalString(new Date(item.timestamp));
         } else if (!dataHoraLocal && item.dataISO) {
@@ -1616,8 +1618,75 @@
           dataISO,
           hora,
           timestamp: d.toISOString(),
-          epochMs: d.getTime()
+          epochMs: d.getTime(),
+          sincronizado: Boolean(item.sincronizado),
+          origem: item.origem === "vitrine" ? "vitrine" : "manual"
         };
+      }
+
+      function extrairPedidosVitrine(dadosBackend = null) {
+        if (!dadosBackend) return [];
+        const candidatos = [
+          dadosBackend.pedidos,
+          dadosBackend.orders,
+          dadosBackend.vendas,
+          dadosBackend.dados?.pedidos
+        ];
+        for (const lista of candidatos) {
+          if (Array.isArray(lista)) return lista;
+        }
+        return [];
+      }
+
+      function converterPedidoParaLancamento(pedido) {
+        if (!pedido || typeof pedido !== "object") return null;
+
+        const status = String(pedido.status || pedido.situacao || "").toLowerCase();
+        if (status.includes("cancel")) return null;
+
+        const idPedido = String(pedido.id ?? pedido.numero ?? pedido.codigo ?? "").trim();
+        if (!idPedido) return null;
+
+        const valorTotal = Number(
+          pedido.total ?? pedido.valorTotal ?? pedido.valor ?? pedido.subtotal ?? 0
+        );
+        if (!valorTotal || valorTotal <= 0) return null;
+
+        const dataRef =
+          pedido.dataHoraLocal ||
+          pedido.dataHora ||
+          pedido.criadoEm ||
+          pedido.createdAt ||
+          pedido.timestamp ||
+          pedido.data ||
+          new Date();
+
+        const objData = dataRef instanceof Date
+          ? dataRef
+          : (parseDateTimeLocal(dataRef) || new Date(dataRef));
+        const dataValida = !isNaN(objData.getTime()) ? objData : new Date();
+
+        const cliente = String(pedido.cliente?.nome || pedido.clienteNome || pedido.cliente || "Cliente").trim();
+        const formaPgtoRaw = String(
+          pedido.pagamento?.forma || pedido.formaPagamento || pedido.pagamento || "Pix"
+        ).toLowerCase();
+
+        let pagamento = "Pix";
+        if (formaPgtoRaw.includes("dinheir")) pagamento = "Dinheiro";
+        else if (formaPgtoRaw.includes("cart") || formaPgtoRaw.includes("crédit") || formaPgtoRaw.includes("credit") || formaPgtoRaw.includes("débit") || formaPgtoRaw.includes("debit")) pagamento = "Cartão";
+        else if (formaPgtoRaw.includes("transf")) pagamento = "Transferência";
+
+        return normalizarRegistro({
+          id: `vitrine-${idPedido}`,
+          tipo: "entrada",
+          valor: valorTotal,
+          descricao: `Pedido #${idPedido} • ${cliente}`,
+          categoria: "Pedido Vitrine",
+          pagamento,
+          dataHoraLocal: toDateTimeLocalString(dataValida),
+          sincronizado: true,
+          origem: "vitrine"
+        });
       }
 
       function carregarLocal() {
@@ -1627,8 +1696,13 @@
           lancamentos = Array.isArray(parsed)
             ? parsed.map(normalizarRegistro).filter(Boolean)
             : [];
+
+          const delBruto = localStorage.getItem(DELETED_KEY);
+          const delParsed = delBruto ? JSON.parse(delBruto) : [];
+          idsExcluidos = new Set(Array.isArray(delParsed) ? delParsed.map(String) : []);
         } catch {
           lancamentos = [];
+          idsExcluidos = new Set();
         }
       }
 
@@ -1636,24 +1710,103 @@
         try {
           lancamentos.sort((a, b) => (b.epochMs || 0) - (a.epochMs || 0));
           localStorage.setItem(STORAGE_KEY, JSON.stringify(lancamentos));
+          localStorage.setItem(DELETED_KEY, JSON.stringify([...idsExcluidos]));
         } catch {}
       }
 
-      async function sincronizarServidor(novoItem = null) {
-        try {
-          const base = normalizarUrlApi(apiBase);
-          const headers = { "Content-Type": "application/json" };
-          if (token) headers.Authorization = `Bearer ${token}`;
+      function setStatusBanco(texto, ok = true) {
+        const msgEl = document.getElementById("msg-fluxo-caixa");
+        if (!msgEl) return;
+        msgEl.className = ok ? "msg" : "msg err";
+        msgEl.textContent = texto;
+      }
 
-          if (novoItem) {
-            await fetchComTimeout(`${base}/api/admin/fluxo-caixa`, {
+      async function sincronizarTudoComBanco(dadosBackend = null) {
+        const base = normalizarUrlApi(apiBase);
+        const headers = { "Content-Type": "application/json" };
+        if (token) headers.Authorization = `Bearer ${token}`;
+
+        try {
+          let listaRemota = Array.isArray(dadosBackend?.fluxoCaixa) ? dadosBackend.fluxoCaixa : null;
+          if (!listaRemota) {
+            const resGet = await fetchComTimeout(`${base}/api/admin/fluxo-caixa`, { headers, cache: "no-store" }, 8000);
+            if (resGet.ok) {
+              const json = await resGet.json();
+              listaRemota = Array.isArray(json) ? json : (Array.isArray(json.lancamentos) ? json.lancamentos : []);
+            }
+          }
+
+          let pedidosVitrine = extrairPedidosVitrine(dadosBackend);
+          if (!pedidosVitrine.length) {
+            try {
+              const resPedidos = await fetchComTimeout(`${base}/api/admin/pedidos`, { headers, cache: "no-store" }, 7000);
+              if (resPedidos.ok) {
+                const pJson = await resPedidos.json();
+                pedidosVitrine = Array.isArray(pJson) ? pJson : (Array.isArray(pJson.pedidos) ? pJson.pedidos : []);
+              }
+            } catch {}
+          }
+
+          const mapa = new Map();
+
+          if (Array.isArray(listaRemota)) {
+            listaRemota.forEach(item => {
+              const norm = normalizarRegistro({ ...item, sincronizado: true });
+              if (norm && !idsExcluidos.has(norm.id)) {
+                mapa.set(norm.id, norm);
+              }
+            });
+          }
+
+          const pendentesEnvio = [];
+          lancamentos.forEach(localItem => {
+            if (idsExcluidos.has(localItem.id)) return;
+            if (!mapa.has(localItem.id)) {
+              mapa.set(localItem.id, localItem);
+              if (localItem.origem !== "vitrine") {
+                pendentesEnvio.push(localItem);
+              }
+            }
+          });
+
+          pedidosVitrine.forEach(pedido => {
+            const lancPedido = converterPedidoParaLancamento(pedido);
+            if (lancPedido && !idsExcluidos.has(lancPedido.id)) {
+              mapa.set(lancPedido.id, lancPedido);
+            }
+          });
+
+          lancamentos = Array.from(mapa.values());
+          salvarLocal();
+          renderizar();
+
+          for (const pendente of pendentesEnvio) {
+            const resPost = await fetchComTimeout(`${base}/api/admin/fluxo-caixa`, {
               method: "POST",
               headers,
-              body: JSON.stringify(novoItem)
-            }, 6000);
+              body: JSON.stringify(pendente)
+            }, 8000);
+            if (resPost.ok) {
+              pendente.sincronizado = true;
+            }
           }
+
+          for (const idDel of [...idsExcluidos]) {
+            if (idDel.startsWith("vitrine-")) continue;
+            const resDel = await fetchComTimeout(`${base}/api/admin/fluxo-caixa/${encodeURIComponent(idDel)}`, {
+              method: "DELETE",
+              headers
+            }, 6000);
+            if (resDel.ok || resDel.status === 404) {
+              idsExcluidos.delete(idDel);
+            }
+          }
+
+          salvarLocal();
+          renderizar();
+          setStatusBanco("🟢 Fluxo de caixa e vitrine sincronizados!", true);
         } catch {
-          // Mantém funcionamento offline/local sem interromper o painel
+          setStatusBanco("🟡 Modo seguro local ativo (dados preservados no aparelho).", true);
         }
       }
 
@@ -1675,18 +1828,6 @@
 
       function init(dadosBackend = null) {
         carregarLocal();
-
-        if (dadosBackend && Array.isArray(dadosBackend.fluxoCaixa)) {
-          const idsLocais = new Set(lancamentos.map(l => String(l.id)));
-          dadosBackend.fluxoCaixa.forEach(item => {
-            const norm = normalizarRegistro(item);
-            if (norm && !idsLocais.has(norm.id)) {
-              lancamentos.push(norm);
-            }
-          });
-          salvarLocal();
-        }
-
         preencherAgora();
         const iniEl = document.getElementById("fc-filtro-inicio");
         const fimEl = document.getElementById("fc-filtro-fim");
@@ -1695,67 +1836,99 @@
         } else {
           renderizar();
         }
+        sincronizarTudoComBanco(dadosBackend);
       }
 
-      function adicionarLancamento() {
+      async function adicionarLancamento() {
         const tipo = document.getElementById("fc-tipo")?.value || "entrada";
         const valorRaw = Number(document.getElementById("fc-valor")?.value || 0);
         const descricao = (document.getElementById("fc-descricao")?.value || "").trim();
         const categoria = document.getElementById("fc-categoria")?.value || "Outros";
         const pagamento = document.getElementById("fc-pagamento")?.value || "Pix";
         const dataHoraInput = document.getElementById("fc-datahora")?.value || "";
-        const msgEl = document.getElementById("msg-fluxo-caixa");
 
         if (!valorRaw || valorRaw <= 0) {
-          if (msgEl) {
-            msgEl.className = "msg err";
-            msgEl.textContent = "Informe um valor maior que R$ 0,00.";
-          }
+          setStatusBanco("Informe um valor maior que R$ 0,00.", false);
           return;
         }
 
         const dataObj = parseDateTimeLocal(dataHoraInput) || new Date();
         const registro = normalizarRegistro({
-          id: `fc-${Date.now()}`,
+          id: `fc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           tipo,
           valor: valorRaw,
           descricao: descricao || categoria,
           categoria,
           pagamento,
-          dataHoraLocal: toDateTimeLocalString(dataObj)
+          dataHoraLocal: toDateTimeLocalString(dataObj),
+          sincronizado: false,
+          origem: "manual"
         });
 
         lancamentos.unshift(registro);
         salvarLocal();
-        sincronizarServidor(registro);
 
         document.getElementById("fc-valor").value = "";
         document.getElementById("fc-descricao").value = "";
         preencherAgora();
 
-        // Garante que o intervalo visível inclua o lançamento recém-criado
         const iniEl = document.getElementById("fc-filtro-inicio");
         const fimEl = document.getElementById("fc-filtro-fim");
         const iniDate = parseDateTimeLocal(iniEl?.value);
         const fimDate = parseDateTimeLocal(fimEl?.value);
-        if (iniDate && dataObj < iniDate && iniEl) {
-          iniEl.value = toDateTimeLocalString(dataObj);
-        }
-        if (fimDate && dataObj > fimDate && fimEl) {
-          fimEl.value = toDateTimeLocalString(dataObj);
-        }
+        if (iniDate && dataObj < iniDate && iniEl) iniEl.value = toDateTimeLocalString(dataObj);
+        if (fimDate && dataObj > fimDate && fimEl) fimEl.value = toDateTimeLocalString(dataObj);
 
-        if (msgEl) {
-          msgEl.className = "msg";
-          msgEl.textContent = `${tipo === "entrada" ? "Entrada" : "Saída"} de ${formatarBRL(registro.valor)} registrada em ${formatarDataHoraBR(registro.dataHoraLocal)}!`;
-        }
         renderizar();
+
+        try {
+          const base = normalizarUrlApi(apiBase);
+          const headers = { "Content-Type": "application/json" };
+          if (token) headers.Authorization = `Bearer ${token}`;
+
+          const res = await fetchComTimeout(`${base}/api/admin/fluxo-caixa`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify(registro)
+          }, 8000);
+
+          if (res.ok) {
+            registro.sincronizado = true;
+            salvarLocal();
+            renderizar();
+            setStatusBanco(`🟢 Salvo no banco (${formatarDataHoraBR(registro.dataHoraLocal)})!`, true);
+          } else {
+            setStatusBanco(`🟡 Salvo no aparelho! Configure POST /api/admin/fluxo-caixa no servidor.`, true);
+          }
+        } catch {
+          setStatusBanco(`🟡 Salvo no aparelho! Será enviado ao banco assim que o servidor responder.`, true);
+        }
       }
 
-      function removerLancamento(id) {
-        lancamentos = lancamentos.filter(l => String(l.id) !== String(id));
+      async function removerLancamento(id) {
+        const idStr = String(id);
+        lancamentos = lancamentos.filter(l => String(l.id) !== idStr);
+        idsExcluidos.add(idStr);
         salvarLocal();
         renderizar();
+
+        if (idStr.startsWith("vitrine-")) return;
+
+        try {
+          const base = normalizarUrlApi(apiBase);
+          const headers = {};
+          if (token) headers.Authorization = `Bearer ${token}`;
+
+          const res = await fetchComTimeout(`${base}/api/admin/fluxo-caixa/${encodeURIComponent(idStr)}`, {
+            method: "DELETE",
+            headers
+          }, 6000);
+
+          if (res.ok || res.status === 404) {
+            idsExcluidos.delete(idStr);
+            salvarLocal();
+          }
+        } catch {}
       }
 
       function verTodos() {
@@ -1841,11 +2014,13 @@
 
         elLista.innerHTML = filtrados.map(l => {
           const isEntrada = l.tipo === "entrada";
+          const isVitrine = l.origem === "vitrine";
           const dataHoraFormatada = formatarDataHoraBR(l.dataHoraLocal);
+          const seloOrigem = isVitrine ? "🛒 Vitrine" : (l.sincronizado ? "☁️ Banco" : "📱 Local");
           return `
             <div class="fc-mov-row">
               <div class="fc-mov-info">
-                <div class="fc-mov-titulo">${isEntrada ? "🟢" : "🔴"} ${escaparHTML(l.descricao)}</div>
+                <div class="fc-mov-titulo">${isEntrada ? "🟢" : "🔴"} ${escaparHTML(l.descricao)} <span class="fc-mov-datahora">${seloOrigem}</span></div>
                 <div class="fc-mov-meta">
                   <span class="fc-mov-datahora">🕒 ${escaparHTML(dataHoraFormatada)}</span>
                   ${escaparHTML(l.categoria)} • ${escaparHTML(l.pagamento)}
@@ -1885,18 +2060,11 @@
           ...filtrados.map(l => `${l.tipo === "entrada" ? "[+]" : "[-]"} ${formatarDataHoraBR(l.dataHoraLocal)} | ${l.descricao} (${l.pagamento}): ${formatarBRL(l.valor)}`)
         ].join("\n");
 
-        const msgEl = document.getElementById("msg-fluxo-caixa");
         try {
           await navigator.clipboard.writeText(linhas);
-          if (msgEl) {
-            msgEl.className = "msg";
-            msgEl.textContent = "Resumo com data e hora copiado! Pronto para colar no WhatsApp.";
-          }
+          setStatusBanco("Resumo com data e hora copiado! Pronto para colar no WhatsApp.", true);
         } catch {
-          if (msgEl) {
-            msgEl.className = "msg err";
-            msgEl.textContent = "Não foi possível copiar automaticamente neste navegador.";
-          }
+          setStatusBanco("Não foi possível copiar automaticamente neste navegador.", false);
         }
       }
 
