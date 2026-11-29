@@ -248,7 +248,7 @@
       <div id="box-endereco">
         <label for="cliente-endereco">Endereço completo (rua, número e bairro)</label>
         <input type="text" id="cliente-endereco" placeholder="Ex: Rua Manduca Nunes, 160, Glória" onblur="calcularEntregaAutomatica()">
-        <button type="button" class="btn-frete" onclick="calcularEntregaAutomatica()">Calcular tele</button>
+        <button type="button" class="btn-frete" onclick="calcularEntregaAutomatica()">Calcular Tele</button>
         <div id="frete-resultado" class="frete-status"></div>
       </div>
 
@@ -299,7 +299,7 @@
       enderecoCompleto: "R. Manduca Nunes, 160 - Glória, Porto Alegre - RS",
       horario: "🕒 Ter a Dom: 18h às 23:30",
       tempoEntrega: "de 45 minutos a 70 minutos",
-      raioMaximoKm: 5,
+      raioMaximoKm: 20,
       agenda: {
         0: { abre: 18 * 60, fecha: 23 * 60 + 30 },
         1: { abre: 18 * 60, fecha: 23 * 60 + 30 },
