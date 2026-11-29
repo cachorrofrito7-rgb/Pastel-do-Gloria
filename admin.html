@@ -1106,6 +1106,9 @@
         ? Boolean(opcoes.mostrarObservacoes)
         : Boolean(configImpressora.mostrarObservacoes);
 
+      const baseApi = normalizarUrlApi(apiBase);
+      const urlLogo = `${baseApi}/loja-logo.jpg`;
+
       const itensArr = Array.isArray(pedido.itens) ? pedido.itens : [];
       const linhasItens = itensArr.length
         ? itensArr.map(item => {
@@ -1124,6 +1127,7 @@
       const blocoVia = (viaNum) => `
         <section class="cupom ${viaNum > 1 ? "quebra" : ""}">
           <div class="centro">
+            <img class="logo-cupom" src="${escapeHtml(urlLogo)}" alt="Pastel do Glória" onerror="this.style.display='none';">
             <div class="titulo">PASTEL DO GLÓRIA</div>
             <div class="sub">Via ${viaNum} de ${vias} • ${escapeHtml(larguraMm)}</div>
             <div class="sub">${escapeHtml(dataTxt)}</div>
@@ -1142,7 +1146,8 @@
           ${pedido.subtotal !== undefined ? `<div class="total-linha"><span>Subtotal:</span><span>${formatarMoeda(pedido.subtotal)}</span></div>` : ""}
           ${pedido.taxaEntrega !== undefined ? `<div class="total-linha"><span>Entrega:</span><span>${formatarMoeda(pedido.taxaEntrega)}</span></div>` : ""}
           <div class="total-linha total-geral"><strong>TOTAL:</strong><strong>${formatarMoeda(pedido.total)}</strong></div>
-          <div class="centro rodape"><strong>Parabéns pelo seu pedido!<strong><br><br><strong><p>Pedido finalizado! 🎉👏</p><strong><strong>Deus seja Louvado!<strong></div>
+          <div class="centro rodape"><br><strong>const mensagem = "Parabéns pelo pedido! 🎉";
+console.log("Mandou bem! 👏")<strong><br><strong>Deus seja Louvado!<strong></div>
         </section>
       `;
 
@@ -1160,6 +1165,14 @@
     .cupom { padding: 4px 2px; }
     .quebra { page-break-before: always; break-before: page; margin-top: 12px; }
     .centro { text-align: center; }
+    .logo-cupom {
+      display: block;
+      width: ${larguraMm === "58mm" ? "38mm" : "48mm"};
+      max-width: 90%;
+      height: auto;
+      margin: 0 auto 6px;
+      filter: grayscale(100%) contrast(140%);
+    }
     .titulo { font-size: ${larguraMm === "58mm" ? "14px" : "16px"}; font-weight: 800; }
     .sub { font-size: 11px; margin-top: 2px; }
     .linha { border-top: 1px dashed #000; margin: 7px 0; }
@@ -1173,11 +1186,58 @@
 <body>
   ${viasHtml}
   <script>
-    window.addEventListener("load", () => {
-      setTimeout(() => {
-        window.print();
-      }, 150);
+    function voltarAoPainel() {
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.focus();
+        }
+      } catch {}
+      try {
+        window.close();
+      } catch {}
+    }
+
+    window.addEventListener("afterprint", () => {
+      setTimeout(voltarAoPainel, 120);
     });
+
+    function aguardarImagensEImprimir() {
+      const imgs = Array.from(document.images || []);
+      let disparado = false;
+
+      const executarImpressao = () => {
+        if (disparado) return;
+        disparado = true;
+        setTimeout(() => {
+          window.print();
+          setTimeout(voltarAoPainel, 1500);
+        }, 150);
+      };
+
+      if (!imgs.length) {
+        executarImpressao();
+        return;
+      }
+
+      let pendentes = imgs.length;
+      const aoFinalizar = () => {
+        pendentes -= 1;
+        if (pendentes <= 0) executarImpressao();
+      };
+
+      imgs.forEach(img => {
+        if (img.complete) {
+          aoFinalizar();
+        } else {
+          img.addEventListener("load", aoFinalizar, { once: true });
+          img.addEventListener("error", aoFinalizar, { once: true });
+        }
+      });
+
+      setTimeout(executarImpressao, 1500);
+    }
+
+    window.addEventListener("load", aguardarImagensEImprimir);
   </scr` + `ipt>
 </body>
 </html>`;
@@ -1193,6 +1253,9 @@
       win.document.open();
       win.document.write(html);
       win.document.close();
+      setTimeout(() => {
+        try { window.focus(); } catch {}
+      }, 300);
     }
 
     function imprimirPedidoPorId(idPedido) {
