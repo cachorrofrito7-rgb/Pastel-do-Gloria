@@ -107,19 +107,13 @@
     .size-label { min-width: 54px; text-align: left; color: #374151; }
     @media (min-width: 520px) { .size-label { text-align: right; } }
 
-    .qty-control { display: flex; align-items: center; gap: 5px; background: #f3f4f6; padding: 3px 6px; border-radius: 8px; }
+    .qty-control { display: flex; align-items: center; gap: 5px; background: #f3f4f6; padding: 3px 6px; border-radius: 8px; flex-shrink: 0; }
     .qty-btn {
       width: 28px; height: 28px; border: none; border-radius: 6px;
       background: var(--primary); color: #fff; font-size: 15px; font-weight: bold; cursor: pointer;
     }
     .qty-btn.minus { background: #9ca3af; }
     .qty-val { font-weight: 700; min-width: 18px; text-align: center; }
-
-    .btn-remove-item {
-      width: 28px; height: 28px; border: none; border-radius: 6px;
-      background: #fee2e2; color: #dc2626; font-size: 12px; font-weight: 800;
-      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-    }
 
     .adic-box {
       background: var(--card); border-radius: 12px; padding: 14px;
@@ -265,12 +259,11 @@
     </div>
 
     <div class="store-footer" id="loja-rodape">
-         <strong> Cardápio Digital Oficial </strong><br>
-           <strong>Pastel do Glória</strong><br>
+      <strong>Cardápio Digital Oficial</strong><br>
+      <strong>Pastel do Glória</strong><br>
       R. Manduca Nunes, 160 - Glória, Porto Alegre - RS<br>
-           <strong>Desenvolvido por @bendito_sou </strong><br>
-             <strong>Deus seja Louvado!</strong> 
-                    
+      <strong>Desenvolvido por @bendito_sou</strong><br>
+      <strong>Deus seja Louvado!</strong>
     </div>
   </div>
 
@@ -285,8 +278,8 @@
       <button type="button" class="btn-limpar-pedido" id="btn-limpar-pedido" onclick="limparCarrinhoCompleto()" style="display: none;">
         Remover tudo
       </button>
-      <button class="btn-whats" id="btn-enviar" onclick="enviarWhatsApp()" disabled>
-        Enviar no WhatsApp
+      <button class="btn-whats" id="btn-enviar" onclick="enviarWhatsApp()" style="display: none;" disabled>
+        Fazer o pedido
       </button>
     </div>
   </div>
@@ -486,19 +479,6 @@
             `Distância: ${freteCalculado.distanciaKm} km • Taxa de entrega: ${formatarMoeda(freteCalculado.taxa)}`;
         }
       } catch {}
-    }
-
-    function removerItemTamanho(id, tam) {
-      const atual = getQtd(id);
-      carrinho[id] = { ...atual, [tam]: 0 };
-      salvarPedidoLocal();
-      renderizarMenu();
-    }
-
-    function removerAdicional(id) {
-      adicionaisSelecionados[id] = 0;
-      salvarPedidoLocal();
-      renderizarMenu();
     }
 
     function limparCarrinhoCompleto() {
@@ -723,9 +703,6 @@
     function renderizarControlesPreco(p, qtd) {
       if (p.categoria === "bebidas" || p.categoria === "combos" || (p.precoUnico !== null && p.precoUnico !== undefined && !p.tamanhos)) {
         const preco = Number(p.precoUnico ?? p.tamanhos?.medio ?? 0);
-        const btnRemover = qtd.unico > 0
-          ? `<button type="button" class="btn-remove-item" title="Remover item" onclick="removerItemTamanho('${p.id}', 'unico')">✕</button>`
-          : "";
         return `
           <div class="item-info">
             <h3>${p.nome}</h3>
@@ -739,7 +716,6 @@
                 <span class="qty-val">${qtd.unico}</span>
                 <button type="button" class="qty-btn" onclick="alterarQtd('${p.id}', 'unico', 1)">+</button>
               </div>
-              ${btnRemover}
             </div>
           </div>
         `;
@@ -751,9 +727,6 @@
 
       if (t.pequeno !== null && t.pequeno !== undefined) {
         linhasPreco.push(`Peq: ${formatarMoeda(t.pequeno)}`);
-        const remPeq = qtd.pequeno > 0
-          ? `<button type="button" class="btn-remove-item" title="Remover Pequeno" onclick="removerItemTamanho('${p.id}', 'pequeno')">✕</button>`
-          : "";
         linhasBotoes.push(`
           <div class="size-row">
             <span class="size-label">Pequeno</span>
@@ -762,16 +735,12 @@
               <span class="qty-val">${qtd.pequeno}</span>
               <button type="button" class="qty-btn" onclick="alterarQtd('${p.id}', 'pequeno', 1)">+</button>
             </div>
-            ${remPeq}
           </div>
         `);
       }
 
       if (t.medio !== null && t.medio !== undefined) {
         linhasPreco.push(`Médio: ${formatarMoeda(t.medio)}`);
-        const remMed = qtd.medio > 0
-          ? `<button type="button" class="btn-remove-item" title="Remover Médio" onclick="removerItemTamanho('${p.id}', 'medio')">✕</button>`
-          : "";
         linhasBotoes.push(`
           <div class="size-row">
             <span class="size-label">Médio</span>
@@ -780,16 +749,12 @@
               <span class="qty-val">${qtd.medio}</span>
               <button type="button" class="qty-btn" onclick="alterarQtd('${p.id}', 'medio', 1)">+</button>
             </div>
-            ${remMed}
           </div>
         `);
       }
 
       if (t.big !== null && t.big !== undefined) {
         linhasPreco.push(`Big: ${formatarMoeda(t.big)}`);
-        const remBig = qtd.big > 0
-          ? `<button type="button" class="btn-remove-item" title="Remover Big" onclick="removerItemTamanho('${p.id}', 'big')">✕</button>`
-          : "";
         linhasBotoes.push(`
           <div class="size-row">
             <span class="size-label">Big</span>
@@ -798,7 +763,6 @@
               <span class="qty-val">${qtd.big}</span>
               <button type="button" class="qty-btn" onclick="alterarQtd('${p.id}', 'big', 1)">+</button>
             </div>
-            ${remBig}
           </div>
         `);
       }
@@ -844,9 +808,6 @@
 
       const linhas = itensAdic.map(a => {
         const qtd = adicionaisSelecionados[a.id] || 0;
-        const btnRem = qtd > 0
-          ? `<button type="button" class="btn-remove-item" title="Remover adicional" onclick="removerAdicional('${a.id}')">✕</button>`
-          : "";
         return `
           <div class="adic-row">
             <div class="adic-meta">
@@ -859,7 +820,6 @@
                 <span class="qty-val">${qtd}</span>
                 <button type="button" class="qty-btn" onclick="alterarQtdAdicional('${a.id}', 1)">+</button>
               </div>
-              ${btnRem}
             </div>
           </div>
         `;
@@ -990,10 +950,14 @@
       const ehEntrega = document.getElementById("tipo-entrega").value.includes("Entrega");
       const taxa = ehEntrega && freteCalculado.calculado && freteCalculado.disponivel ? freteCalculado.taxa : 0;
       const totalGeral = subtotal + taxa;
+      const temItens = totalItens > 0;
 
       document.getElementById("total-valor").innerText = formatarMoeda(totalGeral);
-      document.getElementById("btn-enviar").disabled = totalItens === 0;
-      document.getElementById("btn-limpar-pedido").style.display = totalItens > 0 ? "inline-flex" : "none";
+      const btnEnviar = document.getElementById("btn-enviar");
+      btnEnviar.textContent = "Fazer o pedido";
+      btnEnviar.disabled = !temItens;
+      btnEnviar.style.display = temItens ? "inline-flex" : "none";
+      document.getElementById("btn-limpar-pedido").style.display = temItens ? "inline-flex" : "none";
 
       const resumoEl = document.getElementById("resumo-frete-bar");
       if (!ehEntrega) {
