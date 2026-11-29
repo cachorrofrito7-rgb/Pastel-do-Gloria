@@ -54,7 +54,7 @@ const DEFAULT_DB = {
     whatsapp: '5553991312445',
     origemLat: DEFAULT_ORIGIN.lat,
     origemLng: DEFAULT_ORIGIN.lng,
-    raioMaximoKm: 5,
+    raioMaximoKm: 10,
     tempoEntrega: 'de 45 minutos a 70 minutos',
     mensagemAberta: 'Aberto para pedidos'
   },
