@@ -1027,7 +1027,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ endereco })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
 
         if (!res.ok) {
           freteCalculado = { calculado: true, disponivel: false, taxa: 0, distanciaKm: null, enderecoFormatado: "" };
@@ -1110,19 +1110,12 @@
       const idPedido = `PED-${agora.getFullYear()}${String(agora.getMonth() + 1).padStart(2, "0")}${String(agora.getDate()).padStart(2, "0")}-${String(agora.getTime()).slice(-5)}`;
 
       const itensResumo = [];
-      let msg = `Olá, gostaria de fazer um pedido:
-
-`;
-      msg += `*Pedido Cardápio Digital* - _${LOJA.nome.toUpperCase()}_
-`;
-      msg += `---------------------------------------
-
-`;
+      let msg = `Olá, gostaria de fazer um pedido:\n\n`;
+      msg += `*Pedido Cardápio Digital* - _${LOJA.nome.toUpperCase()}_\n`;
+      msg += `---------------------------------------\n\n`;
 
       if (!statusLoja.aberta) {
-        msg += `⚠️ _Observação: pedido enviado fora do horário (${statusLoja.texto})._
-
-`;
+        msg += `⚠️ _Observação: pedido enviado fora do horário (${statusLoja.texto})._\n\n`;
       }
 
       produtos.forEach(p => {
@@ -1130,27 +1123,23 @@
         const qtd = getQtd(p.id);
         if (qtd.pequeno > 0) {
           const val = Number(p.tamanhos?.pequeno || 0) * qtd.pequeno;
-          msg += `*${qtd.pequeno}x ${p.nome} (PEQUENO) - ${formatarMoeda(val)}*
-`;
+          msg += `*${qtd.pequeno}x ${p.nome} (PEQUENO) - ${formatarMoeda(val)}*\n`;
           itensResumo.push({ id: p.id, nome: p.nome, tamanho: "PEQUENO", qtd: qtd.pequeno, total: val });
         }
         if (qtd.medio > 0) {
           const val = Number(p.tamanhos?.medio || 0) * qtd.medio;
-          msg += `*${qtd.medio}x ${p.nome} (MÉDIO) - ${formatarMoeda(val)}*
-`;
+          msg += `*${qtd.medio}x ${p.nome} (MÉDIO) - ${formatarMoeda(val)}*\n`;
           itensResumo.push({ id: p.id, nome: p.nome, tamanho: "MÉDIO", qtd: qtd.medio, total: val });
         }
         if (qtd.big > 0) {
           const val = Number(p.tamanhos?.big || 0) * qtd.big;
-          msg += `*${qtd.big}x ${p.nome} (BIG) - ${formatarMoeda(val)}*
-`;
+          msg += `*${qtd.big}x ${p.nome} (BIG) - ${formatarMoeda(val)}*\n`;
           itensResumo.push({ id: p.id, nome: p.nome, tamanho: "BIG", qtd: qtd.big, total: val });
         }
         if (qtd.unico > 0) {
           const unit = Number(p.precoUnico ?? p.tamanhos?.medio ?? 0);
           const val = unit * qtd.unico;
-          msg += `*${qtd.unico}x ${p.nome} - ${formatarMoeda(val)}*
-`;
+          msg += `*${qtd.unico}x ${p.nome} - ${formatarMoeda(val)}*\n`;
           itensResumo.push({ id: p.id, nome: p.nome, tamanho: "UNICO", qtd: qtd.unico, total: val });
         }
       });
@@ -1161,54 +1150,31 @@
         if (qtdAdic > 0) {
           const valAdic = Number(a.preco || 0) * qtdAdic;
           const rotuloTipo = inferirTipoAdicional(a) === "doce" ? "Doce" : "Salgado";
-          msg += `*${qtdAdic}x Adicional ${a.nome} (${rotuloTipo}) - ${formatarMoeda(valAdic)}*
-`;
+          msg += `*${qtdAdic}x Adicional ${a.nome} (${rotuloTipo}) - ${formatarMoeda(valAdic)}*\n`;
           itensResumo.push({ id: a.id, nome: `Adicional ${a.nome}`, tipo: rotuloTipo, qtd: qtdAdic, total: valAdic });
         }
       });
 
-      if (obs) msg += `- Obs: *${obs}*
-`;
+      if (obs) msg += `- Obs: *${obs}*\n`;
 
-      msg += `
-*Subtotal:* ${formatarMoeda(subtotal)}
-`;
+      msg += `\n*Subtotal:* ${formatarMoeda(subtotal)}\n`;
       if (ehEntrega) {
         if (freteCalculado.calculado && freteCalculado.disponivel) {
-          msg += `*Taxa de entrega (${freteCalculado.distanciaKm} km):* ${formatarMoeda(taxa)}
-`;
+          msg += `*Taxa de entrega (${freteCalculado.distanciaKm} km):* ${formatarMoeda(taxa)}\n`;
         } else {
-          msg += `*Taxa de entrega:* a conferir
-`;
+          msg += `*Taxa de entrega:* a conferir\n`;
         }
-        msg += `*Total:* ${formatarMoeda(totalGeral)}
-
-`;
+        msg += `*Total:* ${formatarMoeda(totalGeral)}\n\n`;
       } else {
-        msg += `*Taxa de entrega:* R$ 0,00 (Retirada no local)
-`;
-        msg += `*Total:* ${formatarMoeda(subtotal)}
-
-`;
+        msg += `*Taxa de entrega:* R$ 0,00 (Retirada no local)\n`;
+        msg += `*Total:* ${formatarMoeda(subtotal)}\n\n`;
       }
 
-      msg += `---------------------------------------
-
-`;
-      msg += ehEntrega ? `*Tempo de entrega:* ${LOJA.tempoEntrega}
-
-` : `*Modalidade:* Retirada no Local
-
-`;
-      msg += `*${nome}* (${telefone})
-`;
-      msg += ehEntrega ? `${endereco}
-
-` : `${LOJA.enderecoCompleto}
-
-`;
-      msg += `*Pagamento:* ${pagamento}
-`;
+      msg += `---------------------------------------\n\n`;
+      msg += ehEntrega ? `*Tempo de entrega:* ${LOJA.tempoEntrega}\n\n` : `*Modalidade:* Retirada no Local\n\n`;
+      msg += `*${nome}* (${telefone})\n`;
+      msg += ehEntrega ? `${endereco}\n\n` : `${LOJA.enderecoCompleto}\n\n`;
+      msg += `*Pagamento:* ${pagamento}\n`;
       msg += `_Gerado às ${horaFormatada}_`;
 
       const pad2 = n => String(n).padStart(2, "0");
