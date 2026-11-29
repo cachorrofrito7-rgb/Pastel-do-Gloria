@@ -534,12 +534,26 @@
       };
     }
 
+    function inferirTipoAdicional(a) {
+      const bruto = String(a.tipo || a.categoria || "").toLowerCase().trim();
+      if (bruto.includes("doce")) return "doce";
+      if (bruto.includes("salg")) return "salgado";
+
+      const nome = String(a.nome || "").toLowerCase();
+      const palavrasDoces = [
+        "nutella", "ninho", "coco", "banana", "chocolate",
+        "doce", "morango", "leite condensado", "prestigio", "beijinho", "churros"
+      ];
+      if (palavrasDoces.some(p => nome.includes(p))) return "doce";
+      return "salgado";
+    }
+
     function normalizarAdicionaisLista(listaBruta) {
       if (!Array.isArray(listaBruta)) return null;
       return listaBruta.map((a, idx) => ({
         id: String(a.id || `adic-${idx + 1}`),
         nome: String(a.nome || "").trim(),
-        tipo: String(a.tipo || a.categoria || "salgado").toLowerCase().includes("doce") ? "doce" : "salgado",
+        tipo: inferirTipoAdicional(a),
         preco: Number(a.preco ?? a.valor ?? 0),
         ativo: a.ativo !== undefined ? Boolean(a.ativo) : (a.disponivel !== undefined ? Boolean(a.disponivel) : true)
       })).filter(a => a.nome);
@@ -796,7 +810,7 @@
       const tipo = getTipoAdicionalPorCategoria(catChave);
       if (!tipo) return "";
 
-      const itensAdic = adicionais.filter(a => a.ativo !== false && a.tipo === tipo);
+      const itensAdic = adicionais.filter(a => a.ativo !== false && inferirTipoAdicional(a) === tipo);
       if (!itensAdic.length) return "";
 
       const { totalItens } = calcularSubtotal();
@@ -841,24 +855,27 @@
       if (!box) return;
 
       const { totalItens } = calcularSubtotal();
-      const ativos = adicionais.filter(a => a.ativo !== false);
+      const tipoAtual = getTipoAdicionalPorCategoria(categoriaAtiva);
 
-      if (totalItens === 0 || ativos.length === 0) {
+      if (totalItens === 0 || !tipoAtual) {
         box.innerHTML = "";
         ajustarEspacoRodape();
         return;
       }
 
-      const tipoAtual = getTipoAdicionalPorCategoria(categoriaAtiva);
-      const ordenados = [...ativos].sort((a, b) => {
-        const pesoA = tipoAtual && a.tipo === tipoAtual ? 0 : 1;
-        const pesoB = tipoAtual && b.tipo === tipoAtual ? 0 : 1;
-        return pesoA - pesoB;
-      }).slice(0, 6);
+      const filtrados = adicionais
+        .filter(a => a.ativo !== false && inferirTipoAdicional(a) === tipoAtual)
+        .slice(0, 6);
 
-      const chipsHtml = ordenados.map(a => {
+      if (filtrados.length === 0) {
+        box.innerHTML = "";
+        ajustarEspacoRodape();
+        return;
+      }
+
+      const chipsHtml = filtrados.map(a => {
         const qtd = adicionaisSelecionados[a.id] || 0;
-        const icone = a.tipo === "doce" ? "🍫" : "🧀";
+        const icone = tipoAtual === "doce" ? "🍫" : "🧀";
         return `
           <button type="button" class="upsell-chip" onclick="alterarQtdAdicional('${a.id}', 1)">
             <span>${icone} + ${a.nome}</span>
@@ -868,11 +885,15 @@
         `;
       }).join("");
 
+      const tituloBarra = tipoAtual === "doce"
+        ? "✨ Que tal turbinar seu pastel doce?"
+        : "✨ Que tal turbinar seu pastel salgado?";
+
       box.innerHTML = `
         <div class="upsell-bar">
           <div class="upsell-inner">
             <div class="upsell-header">
-              <span>✨ Que tal turbinar o pedido antes de enviar?</span>
+              <span>${tituloBarra}</span>
               <span>Toque para adicionar</span>
             </div>
             <div class="upsell-chips">${chipsHtml}</div>
@@ -1101,7 +1122,7 @@
         const qtdAdic = adicionaisSelecionados[a.id] || 0;
         if (qtdAdic > 0) {
           const valAdic = Number(a.preco || 0) * qtdAdic;
-          const rotuloTipo = a.tipo === "doce" ? "Doce" : "Salgado";
+          const rotuloTipo = inferirTipoAdicional(a) === "doce" ? "Doce" : "Salgado";
           msg += `*${qtdAdic}x Adicional ${a.nome} (${rotuloTipo}) - ${formatarMoeda(valAdic)}*\n`;
         }
       });
