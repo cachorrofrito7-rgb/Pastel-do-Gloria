@@ -440,6 +440,22 @@
       padding: 4px 9px;
       border-radius: 999px;
     }
+    .fc-filtro-box {
+      margin-top: 14px;
+      margin-bottom: 14px;
+      padding: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .fc-filtro-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 560px) {
+      .fc-filtro-grid { grid-template-columns: 1fr; }
+    }
     .fc-mov-row {
       display: flex;
       justify-content: space-between;
@@ -455,7 +471,16 @@
     .fc-mov-row:last-child { margin-bottom: 0; }
     .fc-mov-info { flex: 1 1 200px; min-width: 0; }
     .fc-mov-titulo { font-size: 13px; font-weight: 800; color: var(--text); overflow-wrap: anywhere; }
-    .fc-mov-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .fc-mov-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .fc-mov-datahora {
+      display: inline-block;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: var(--surface-muted);
+      padding: 2px 7px;
+      border-radius: 6px;
+      margin-right: 4px;
+    }
     .fc-mov-dir { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .fc-valor-tag { font-size: 13px; font-weight: 800; white-space: nowrap; }
     .fc-valor-tag.in { color: var(--ok); }
@@ -497,12 +522,12 @@
         <button type="button" class="btn-logout btn-sm" onclick="sair()">Sair</button>
       </div>
 
-      <!-- NOVO BLOCO: FLUXO DE CAIXA -->
+      <!-- MÓDULO FLUXO DE CAIXA COM DATA E HORA DE PONTA A PONTA -->
       <div class="cat-bloco" id="bloco-fluxo-caixa">
         <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('fluxoCaixa')">
           <span class="cat-toggle-esq">
             <span class="cat-seta" id="seta-fluxoCaixa">▶</span>
-            <span>💰 Fluxo de Caixa</span>
+            <span>💰 Fluxo de Caixa (Data e Hora)</span>
           </span>
           <span class="cat-contador badge-ok" id="badge-fluxo-caixa">Saldo: R$ 0,00</span>
         </button>
@@ -528,7 +553,7 @@
             <span class="fc-meio-chip">💳 Cartão: R$ 0,00</span>
           </div>
 
-          <div class="grid-2">
+          <div class="grid-3">
             <div>
               <label for="fc-tipo">Tipo de Movimentação</label>
               <select id="fc-tipo">
@@ -539,6 +564,10 @@
             <div>
               <label for="fc-valor">Valor (R$)</label>
               <input type="number" step="0.01" min="0.01" id="fc-valor" placeholder="Ex: 45.00">
+            </div>
+            <div>
+              <label for="fc-datahora">Data e Hora do Lançamento</label>
+              <input type="datetime-local" step="1" id="fc-datahora">
             </div>
           </div>
 
@@ -573,25 +602,38 @@
 
           <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
             <button type="button" class="btn-primary" onclick="FluxoCaixaAdmin.adicionarLancamento()">Registrar Lançamento</button>
+            <button type="button" class="btn-logout btn-sm" onclick="FluxoCaixaAdmin.preencherAgora()">🕒 Agora</button>
             <button type="button" class="btn-upload btn-sm" onclick="FluxoCaixaAdmin.copiarResumoFechamento()">📋 Copiar Fechamento</button>
             <button type="button" class="btn-logout btn-sm" onclick="FluxoCaixaAdmin.exportarCSV()">📥 Exportar CSV</button>
           </div>
           <div id="msg-fluxo-caixa" class="msg"></div>
 
-          <div class="busca-bar" style="margin-top: 14px;">
-            <input type="date" id="fc-filtro-data" onchange="FluxoCaixaAdmin.renderizar()" title="Filtrar por data">
-            <select id="fc-filtro-tipo" onchange="FluxoCaixaAdmin.renderizar()">
-              <option value="todos">Todos lançamentos</option>
-              <option value="entrada">Somente Entradas</option>
-              <option value="saida">Somente Saídas</option>
-            </select>
-            <button type="button" class="btn-logout btn-sm" onclick="FluxoCaixaAdmin.verTodos()">Mostrar Todos</button>
+          <div class="fc-filtro-box">
+            <div class="fc-filtro-grid">
+              <div>
+                <label for="fc-filtro-inicio" style="margin-top:0;">De (Data e Hora)</label>
+                <input type="datetime-local" step="1" id="fc-filtro-inicio" onchange="FluxoCaixaAdmin.renderizar()">
+              </div>
+              <div>
+                <label for="fc-filtro-fim" style="margin-top:0;">Até (Data e Hora)</label>
+                <input type="datetime-local" step="1" id="fc-filtro-fim" onchange="FluxoCaixaAdmin.renderizar()">
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center;">
+              <select id="fc-filtro-tipo" onchange="FluxoCaixaAdmin.renderizar()" style="flex:1 1 170px;">
+                <option value="todos">Todos lançamentos</option>
+                <option value="entrada">Somente Entradas</option>
+                <option value="saida">Somente Saídas</option>
+              </select>
+              <button type="button" class="btn-logout btn-sm" onclick="FluxoCaixaAdmin.filtrarHoje()">📅 Hoje (00:00 - 23:59)</button>
+              <button type="button" class="btn-logout btn-sm" onclick="FluxoCaixaAdmin.verTodos()">Mostrar Todos</button>
+            </div>
           </div>
 
           <div id="fc-lista-lancamentos"></div>
         </div>
       </div>
-      <!-- FIM DO BLOCO FLUXO DE CAIXA -->
+      <!-- FIM DO MÓDULO FLUXO DE CAIXA -->
 
       <div class="cat-bloco" id="bloco-entrega">
         <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('entrega')">
@@ -1502,18 +1544,34 @@
     }
 
     /* ============================================================
-       MÓDULO ISOLADO: FLUXO DE CAIXA (PASTEL DO GLÓRIA)
+       MÓDULO ISOLADO: FLUXO DE CAIXA COM DATA E HORA DE PONTA A PONTA
        ============================================================ */
     const FluxoCaixaAdmin = (() => {
       const STORAGE_KEY = "pg_fluxo_caixa_v1";
       let lancamentos = [];
 
-      function hojeISO() {
-        const d = new Date();
-        const ano = d.getFullYear();
-        const mes = String(d.getMonth() + 1).padStart(2, "0");
-        const dia = String(d.getDate()).padStart(2, "0");
-        return `${ano}-${mes}-${dia}`;
+      function pad2(n) {
+        return String(n).padStart(2, "0");
+      }
+
+      function toDateTimeLocalString(dateObj = new Date()) {
+        const d = dateObj instanceof Date && !isNaN(dateObj) ? dateObj : new Date();
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      }
+
+      function parseDateTimeLocal(str) {
+        if (!str) return null;
+        const clean = String(str).trim();
+        // Aceita YYYY-MM-DDTHH:MM ou YYYY-MM-DDTHH:MM:SS ou ISO
+        const normalized = clean.length === 16 ? `${clean}:00` : clean;
+        const d = new Date(normalized);
+        return isNaN(d.getTime()) ? null : d;
+      }
+
+      function formatarDataHoraBR(dateTimeLocalStr) {
+        const d = parseDateTimeLocal(dateTimeLocalStr);
+        if (!d) return "Sem data/hora";
+        return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
       }
 
       function formatarBRL(valor) {
@@ -1531,11 +1589,44 @@
           .replace(/"/g, "&quot;");
       }
 
+      function normalizarRegistro(item) {
+        if (!item) return null;
+        let dataHoraLocal = item.dataHoraLocal || "";
+        if (!dataHoraLocal && item.timestamp) {
+          dataHoraLocal = toDateTimeLocalString(new Date(item.timestamp));
+        } else if (!dataHoraLocal && item.dataISO) {
+          const horaNorm = (item.hora && item.hora.length === 5) ? `${item.hora}:00` : (item.hora || "00:00:00");
+          dataHoraLocal = `${item.dataISO}T${horaNorm}`;
+        } else if (!dataHoraLocal) {
+          dataHoraLocal = toDateTimeLocalString(new Date());
+        }
+
+        const d = parseDateTimeLocal(dataHoraLocal) || new Date();
+        const dataISO = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+        const hora = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+
+        return {
+          id: String(item.id || `fc-${Date.now()}`),
+          tipo: item.tipo === "saida" ? "saida" : "entrada",
+          valor: Math.round(Number(item.valor || 0) * 100) / 100,
+          descricao: String(item.descricao || item.categoria || "Lançamento").trim(),
+          categoria: String(item.categoria || "Outros").trim(),
+          pagamento: String(item.pagamento || "Pix").trim(),
+          dataHoraLocal: toDateTimeLocalString(d),
+          dataISO,
+          hora,
+          timestamp: d.toISOString(),
+          epochMs: d.getTime()
+        };
+      }
+
       function carregarLocal() {
         try {
           const bruto = localStorage.getItem(STORAGE_KEY);
           const parsed = bruto ? JSON.parse(bruto) : [];
-          lancamentos = Array.isArray(parsed) ? parsed : [];
+          lancamentos = Array.isArray(parsed)
+            ? parsed.map(normalizarRegistro).filter(Boolean)
+            : [];
         } catch {
           lancamentos = [];
         }
@@ -1543,6 +1634,7 @@
 
       function salvarLocal() {
         try {
+          lancamentos.sort((a, b) => (b.epochMs || 0) - (a.epochMs || 0));
           localStorage.setItem(STORAGE_KEY, JSON.stringify(lancamentos));
         } catch {}
       }
@@ -1561,29 +1653,48 @@
             }, 6000);
           }
         } catch {
-          // Mantém funcionamento offline/local sem exibir erro crítico
+          // Mantém funcionamento offline/local sem interromper o painel
         }
+      }
+
+      function preencherAgora() {
+        const inputEl = document.getElementById("fc-datahora");
+        if (inputEl) inputEl.value = toDateTimeLocalString(new Date());
+      }
+
+      function filtrarHoje() {
+        const agora = new Date();
+        const inicio = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), 0, 0, 0);
+        const fim = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), 23, 59, 59);
+        const iniEl = document.getElementById("fc-filtro-inicio");
+        const fimEl = document.getElementById("fc-filtro-fim");
+        if (iniEl) iniEl.value = toDateTimeLocalString(inicio);
+        if (fimEl) fimEl.value = toDateTimeLocalString(fim);
+        renderizar();
       }
 
       function init(dadosBackend = null) {
         carregarLocal();
 
-        // Se o backend algum dia retornar fluxoCaixa, mescla sem duplicar IDs
         if (dadosBackend && Array.isArray(dadosBackend.fluxoCaixa)) {
           const idsLocais = new Set(lancamentos.map(l => String(l.id)));
           dadosBackend.fluxoCaixa.forEach(item => {
-            if (item && !idsLocais.has(String(item.id))) {
-              lancamentos.push(item);
+            const norm = normalizarRegistro(item);
+            if (norm && !idsLocais.has(norm.id)) {
+              lancamentos.push(norm);
             }
           });
           salvarLocal();
         }
 
-        const filtroDataEl = document.getElementById("fc-filtro-data");
-        if (filtroDataEl && !filtroDataEl.value) {
-          filtroDataEl.value = hojeISO();
+        preencherAgora();
+        const iniEl = document.getElementById("fc-filtro-inicio");
+        const fimEl = document.getElementById("fc-filtro-fim");
+        if (iniEl && fimEl && !iniEl.value && !fimEl.value) {
+          filtrarHoje();
+        } else {
+          renderizar();
         }
-        renderizar();
       }
 
       function adicionarLancamento() {
@@ -1592,6 +1703,7 @@
         const descricao = (document.getElementById("fc-descricao")?.value || "").trim();
         const categoria = document.getElementById("fc-categoria")?.value || "Outros";
         const pagamento = document.getElementById("fc-pagamento")?.value || "Pix";
+        const dataHoraInput = document.getElementById("fc-datahora")?.value || "";
         const msgEl = document.getElementById("msg-fluxo-caixa");
 
         if (!valorRaw || valorRaw <= 0) {
@@ -1602,18 +1714,16 @@
           return;
         }
 
-        const agora = new Date();
-        const registro = {
+        const dataObj = parseDateTimeLocal(dataHoraInput) || new Date();
+        const registro = normalizarRegistro({
           id: `fc-${Date.now()}`,
           tipo,
-          valor: Math.round(valorRaw * 100) / 100,
+          valor: valorRaw,
           descricao: descricao || categoria,
           categoria,
           pagamento,
-          dataISO: hojeISO(),
-          hora: agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-          timestamp: agora.toISOString()
-        };
+          dataHoraLocal: toDateTimeLocalString(dataObj)
+        });
 
         lancamentos.unshift(registro);
         salvarLocal();
@@ -1621,15 +1731,23 @@
 
         document.getElementById("fc-valor").value = "";
         document.getElementById("fc-descricao").value = "";
+        preencherAgora();
 
-        const filtroDataEl = document.getElementById("fc-filtro-data");
-        if (filtroDataEl && filtroDataEl.value && filtroDataEl.value !== registro.dataISO) {
-          filtroDataEl.value = registro.dataISO;
+        // Garante que o intervalo visível inclua o lançamento recém-criado
+        const iniEl = document.getElementById("fc-filtro-inicio");
+        const fimEl = document.getElementById("fc-filtro-fim");
+        const iniDate = parseDateTimeLocal(iniEl?.value);
+        const fimDate = parseDateTimeLocal(fimEl?.value);
+        if (iniDate && dataObj < iniDate && iniEl) {
+          iniEl.value = toDateTimeLocalString(dataObj);
+        }
+        if (fimDate && dataObj > fimDate && fimEl) {
+          fimEl.value = toDateTimeLocalString(dataObj);
         }
 
         if (msgEl) {
           msgEl.className = "msg";
-          msgEl.textContent = `${tipo === "entrada" ? "Entrada" : "Saída"} de ${formatarBRL(registro.valor)} registrada!`;
+          msgEl.textContent = `${tipo === "entrada" ? "Entrada" : "Saída"} de ${formatarBRL(registro.valor)} registrada em ${formatarDataHoraBR(registro.dataHoraLocal)}!`;
         }
         renderizar();
       }
@@ -1641,22 +1759,32 @@
       }
 
       function verTodos() {
-        const filtroDataEl = document.getElementById("fc-filtro-data");
-        const filtroTipoEl = document.getElementById("fc-filtro-tipo");
-        if (filtroDataEl) filtroDataEl.value = "";
-        if (filtroTipoEl) filtroTipoEl.value = "todos";
+        const iniEl = document.getElementById("fc-filtro-inicio");
+        const fimEl = document.getElementById("fc-filtro-fim");
+        const tipoEl = document.getElementById("fc-filtro-tipo");
+        if (iniEl) iniEl.value = "";
+        if (fimEl) fimEl.value = "";
+        if (tipoEl) tipoEl.value = "todos";
         renderizar();
       }
 
       function obterFiltrados() {
-        const dataFiltro = document.getElementById("fc-filtro-data")?.value || "";
+        const iniDate = parseDateTimeLocal(document.getElementById("fc-filtro-inicio")?.value || "");
+        const fimDate = parseDateTimeLocal(document.getElementById("fc-filtro-fim")?.value || "");
         const tipoFiltro = document.getElementById("fc-filtro-tipo")?.value || "todos";
 
-        return lancamentos.filter(l => {
-          const bateData = !dataFiltro || l.dataISO === dataFiltro;
-          const bateTipo = tipoFiltro === "todos" || l.tipo === tipoFiltro;
-          return bateData && bateTipo;
-        });
+        const iniMs = iniDate ? iniDate.getTime() : null;
+        const fimMs = fimDate ? fimDate.getTime() : null;
+
+        return lancamentos
+          .filter(l => {
+            const ms = l.epochMs || (parseDateTimeLocal(l.dataHoraLocal)?.getTime() ?? 0);
+            if (iniMs !== null && ms < iniMs) return false;
+            if (fimMs !== null && ms > fimMs) return false;
+            if (tipoFiltro !== "todos" && l.tipo !== tipoFiltro) return false;
+            return true;
+          })
+          .sort((a, b) => (b.epochMs || 0) - (a.epochMs || 0));
       }
 
       function renderizar() {
@@ -1707,18 +1835,21 @@
 
         if (!elLista) return;
         if (!filtrados.length) {
-          elLista.innerHTML = `<p class="subtexto">Nenhum lançamento encontrado para o filtro selecionado.</p>`;
+          elLista.innerHTML = `<p class="subtexto">Nenhum lançamento encontrado entre as datas e horas selecionadas.</p>`;
           return;
         }
 
         elLista.innerHTML = filtrados.map(l => {
           const isEntrada = l.tipo === "entrada";
-          const dataBR = l.dataISO ? l.dataISO.split("-").reverse().join("/") : "";
+          const dataHoraFormatada = formatarDataHoraBR(l.dataHoraLocal);
           return `
             <div class="fc-mov-row">
               <div class="fc-mov-info">
                 <div class="fc-mov-titulo">${isEntrada ? "🟢" : "🔴"} ${escaparHTML(l.descricao)}</div>
-                <div class="fc-mov-meta">${escaparHTML(l.categoria)} • ${escaparHTML(l.pagamento)} • ${dataBR} ${escaparHTML(l.hora || "")}</div>
+                <div class="fc-mov-meta">
+                  <span class="fc-mov-datahora">🕒 ${escaparHTML(dataHoraFormatada)}</span>
+                  ${escaparHTML(l.categoria)} • ${escaparHTML(l.pagamento)}
+                </div>
               </div>
               <div class="fc-mov-dir">
                 <span class="fc-valor-tag ${isEntrada ? "in" : "out"}">${isEntrada ? "+" : "-"} ${formatarBRL(l.valor)}</span>
@@ -1731,8 +1862,10 @@
 
       async function copiarResumoFechamento() {
         const filtrados = obterFiltrados();
-        const dataFiltro = document.getElementById("fc-filtro-data")?.value;
-        const tituloPeriodo = dataFiltro ? dataFiltro.split("-").reverse().join("/") : "Geral";
+        const iniVal = document.getElementById("fc-filtro-inicio")?.value;
+        const fimVal = document.getElementById("fc-filtro-fim")?.value;
+        const deTexto = iniVal ? formatarDataHoraBR(iniVal) : "Início";
+        const ateTexto = fimVal ? formatarDataHoraBR(fimVal) : "Atual";
 
         let entradas = 0;
         let saidas = 0;
@@ -1743,12 +1876,13 @@
 
         const linhas = [
           `*FECHAMENTO DE CAIXA - PASTEL DO GLÓRIA*`,
-          `Período: ${tituloPeriodo}`,
+          `De: ${deTexto}`,
+          `Até: ${ateTexto}`,
           `Entradas: ${formatarBRL(entradas)}`,
           `Saídas: ${formatarBRL(saidas)}`,
           `Saldo Líquido: ${formatarBRL(entradas - saidas)}`,
           `--------------------------------`,
-          ...filtrados.map(l => `${l.tipo === "entrada" ? "[+]" : "[-]"} ${l.hora || ""} ${l.descricao} (${l.pagamento}): ${formatarBRL(l.valor)}`)
+          ...filtrados.map(l => `${l.tipo === "entrada" ? "[+]" : "[-]"} ${formatarDataHoraBR(l.dataHoraLocal)} | ${l.descricao} (${l.pagamento}): ${formatarBRL(l.valor)}`)
         ].join("\n");
 
         const msgEl = document.getElementById("msg-fluxo-caixa");
@@ -1756,7 +1890,7 @@
           await navigator.clipboard.writeText(linhas);
           if (msgEl) {
             msgEl.className = "msg";
-            msgEl.textContent = "Resumo do caixa copiado! Pronto para colar no WhatsApp.";
+            msgEl.textContent = "Resumo com data e hora copiado! Pronto para colar no WhatsApp.";
           }
         } catch {
           if (msgEl) {
@@ -1768,16 +1902,16 @@
 
       function exportarCSV() {
         const filtrados = obterFiltrados();
-        const cabecalho = "Data;Hora;Tipo;Categoria;Descricao;Pagamento;Valor\n";
+        const cabecalho = "Data_Hora_BR;Timestamp_ISO;Tipo;Categoria;Descricao;Pagamento;Valor\n";
         const corpo = filtrados.map(l =>
-          `${l.dataISO};${l.hora || ""};${l.tipo};${l.categoria};"${String(l.descricao || "").replace(/"/g, '""')}";${l.pagamento};${Number(l.valor || 0).toFixed(2).replace(".", ",")}`
+          `"${formatarDataHoraBR(l.dataHoraLocal)}";"${l.timestamp}";${l.tipo};"${l.categoria}";"${String(l.descricao || "").replace(/"/g, '""')}";${l.pagamento};${Number(l.valor || 0).toFixed(2).replace(".", ",")}`
         ).join("\n");
 
         const blob = new Blob(["\uFEFF" + cabecalho + corpo], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `fluxo-caixa-pastel-do-gloria-${hojeISO()}.csv`;
+        a.download = `fluxo-caixa-pastel-do-gloria-${toDateTimeLocalString(new Date()).replace(/[:T]/g, "-")}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -1786,6 +1920,8 @@
 
       return {
         init,
+        preencherAgora,
+        filtrarHoje,
         adicionarLancamento,
         removerLancamento,
         verTodos,
