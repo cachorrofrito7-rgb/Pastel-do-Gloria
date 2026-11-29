@@ -31,7 +31,13 @@
       --shadow-float: 0 10px 25px -12px rgba(214, 54, 28, 0.35);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif;
+    }
+
     body {
       background: radial-gradient(circle at top right, #fff7ed 0%, var(--bg) 48%, #f1ede4 100%);
       color: var(--text);
@@ -134,6 +140,7 @@
       justify-content: center;
       gap: 6px;
       max-width: 100%;
+      touch-action: manipulation;
       transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
     button:active { transform: scale(0.985); }
@@ -379,18 +386,20 @@
       <p class="subtexto" style="margin-bottom: 14px;">
         Gerencie disponibilidade de itens e combos, preços, tamanhos, adicionais, fotos pelo celular e entrega até 5 km.
       </p>
-      <label for="api-url">URL do Backend (API)</label>
-      <input type="text" id="api-url" value="https://www-pasteldogloria.onrender.com">
+      <form id="login-form" onsubmit="event.preventDefault(); fazerLogin();">
+        <label for="api-url">URL do Backend (API)</label>
+        <input type="url" id="api-url" value="https://www-pasteldogloria.onrender.com" autocomplete="url">
 
-      <label for="login-user">Usuário</label>
-      <input type="text" id="login-user" value="gloria">
+        <label for="login-user">Usuário</label>
+        <input type="text" id="login-user" value="gloria" autocomplete="username" autocapitalize="none" autocorrect="off">
 
-      <label for="login-pass">Senha</label>
-      <input type="password" id="login-pass" placeholder="admin321">
+        <label for="login-pass">Senha</label>
+        <input type="password" id="login-pass" placeholder="admin321" autocomplete="current-password">
 
-      <div style="margin-top: 16px;">
-        <button class="btn-primary" onclick="fazerLogin()">Entrar no Painel</button>
-      </div>
+        <div style="margin-top: 16px;">
+          <button type="submit" id="btn-login" class="btn-primary">Entrar no Painel</button>
+        </div>
+      </form>
       <div id="login-erro" class="msg err"></div>
     </div>
 
@@ -435,7 +444,7 @@
           </div>
 
           <div style="margin-top: 14px;">
-            <button class="btn-save" onclick="salvarEntrega()">Salvar Regras de Entrega</button>
+            <button type="button" class="btn-save" onclick="salvarEntrega()">Salvar Regras de Entrega</button>
           </div>
           <div id="msg-entrega" class="msg"></div>
         </div>
@@ -535,7 +544,7 @@
             <div><label for="novo-big">Preço Big (R$)</label><input type="number" step="0.5" min="0" id="novo-big" value="27"></div>
           </div>
           <div style="margin-top: 14px;">
-            <button class="btn-primary" onclick="criarProduto()">Adicionar Item</button>
+            <button type="button" class="btn-primary" onclick="criarProduto()">Adicionar Item</button>
           </div>
           <div id="msg-novo" class="msg"></div>
         </div>
@@ -570,9 +579,16 @@
 
   <script>
     const DEFAULT_API = "https://www-pasteldogloria.onrender.com";
-    let token = localStorage.getItem("pg_token") || "";
-    let apiBase = localStorage.getItem("pg_api") || DEFAULT_API;
-    document.getElementById("api-url").value = apiBase;
+    let token = "";
+    let apiBase = DEFAULT_API;
+
+    try {
+      token = localStorage.getItem("pg_token") || "";
+      apiBase = localStorage.getItem("pg_api") || DEFAULT_API;
+    } catch {}
+
+    const apiInputEl = document.getElementById("api-url");
+    if (apiInputEl) apiInputEl.value = apiBase;
 
     const CATEGORIAS_PAINEL = [
       { chave: "combos",   titulo: "🍱 Combos" },
@@ -783,11 +799,18 @@
     }
 
     async function fazerLogin() {
-      apiBase = document.getElementById("api-url").value.trim().replace(/\/+$/, "") || DEFAULT_API;
-      const usuario = document.getElementById("login-user").value.trim();
-      const senha = document.getElementById("login-pass").value;
       const errEl = document.getElementById("login-erro");
-      errEl.textContent = "";
+      const btnLogin = document.getElementById("btn-login");
+      apiBase = (document.getElementById("api-url").value || "").trim().replace(/\/+$/, "") || DEFAULT_API;
+      const usuario = (document.getElementById("login-user").value || "").trim().toLowerCase();
+      const senha = document.getElementById("login-pass").value || "";
+
+      if (errEl) {
+        errEl.className = "msg";
+        errEl.style.color = "var(--text-secondary)";
+        errEl.textContent = "Conectando ao servidor...";
+      }
+      if (btnLogin) btnLogin.disabled = true;
 
       try {
         const res = await fetch(`${apiBase}/api/auth/login`, {
@@ -797,21 +820,34 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          errEl.textContent = data.erro || data.error || "Falha no login.";
+          if (errEl) {
+            errEl.className = "msg err";
+            errEl.style.color = "";
+            errEl.textContent = data.erro || data.error || "Usuário ou senha inválidos.";
+          }
           return;
         }
         token = data.token;
-        localStorage.setItem("pg_token", token);
-        localStorage.setItem("pg_api", apiBase);
-        carregarPainel();
+        try {
+          localStorage.setItem("pg_token", token);
+          localStorage.setItem("pg_api", apiBase);
+        } catch {}
+        if (errEl) errEl.textContent = "";
+        await carregarPainel();
       } catch {
-        errEl.textContent = "Não foi possível conectar ao backend.";
+        if (errEl) {
+          errEl.className = "msg err";
+          errEl.style.color = "";
+          errEl.textContent = "Não foi possível conectar ao backend.";
+        }
+      } finally {
+        if (btnLogin) btnLogin.disabled = false;
       }
     }
 
     function sair() {
       token = "";
-      localStorage.removeItem("pg_token");
+      try { localStorage.removeItem("pg_token"); } catch {}
       document.getElementById("painel-screen").style.display = "none";
       document.getElementById("login-screen").style.display = "block";
     }
@@ -1098,7 +1134,7 @@
           </div>
 
           <div style="margin-top: 12px; display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
-            <button class="btn-save btn-sm" onclick="salvarProduto('${p.id}', ${disponivel})">Salvar Item</button>
+            <button type="button" class="btn-save btn-sm" onclick="salvarProduto('${p.id}', ${disponivel})">Salvar Item</button>
             <span class="msg" id="msg-item-${p.id}" style="margin-top:0;"></span>
           </div>
         </div>
