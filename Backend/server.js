@@ -59,11 +59,16 @@ const DEFAULT_DB = {
     mensagemAberta: 'Aberto para pedidos'
   },
   faixasEntrega: [
-    { ateKm: 1, taxa: 5.0 },
-    { ateKm: 2, taxa: 7.0 },
-    { ateKm: 3, taxa: 9.0 },
-    { ateKm: 4, taxa: 11.0 },
-    { ateKm: 5, taxa: 13.0 }
+    { ateKm: 1, taxa: 6.0 },
+    { ateKm: 2, taxa: 9.0 },
+    { ateKm: 3, taxa: 12.0 },
+    { ateKm: 4, taxa: 15.0 },
+    { ateKm: 5, taxa: 18.0 },
+    { ateKm: 6, taxa: 21.0 },
+    { ateKm: 7, taxa: 24.0 },
+    { ateKm: 8, taxa: 27.0 },
+    { ateKm: 9, taxa: 30.0 },
+    { ateKm: 10, taxa: 33.0 }
   ],
   adicionais: DEFAULT_ADICIONAIS,
   produtos: [
