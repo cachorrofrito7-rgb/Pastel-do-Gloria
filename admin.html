@@ -1079,17 +1079,24 @@
       configImpressora = { ...payload.impressora };
       atualizarBadgeImpressora();
 
-      const res = await fetchComTimeout(`${apiBase}/api/admin/loja`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(payload)
-      });
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/loja`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify(payload)
+        });
 
-      if (msg) {
-        msg.className = res.ok ? "msg" : "msg err";
-        msg.textContent = res.ok ? "Configuração da impressora salva!" : "Erro ao salvar configuração da impressora.";
+        if (msg) {
+          msg.className = res.ok ? "msg" : "msg err";
+          msg.textContent = res.ok ? "Configuração da impressora salva!" : "Erro ao salvar configuração da impressora.";
+        }
+        if (res.ok) carregarPainel();
+      } catch {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Falha de conexão ao salvar configuração da impressora.";
+        }
       }
-      if (res.ok) carregarPainel();
     }
 
     function montarHtmlComanda(pedido, opcoes = {}) {
@@ -1318,8 +1325,7 @@
 
       cont.innerHTML = pedidosVitrine.map(p => {
         const itensTexto = Array.isArray(p.itens) && p.itens.length
-          ? p.itens.map(i => `${i.qtd || 1}x ${i.nome}${i.tamanho && i.tamanho !== "UNICO" ? ` (${i.tamanho})` : ""} - ${formatarMoeda(i.total)}`).join("
-")
+          ? p.itens.map(i => `${i.qtd || 1}x ${i.nome}${i.tamanho && i.tamanho !== "UNICO" ? ` (${i.tamanho})` : ""} - ${formatarMoeda(i.total)}`).join("\n")
           : (p.obs || "Pedido registrado na vitrine");
         const dataFmt = new Date(p.criadoEm || p.dataHoraLocal || Date.now()).toLocaleString("pt-BR");
 
@@ -1358,40 +1364,49 @@
       }
 
       const agora = new Date();
-      const res = await fetchComTimeout(`${apiBase}/api/admin/fluxo-caixa`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          id: `fc-${Date.now()}`,
-          tipo,
-          valor,
-          pagamento,
-          categoria,
-          descricao,
-          dataHoraLocal: agora.toISOString(),
-          origem: "manual",
-          timestamp: agora.toISOString()
-        })
-      });
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/fluxo-caixa`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            id: `fc-${Date.now()}`,
+            tipo,
+            valor,
+            pagamento,
+            categoria,
+            descricao,
+            dataHoraLocal: agora.toISOString(),
+            origem: "manual",
+            timestamp: agora.toISOString()
+          })
+        });
 
-      if (msg) {
-        msg.className = res.ok ? "msg" : "msg err";
-        msg.textContent = res.ok ? "Lançamento registrado no caixa!" : "Erro ao registrar lançamento.";
-      }
+        if (msg) {
+          msg.className = res.ok ? "msg" : "msg err";
+          msg.textContent = res.ok ? "Lançamento registrado no caixa!" : "Erro ao registrar lançamento.";
+        }
 
-      if (res.ok) {
-        document.getElementById("lanc-valor").value = "";
-        document.getElementById("lanc-descricao").value = "";
-        carregarPainel();
+        if (res.ok) {
+          document.getElementById("lanc-valor").value = "";
+          document.getElementById("lanc-descricao").value = "";
+          carregarPainel();
+        }
+      } catch {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Falha de conexão ao registrar lançamento.";
+        }
       }
     }
 
     async function excluirLancamentoCaixa(id) {
-      const res = await fetchComTimeout(`${apiBase}/api/admin/fluxo-caixa/${encodeURIComponent(id)}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (res.ok) carregarPainel();
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/fluxo-caixa/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) carregarPainel();
+      } catch {}
     }
 
     function normalizarCategoriaPainel(catRaw) {
@@ -1640,61 +1655,68 @@
       adicionaisCarregados = listaLimpa;
       atualizarBadgeAdicionais();
 
-      const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
-      let res = await fetchComTimeout(`${apiBase}/api/admin/adicionais`, {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({ adicionais: listaLimpa })
-      });
-
-      if (res.status === 404) {
-        res = await fetchComTimeout(`${apiBase}/api/admin/loja`, {
+      try {
+        const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+        let res = await fetchComTimeout(`${apiBase}/api/admin/adicionais`, {
           method: "PUT",
           headers,
           body: JSON.stringify({ adicionais: listaLimpa })
         });
-      }
 
-      msg.textContent = res.ok ? "Adicionais salvos e atualizados!" : "Salvo localmente (confira rota /api/admin/adicionais no servidor).";
-      if (res.ok) carregarPainel();
+        if (res.status === 404) {
+          res = await fetchComTimeout(`${apiBase}/api/admin/loja`, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify({ adicionais: listaLimpa })
+          });
+        }
+
+        msg.textContent = res.ok ? "Adicionais salvos e atualizados!" : "Salvo localmente (confira rota /api/admin/adicionais no servidor).";
+        if (res.ok) carregarPainel();
+      } catch {
+        msg.className = "msg err";
+        msg.textContent = "Falha de conexão ao salvar adicionais.";
+      }
     }
 
     async function carregarPainel() {
-      const res = await buscarDadosPainel();
-      if (res.status === 401) return sair();
-      const data = await res.json();
+      try {
+        const res = await buscarDadosPainel();
+        if (res.status === 401) return sair();
+        const data = await res.json();
 
-      document.getElementById("login-screen").style.display = "none";
-      document.getElementById("painel-screen").style.display = "block";
-      aplicarEstadoSecoesFixas();
+        document.getElementById("login-screen").style.display = "none";
+        document.getElementById("painel-screen").style.display = "block";
+        aplicarEstadoSecoesFixas();
 
-      preencherConfigImpressora(data.loja || {});
-      preencherTarifas(data);
-      adicionaisCarregados = normalizarListaAdicionais(data);
-      renderizarAdicionais();
+        preencherConfigImpressora(data.loja || {});
+        preencherTarifas(data);
+        adicionaisCarregados = normalizarListaAdicionais(data);
+        renderizarAdicionais();
 
-      lancamentosCaixa = Array.isArray(data.fluxoCaixa) ? data.fluxoCaixa : [];
-      pedidosVitrine = Array.isArray(data.pedidos) ? data.pedidos : [];
+        lancamentosCaixa = Array.isArray(data.fluxoCaixa) ? data.fluxoCaixa : [];
+        pedidosVitrine = Array.isArray(data.pedidos) ? data.pedidos : [];
 
-      const novosPedidos = [];
-      pedidosVitrine.forEach(p => {
-        const pid = String(p.id || "");
-        if (!pid) return;
-        if (!primeiraCargaPedidos && !idsPedidosConhecidos.has(pid)) {
-          novosPedidos.push(p);
+        const novosPedidos = [];
+        pedidosVitrine.forEach(p => {
+          const pid = String(p.id || "");
+          if (!pid) return;
+          if (!primeiraCargaPedidos && !idsPedidosConhecidos.has(pid)) {
+            novosPedidos.push(p);
+          }
+          idsPedidosConhecidos.add(pid);
+        });
+        primeiraCargaPedidos = false;
+
+        renderizarCaixa();
+
+        if (configImpressora.autoImprimirNovoPedido && novosPedidos.length > 0) {
+          imprimirComandaObjeto(novosPedidos[0]);
         }
-        idsPedidosConhecidos.add(pid);
-      });
-      primeiraCargaPedidos = false;
 
-      renderizarCaixa();
-
-      if (configImpressora.autoImprimirNovoPedido && novosPedidos.length > 0) {
-        imprimirComandaObjeto(novosPedidos[0]);
-      }
-
-      produtosCarregados = Array.isArray(data.produtos) ? data.produtos : [];
-      aplicarFiltroItens();
+        produtosCarregados = Array.isArray(data.produtos) ? data.produtos : [];
+        aplicarFiltroItens();
+      } catch {}
     }
 
     function aplicarFiltroItens() {
@@ -1838,22 +1860,25 @@
     }
 
     async function alternarDisponibilidade(id, disponivel) {
-      let res = await fetchComTimeout(`${apiBase}/api/admin/produtos/${id}/disponibilidade`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ disponivel, ativo: disponivel })
-      });
-      if (res.status === 404) {
-        res = await fetchComTimeout(`${apiBase}/api/admin/produtos/${id}/toggle`, {
+      try {
+        let res = await fetchComTimeout(`${apiBase}/api/admin/produtos/${id}/disponibilidade`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({ disponivel, ativo: disponivel })
         });
-      }
-      carregarPainel();
+        if (res.status === 404) {
+          res = await fetchComTimeout(`${apiBase}/api/admin/produtos/${id}/toggle`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ disponivel, ativo: disponivel })
+          });
+        }
+        carregarPainel();
+      } catch {}
     }
 
     async function salvarProduto(id, disponivelAtual) {
+      const msg = document.getElementById(`msg-item-${id}`);
       const precoBase = Number(document.getElementById(`base-${id}`).value);
       const temTamanhos = document.getElementById(`tam-${id}`).checked;
       const precoMedio = Number(document.getElementById(`medio-${id}`).value);
@@ -1872,17 +1897,24 @@
         disponivel: disponivelAtual,
         ativo: disponivelAtual
       };
-      const res = await fetchComTimeout(`${apiBase}/api/admin/produtos/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(payload)
-      });
-      const msg = document.getElementById(`msg-item-${id}`);
-      msg.textContent = res.ok ? "Salvo e atualizado!" : "Erro ao salvar";
-      if (res.ok) carregarPainel();
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/produtos/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify(payload)
+        });
+        msg.className = res.ok ? "msg" : "msg err";
+        msg.textContent = res.ok ? "Salvo e atualizado!" : "Erro ao salvar";
+        if (res.ok) carregarPainel();
+      } catch {
+        msg.className = "msg err";
+        msg.textContent = "Falha de conexão ao salvar";
+      }
     }
 
     async function criarProduto() {
+      const msg = document.getElementById("msg-novo");
       const cat = document.getElementById("novo-cat").value;
       const precoBase = Number(document.getElementById("novo-preco").value);
       const temTamanhos = document.getElementById("novo-tamanhos").checked;
@@ -1903,25 +1935,33 @@
         disponivel: true,
         ativo: true
       };
-      const res = await fetchComTimeout(`${apiBase}/api/admin/produtos`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(payload)
-      });
-      const msg = document.getElementById("msg-novo");
-      if (res.ok) {
-        categoriasAbertas[normalizarCategoriaPainel(cat)] = true;
-        msg.textContent = "Item adicionado e atualizado!";
-        document.getElementById("novo-nome").value = "";
-        document.getElementById("novo-img").value = "";
-        atualizarPreviewImagem("novo-img", "preview-novo-img");
-        carregarPainel();
-      } else {
-        msg.textContent = "Preencha o nome do item.";
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/produtos`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          categoriasAbertas[normalizarCategoriaPainel(cat)] = true;
+          msg.className = "msg";
+          msg.textContent = "Item adicionado e atualizado!";
+          document.getElementById("novo-nome").value = "";
+          document.getElementById("novo-img").value = "";
+          atualizarPreviewImagem("novo-img", "preview-novo-img");
+          carregarPainel();
+        } else {
+          msg.className = "msg err";
+          msg.textContent = "Preencha o nome do item.";
+        }
+      } catch {
+        msg.className = "msg err";
+        msg.textContent = "Falha de conexão ao adicionar item.";
       }
     }
 
     async function salvarEntrega() {
+      const msg = document.getElementById("msg-entrega");
       const tarifaKm = {};
       const faixasEntrega = [];
       for (let km = 1; km <= 10; km++) {
@@ -1929,19 +1969,26 @@
         tarifaKm[String(km)] = taxa;
         faixasEntrega.push({ ateKm: km, taxa });
       }
-      const res = await fetchComTimeout(`${apiBase}/api/admin/entrega`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          entregaAtiva: document.getElementById("entrega-ativa").checked,
-          tempoEntrega: document.getElementById("tempo-entrega-input").value.trim(),
-          raioMaximoKm: 10,
-          tarifaKm,
-          faixasEntrega
-        })
-      });
-      document.getElementById("msg-entrega").textContent = res.ok ? "Entrega até 10 km salva e atualizada!" : "Erro ao salvar.";
-      if (res.ok) carregarPainel();
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/entrega`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            entregaAtiva: document.getElementById("entrega-ativa").checked,
+            tempoEntrega: document.getElementById("tempo-entrega-input").value.trim(),
+            raioMaximoKm: 10,
+            tarifaKm,
+            faixasEntrega
+          })
+        });
+        msg.className = res.ok ? "msg" : "msg err";
+        msg.textContent = res.ok ? "Entrega até 10 km salva e atualizada!" : "Erro ao salvar.";
+        if (res.ok) carregarPainel();
+      } catch {
+        msg.className = "msg err";
+        msg.textContent = "Falha de conexão ao salvar entrega.";
+      }
     }
 
     setInterval(() => {
