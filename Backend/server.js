@@ -83,12 +83,9 @@ const DEFAULT_DB = {
   pedidos: [],
   fluxoCaixa: [],
   produtos: [
-    // Combos
     { id: 'combo-familia', nome: 'Combo família', categoria: 'combos', descricao: 'Combo família completo para compartilhar.', imagem: 'carne-panela.jpg', ativo: true, precoUnico: 79.00 },
     { id: 'combo-casal', nome: 'Combo casal', categoria: 'combos', descricao: 'Combo casal para dois.', imagem: 'frango-catupiry.jpg', ativo: true, precoUnico: 48.00 },
     { id: 'combo-individual', nome: 'Individual', categoria: 'combos', descricao: 'Combo individual.', imagem: 'calabresa-cheddar.jpg', ativo: true, precoUnico: 26.00 },
-
-    // Pastel Tradicional (1 a 13: Médio 20,00 | Big 27,00)
     { id: '1', nome: '1 - Carne com ovo', categoria: 'salgados', descricao: 'Pastel tradicional de carne com ovo.', imagem: 'carne-moida-queijo-ovo.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
     { id: '2', nome: '2 - Carne, ovo e queijo', categoria: 'salgados', descricao: 'Carne, ovo e queijo.', imagem: 'carne-moida-queijo-ovo.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
     { id: '3', nome: '3 - Carne completo', categoria: 'salgados', descricao: 'Ovo, azeitonas e queijo.', imagem: 'carne-moida-queijo-ovo.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
@@ -103,8 +100,6 @@ const DEFAULT_DB = {
     { id: '12', nome: '12 - Calabresa com cheddar', categoria: 'salgados', descricao: 'Calabresa com cheddar.', imagem: 'calabresa-cheddar.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
     { id: '13', nome: '13 - Queijo mussarela', categoria: 'salgados', descricao: 'Queijo mussarela.', imagem: 'quatro-queijos.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
     { id: '14', nome: '14 - Palmito com mussarela', categoria: 'salgados', descricao: 'Palmito com mussarela.', imagem: 'quatro-queijos.jpg', ativo: true, tamanhos: { medio: 17.00, big: 24.00 } },
-
-    // Pastéis Especiais Salgados (15 a 28)
     { id: '15', nome: '15 - Carne de panela com mussarela', categoria: 'salgados', descricao: 'Carne de panela com mussarela.', imagem: 'carne-panela.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
     { id: '16', nome: '16 - Carne de panela 2 queijos', categoria: 'salgados', descricao: 'Cheddar e mussarela.', imagem: 'carne-panela.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
     { id: '17', nome: '17 - Carne de panela', categoria: 'salgados', descricao: 'Catupiry e mussarela.', imagem: 'carne-panela.jpg', ativo: true, tamanhos: { medio: 25.00, big: 33.00 } },
@@ -119,8 +114,6 @@ const DEFAULT_DB = {
     { id: '26', nome: '26 - Camarão com mussarela', categoria: 'salgados', descricao: 'Camarão com mussarela.', imagem: 'camarao-especial.jpeg', ativo: true, tamanhos: { medio: 31.00, big: 38.00 } },
     { id: '27', nome: '27 - Camarão com catupiry', categoria: 'salgados', descricao: 'Camarão com catupiry.', imagem: 'camarao-especial.jpeg', ativo: true, tamanhos: { medio: 35.00, big: 41.00 } },
     { id: '28', nome: '28 - Camarão, ovo, azeitona, queijo', categoria: 'salgados', descricao: 'Camarão, ovo, azeitona e queijo.', imagem: 'camarao-especial.jpeg', ativo: true, tamanhos: { medio: 31.00, big: 38.00 } },
-
-    // Pastéis Doces (29 a 40: Pequeno 20,00 | Médio 28,00 | Big 38,00)
     { id: '29', nome: '29 - Chocolate branco néstle', categoria: 'doces', descricao: 'Chocolate branco Nestlé.', imagem: 'ouro-branco.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
     { id: '30', nome: '30 - Chocolate preto néstle', categoria: 'doces', descricao: 'Chocolate preto Nestlé.', imagem: 'mms.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
     { id: '31', nome: '31 - Meio a Meio', categoria: 'doces', descricao: 'Choc preto e branco.', imagem: 'ouro-branco.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
@@ -133,15 +126,11 @@ const DEFAULT_DB = {
     { id: '38', nome: '38 - Prestigio', categoria: 'doces', descricao: 'Chocolate preto e coco ralado.', imagem: 'chocolate-coco.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
     { id: '39', nome: '39 - Beijinho', categoria: 'doces', descricao: 'Chocolate branco com coco ralado.', imagem: 'chocolate-coco.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
     { id: '40', nome: '40 - Doce de leite mumu com banana', categoria: 'doces', descricao: 'Doce de leite Mumu com banana.', imagem: 'doce-mumu.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-
-    // Doces Especiais (42 a 46)
     { id: '42', nome: '42 - Romeu e Julieta', categoria: 'doces', descricao: 'Romeu e Julieta.', imagem: 'doce-mumu.jpg', ativo: true, tamanhos: { medio: 21.00, big: 25.00 } },
     { id: '43', nome: '43 - Nutella com Banana', categoria: 'doces', descricao: 'Nutella com banana.', imagem: 'nutella-banana.jpg', ativo: true, tamanhos: { medio: 30.00 } },
     { id: '44', nome: '44 - Nutella', categoria: 'doces', descricao: 'Nutella.', imagem: 'nutella-banana.jpg', ativo: true, tamanhos: { pequeno: 23.00 } },
     { id: '45', nome: '45 - Nutella com leite ninho', categoria: 'doces', descricao: 'Nutella com leite Ninho.', imagem: 'nutella-banana.jpg', ativo: true, tamanhos: { pequeno: 25.00 } },
     { id: '46', nome: '46 - Churros', categoria: 'doces', descricao: 'Doce de leite, açúcar e canela por fora.', imagem: 'doce-mumu.jpg', ativo: true, tamanhos: { pequeno: 19.00 } },
-
-    // Bebidas
     { id: 'beb-coca-2l', nome: 'Coca-cola 2L', categoria: 'bebidas', descricao: 'Refrigerante 2 litros.', imagem: 'refri-2l.jpg', ativo: true, precoUnico: 14.00 },
     { id: 'beb-coca-zero-2l', nome: 'Coca-cola zero 2L', categoria: 'bebidas', descricao: 'Refrigerante zero 2 litros.', imagem: 'refri-2l.jpg', ativo: true, precoUnico: 14.00 },
     { id: 'beb-fruki-2l', nome: 'Fruki guarana 2L', categoria: 'bebidas', descricao: 'Guaraná Fruki 2 litros.', imagem: 'fruki.jpg', ativo: true, precoUnico: 11.00 },
@@ -399,33 +388,55 @@ function haversineKm(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 
+function limparEnderecoBusca(raw) {
+  return String(raw || '')
+    .replace(/\s+/g, ' ')
+    .replace(/\b(apto|ap|bloco|bl|casa|fundos|frente)\b.*$/i, '')
+    .trim();
+}
+
+async function consultarNominatim(query) {
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(query)}`;
+  const response = await fetch(url, {
+    headers: {
+      'User-Agent': 'PastelDoGloriaApp/1.0 (contato@pasteldogloria.local)',
+      'Accept-Language': 'pt-BR'
+    },
+    signal: AbortSignal.timeout(8000)
+  });
+
+  if (!response.ok) return null;
+  const results = await response.json();
+  if (Array.isArray(results) && results.length > 0) {
+    return {
+      lat: parseFloat(results[0].lat),
+      lng: parseFloat(results[0].lon),
+      displayName: results[0].display_name
+    };
+  }
+  return null;
+}
+
 async function geocodeEnderecoPortoAlegre(endereco) {
+  const limpo = limparEnderecoBusca(endereco);
+  const semVirgula = limpo.replace(/,/g, ' ').replace(/\s+/g, ' ');
+  const partes = limpo.split(',').map((p) => p.trim()).filter(Boolean);
+  const semBairro = partes.length >= 2 ? `${partes[0]}, ${partes[1]}` : limpo;
+
   const tentativas = [
-    `${endereco}, Porto Alegre, Rio Grande do Sul, Brasil`,
-    `${endereco}, Porto Alegre, RS`
+    `${limpo}, Porto Alegre, Rio Grande do Sul, Brasil`,
+    `${semVirgula}, Porto Alegre, RS, Brasil`,
+    `${semBairro}, Porto Alegre, RS, Brasil`
   ];
 
   for (const query of tentativas) {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
-    const response = await fetch(url, {
-      headers: {
-        'User-Agent': 'PastelDoGloriaApp/1.0 (contato@pasteldogloria.local)',
-        'Accept-Language': 'pt-BR'
-      },
-      signal: AbortSignal.timeout(8000)
-    });
-
-    if (!response.ok) {
-      continue;
-    }
-
-    const results = await response.json();
-    if (Array.isArray(results) && results.length > 0) {
-      return {
-        lat: parseFloat(results[0].lat),
-        lng: parseFloat(results[0].lon),
-        displayName: results[0].display_name
-      };
+    try {
+      const geo = await consultarNominatim(query);
+      if (geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lng)) {
+        return geo;
+      }
+    } catch {
+      // Tenta próxima variação
     }
   }
 
