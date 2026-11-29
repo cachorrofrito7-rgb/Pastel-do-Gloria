@@ -1,0 +1,25 @@
+{
+  "name": "Pastel do Glória - Admin",
+  "short_name": "Glória Admin",
+  "description": "Painel administrativo operacional do Pastel do Glória.",
+  "start_url": "./admin.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#1f1209",
+  "theme_color": "#d9381e",
+  "icons": [
+    {
+      "src": "loja-logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "loja-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
