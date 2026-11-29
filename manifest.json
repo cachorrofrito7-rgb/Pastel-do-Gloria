@@ -1,4 +1,5 @@
 {
+  "id": "./admin.html",
   "name": "Pastel do Glória - Admin",
   "short_name": "Glória Admin",
   "description": "Painel administrativo operacional do Pastel do Glória.",
@@ -8,6 +9,7 @@
   "orientation": "portrait-primary",
   "background_color": "#1f1209",
   "theme_color": "#d9381e",
+  "categories": ["business", "food", "productivity"],
   "icons": [
     {
       "src": "loja-logo.jpg",
