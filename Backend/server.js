@@ -80,6 +80,8 @@ const DEFAULT_DB = {
     { ateKm: 10, taxa: 33.0 }
   ],
   adicionais: DEFAULT_ADICIONAIS,
+  pedidos: [],
+  fluxoCaixa: [],
   produtos: [
     // Combos
     { id: 'combo-familia', nome: 'Combo família', categoria: 'combos', descricao: 'Combo família completo para compartilhar.', imagem: 'carne-panela.jpg', ativo: true, precoUnico: 79.00 },
@@ -179,6 +181,8 @@ function normalizarEstado(parsed) {
       ? base.faixasEntrega
       : DEFAULT_DB.faixasEntrega,
     adicionais: Array.isArray(base.adicionais) ? normalizarAdicionais(base.adicionais) : DEFAULT_ADICIONAIS,
+    pedidos: Array.isArray(base.pedidos) ? base.pedidos : [],
+    fluxoCaixa: Array.isArray(base.fluxoCaixa) ? base.fluxoCaixa : [],
     produtos: produtosComCombos
   };
 }
@@ -223,6 +227,20 @@ async function initPostgres() {
     );
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS fluxo_caixa (
+      id TEXT PRIMARY KEY,
+      tipo TEXT NOT NULL,
+      valor NUMERIC(12, 2) NOT NULL,
+      descricao TEXT NOT NULL,
+      categoria TEXT NOT NULL,
+      pagamento TEXT NOT NULL,
+      data_hora_local TEXT NOT NULL,
+      origem TEXT NOT NULL DEFAULT 'manual',
+      timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
   const res = await pool.query('SELECT dados FROM estado_loja WHERE id = $1', ['gloria']);
   if (res.rows.length === 0) {
     const inicial = normalizarEstado(state);
@@ -262,6 +280,66 @@ function saveDb(data) {
     });
 
   return filaEscrita;
+}
+
+async function listarFluxoCaixaBanco() {
+  if (!pool) {
+    return Array.isArray(state.fluxoCaixa) ? state.fluxoCaixa : [];
+  }
+  const { rows } = await pool.query(`
+    SELECT
+      id,
+      tipo,
+      valor::float AS valor,
+      descricao,
+      categoria,
+      pagamento,
+      data_hora_local AS "dataHoraLocal",
+      origem,
+      timestamp
+    FROM fluxo_caixa
+    ORDER BY timestamp DESC
+  `);
+  return rows;
+}
+
+async function upsertLancamentoCaixa(registro) {
+  state.fluxoCaixa = Array.isArray(state.fluxoCaixa) ? state.fluxoCaixa : [];
+  const idx = state.fluxoCaixa.findIndex((item) => item.id === registro.id);
+  if (idx >= 0) state.fluxoCaixa[idx] = registro;
+  else state.fluxoCaixa.unshift(registro);
+  saveDbLocal(state);
+
+  if (!pool) return;
+
+  await pool.query(
+    `
+    INSERT INTO fluxo_caixa (
+      id, tipo, valor, descricao, categoria, pagamento, data_hora_local, origem, timestamp
+    )
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    ON CONFLICT (id) DO UPDATE SET
+      tipo = EXCLUDED.tipo,
+      valor = EXCLUDED.valor,
+      descricao = EXCLUDED.descricao,
+      categoria = EXCLUDED.categoria,
+      pagamento = EXCLUDED.pagamento,
+      data_hora_local = EXCLUDED.data_hora_local,
+      origem = EXCLUDED.origem,
+      timestamp = EXCLUDED.timestamp
+    `,
+    [
+      registro.id,
+      registro.tipo,
+      registro.valor,
+      registro.descricao,
+      registro.categoria,
+      registro.pagamento,
+      registro.dataHoraLocal,
+      registro.origem || 'manual',
+      registro.timestamp || new Date().toISOString()
+    ]
+  );
 }
 
 function signToken(payloadObj) {
@@ -413,6 +491,57 @@ app.get('/api/cardapio', (req, res) => {
   });
 });
 
+app.post('/api/pedidos', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const valorTotal = Number(body.total ?? body.valorTotal ?? body.valor ?? 0);
+    if (!Number.isFinite(valorTotal) || valorTotal <= 0) {
+      return res.status(400).json({ error: 'Total do pedido inválido.' });
+    }
+
+    const agora = new Date();
+    const idPedido = String(body.id || body.numero || Date.now()).trim();
+    const clienteNome = String(body.cliente?.nome || body.clienteNome || body.cliente || 'Cliente').trim();
+    const formaPgtoRaw = String(body.pagamento?.forma || body.formaPagamento || body.pagamento || 'Pix').toLowerCase();
+
+    let pagamento = 'Pix';
+    if (formaPgtoRaw.includes('dinheir')) pagamento = 'Dinheiro';
+    else if (formaPgtoRaw.includes('cart') || formaPgtoRaw.includes('crédit') || formaPgtoRaw.includes('credit') || formaPgtoRaw.includes('débit') || formaPgtoRaw.includes('debit')) pagamento = 'Cartão';
+    else if (formaPgtoRaw.includes('transf')) pagamento = 'Transferência';
+
+    const pedidoSalvo = {
+      ...body,
+      id: idPedido,
+      clienteNome,
+      pagamento,
+      total: Number(valorTotal.toFixed(2)),
+      status: body.status || 'confirmado',
+      criadoEm: body.criadoEm || agora.toISOString()
+    };
+
+    state.pedidos = Array.isArray(state.pedidos) ? state.pedidos : [];
+    state.pedidos.unshift(pedidoSalvo);
+    await saveDb(state);
+
+    await upsertLancamentoCaixa({
+      id: `vitrine-${idPedido}`,
+      tipo: 'entrada',
+      valor: Number(valorTotal.toFixed(2)),
+      descricao: `Pedido #${idPedido} • ${clienteNome}`,
+      categoria: 'Pedido Vitrine',
+      pagamento,
+      dataHoraLocal: body.dataHoraLocal || agora.toISOString(),
+      origem: 'vitrine',
+      timestamp: pedidoSalvo.criadoEm
+    });
+
+    return res.status(201).json({ ok: true, pedido: pedidoSalvo });
+  } catch (err) {
+    console.error('Erro em POST /api/pedidos:', err);
+    return res.status(500).json({ error: 'Erro ao registrar pedido.' });
+  }
+});
+
 app.post('/api/entrega/calcular', async (req, res) => {
   try {
     const { endereco, lat, lng } = req.body || {};
@@ -527,17 +656,88 @@ app.post('/api/admin/upload', requireAdmin, (req, res) => {
   }
 });
 
-function responderDadosAdmin(req, res) {
+async function responderDadosAdmin(req, res) {
+  const fluxoCaixa = await listarFluxoCaixaBanco().catch(() => state.fluxoCaixa || []);
   res.json({
     loja: state.loja,
     faixasEntrega: state.faixasEntrega,
     adicionais: state.adicionais || [],
+    pedidos: state.pedidos || [],
+    fluxoCaixa,
     produtos: state.produtos
   });
 }
 
 app.get('/api/admin/produtos', requireAdmin, responderDadosAdmin);
 app.get('/api/admin/dados', requireAdmin, responderDadosAdmin);
+
+app.get('/api/admin/fluxo-caixa', requireAdmin, async (req, res) => {
+  try {
+    const lancamentos = await listarFluxoCaixaBanco();
+    return res.json({ lancamentos });
+  } catch (err) {
+    console.error('Erro GET /api/admin/fluxo-caixa:', err.message);
+    return res.status(500).json({ error: 'Erro ao buscar fluxo de caixa.' });
+  }
+});
+
+app.post('/api/admin/fluxo-caixa', requireAdmin, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const id = String(body.id || `fc-${Date.now()}`).trim();
+    const tipo = body.tipo === 'saida' ? 'saida' : 'entrada';
+    const valor = Number(body.valor || 0);
+    const descricao = String(body.descricao || body.categoria || 'Lançamento').trim();
+    const categoria = String(body.categoria || 'Outros').trim();
+    const pagamento = String(body.pagamento || 'Pix').trim();
+    const dataHoraLocal = String(body.dataHoraLocal || new Date().toISOString()).trim();
+    const origem = body.origem === 'vitrine' ? 'vitrine' : 'manual';
+    const timestamp = body.timestamp ? new Date(body.timestamp).toISOString() : new Date().toISOString();
+
+    if (!Number.isFinite(valor) || valor <= 0) {
+      return res.status(400).json({ error: 'Valor inválido.' });
+    }
+
+    const registro = {
+      id,
+      tipo,
+      valor: Number(valor.toFixed(2)),
+      descricao,
+      categoria,
+      pagamento,
+      dataHoraLocal,
+      origem,
+      timestamp
+    };
+
+    await upsertLancamentoCaixa(registro);
+    return res.json({ ok: true, id, registro });
+  } catch (err) {
+    console.error('Erro POST /api/admin/fluxo-caixa:', err.message);
+    return res.status(500).json({ error: 'Erro ao salvar lançamento no banco.' });
+  }
+});
+
+app.delete('/api/admin/fluxo-caixa/:id', requireAdmin, async (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    if (!id) {
+      return res.status(400).json({ error: 'ID inválido.' });
+    }
+
+    state.fluxoCaixa = (state.fluxoCaixa || []).filter((item) => item.id !== id);
+    saveDbLocal(state);
+
+    if (pool) {
+      await pool.query('DELETE FROM fluxo_caixa WHERE id = $1', [id]);
+    }
+
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Erro DELETE /api/admin/fluxo-caixa/:id:', err.message);
+    return res.status(500).json({ error: 'Erro ao excluir lançamento no banco.' });
+  }
+});
 
 app.put('/api/admin/adicionais', requireAdmin, async (req, res) => {
   const lista = req.body?.adicionais;
@@ -724,3 +924,8 @@ async function iniciarServidor() {
 }
 
 iniciarServidor();
+```[cite: 4]
+
+### Próximo passo rápido
+* Suba esse `server.js` e o `admin.html` atualizado.
+* Se o seu arquivo da vitrine/cardápio ainda não chama `POST /api/pedidos` ao finalizar um pedido, basta me mostrar onde o pedido é fechado lá que eu já ligo nele também.
