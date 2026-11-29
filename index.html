@@ -286,7 +286,7 @@
 
   <script>
     const LOJA = {
-      apiUrl: "https://www-pastel-do-glo-ria.onrender.com",
+      apiUrl: "https://www-pasteldogloria.onrender.com",
       nome: "Pastel do Glória",
       logoArquivo: "loja-logo.jpg",
       badge: "⭐ Pastel do Glória • Delivery",
@@ -1067,6 +1067,19 @@
       }
     }
 
+    function registrarPedidoNoBackend(pedidoPayload) {
+      if (!LOJA.apiUrl) return;
+      const base = LOJA.apiUrl.trim().replace(/\/+$/, "");
+      try {
+        fetch(`${base}/api/pedidos`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(pedidoPayload),
+          keepalive: true
+        }).catch(() => {});
+      } catch {}
+    }
+
     function enviarWhatsApp() {
       const nome = document.getElementById("cliente-nome").value.trim() || "Cliente";
       const telefone = document.getElementById("cliente-telefone").value.trim() || "Não informado";
@@ -1087,7 +1100,9 @@
       const agora = new Date();
       const horaFormatada = agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
       const statusLoja = verificarLojaAberta(agora);
+      const idPedido = `PED-${agora.getFullYear()}${String(agora.getMonth() + 1).padStart(2, "0")}${String(agora.getDate()).padStart(2, "0")}-${String(agora.getTime()).slice(-5)}`;
 
+      const itensResumo = [];
       let msg = `Olá, gostaria de fazer um pedido:\n\n`;
       msg += `*Pedido Cardápio Digital* - _${LOJA.nome.toUpperCase()}_\n`;
       msg += `---------------------------------------\n\n`;
@@ -1102,18 +1117,23 @@
         if (qtd.pequeno > 0) {
           const val = Number(p.tamanhos?.pequeno || 0) * qtd.pequeno;
           msg += `*${qtd.pequeno}x ${p.nome} (PEQUENO) - ${formatarMoeda(val)}*\n`;
+          itensResumo.push({ id: p.id, nome: p.nome, tamanho: "PEQUENO", qtd: qtd.pequeno, total: val });
         }
         if (qtd.medio > 0) {
           const val = Number(p.tamanhos?.medio || 0) * qtd.medio;
           msg += `*${qtd.medio}x ${p.nome} (MÉDIO) - ${formatarMoeda(val)}*\n`;
+          itensResumo.push({ id: p.id, nome: p.nome, tamanho: "MÉDIO", qtd: qtd.medio, total: val });
         }
         if (qtd.big > 0) {
           const val = Number(p.tamanhos?.big || 0) * qtd.big;
           msg += `*${qtd.big}x ${p.nome} (BIG) - ${formatarMoeda(val)}*\n`;
+          itensResumo.push({ id: p.id, nome: p.nome, tamanho: "BIG", qtd: qtd.big, total: val });
         }
         if (qtd.unico > 0) {
           const unit = Number(p.precoUnico ?? p.tamanhos?.medio ?? 0);
-          msg += `*${qtd.unico}x ${p.nome} - ${formatarMoeda(unit * qtd.unico)}*\n`;
+          const val = unit * qtd.unico;
+          msg += `*${qtd.unico}x ${p.nome} - ${formatarMoeda(val)}*\n`;
+          itensResumo.push({ id: p.id, nome: p.nome, tamanho: "UNICO", qtd: qtd.unico, total: val });
         }
       });
 
@@ -1124,6 +1144,7 @@
           const valAdic = Number(a.preco || 0) * qtdAdic;
           const rotuloTipo = inferirTipoAdicional(a) === "doce" ? "Doce" : "Salgado";
           msg += `*${qtdAdic}x Adicional ${a.nome} (${rotuloTipo}) - ${formatarMoeda(valAdic)}*\n`;
+          itensResumo.push({ id: a.id, nome: `Adicional ${a.nome}`, tipo: rotuloTipo, qtd: qtdAdic, total: valAdic });
         }
       });
 
@@ -1148,6 +1169,25 @@
       msg += ehEntrega ? `${endereco}\n\n` : `${LOJA.enderecoCompleto}\n\n`;
       msg += `*Pagamento:* ${pagamento}\n`;
       msg += `_Gerado às ${horaFormatada}_`;
+
+      const pad2 = n => String(n).padStart(2, "0");
+      const dataHoraLocal = `${agora.getFullYear()}-${pad2(agora.getMonth() + 1)}-${pad2(agora.getDate())}T${pad2(agora.getHours())}:${pad2(agora.getMinutes())}:${pad2(agora.getSeconds())}`;
+
+      registrarPedidoNoBackend({
+        id: idPedido,
+        clienteNome: nome,
+        telefone,
+        tipoEntrega: tipo,
+        endereco: ehEntrega ? endereco : LOJA.enderecoCompleto,
+        pagamento,
+        obs,
+        subtotal: Number(subtotal.toFixed(2)),
+        taxaEntrega: Number(taxa.toFixed(2)),
+        total: Number(totalGeral.toFixed(2)),
+        itens: itensResumo,
+        dataHoraLocal,
+        criadoEm: agora.toISOString()
+      });
 
       localStorage.removeItem(STORAGE_PEDIDO_KEY);
       window.open(`https://wa.me/${LOJA.whatsapp}?text=${encodeURIComponent(msg)}`, "_blank");
@@ -1191,3 +1231,4 @@
   </script>
 </body>
 </html>
+```[cite: 8]
