@@ -3,9 +3,11 @@ const cors = require('cors');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { Pool } = require('pg');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+const DATABASE_URL = process.env.DATABASE_URL || '';
 const DB_PATH = path.join(__dirname, 'db.json');
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -19,6 +21,13 @@ const DEFAULT_ORIGIN = {
   lng: -51.2312,
   label: 'Glória, Porto Alegre - RS'
 };
+
+const pool = DATABASE_URL
+  ? new Pool({
+      connectionString: DATABASE_URL,
+      ssl: { rejectUnauthorized: false }
+    })
+  : null;
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
@@ -157,32 +166,39 @@ function normalizarAdicionais(lista) {
     .filter((a) => a.nome);
 }
 
-function loadDb() {
+function normalizarEstado(parsed) {
+  const base = parsed && typeof parsed === 'object' ? parsed : {};
+  const produtosBase = Array.isArray(base.produtos) && base.produtos.length > 0 ? base.produtos : DEFAULT_DB.produtos;
+  const combosPadrao = DEFAULT_DB.produtos.filter((p) => p.categoria === 'combos');
+  const temAlgumCombo = produtosBase.some((p) => String(p.categoria || '').toLowerCase().includes('combo'));
+  const produtosComCombos = temAlgumCombo ? produtosBase : [...combosPadrao, ...produtosBase];
+
+  return {
+    loja: { ...DEFAULT_DB.loja, ...(base.loja || {}) },
+    faixasEntrega: Array.isArray(base.faixasEntrega) && base.faixasEntrega.length > 0
+      ? base.faixasEntrega
+      : DEFAULT_DB.faixasEntrega,
+    adicionais: Array.isArray(base.adicionais) ? normalizarAdicionais(base.adicionais) : DEFAULT_ADICIONAIS,
+    produtos: produtosComCombos
+  };
+}
+
+function loadDbLocal() {
   try {
     if (!fs.existsSync(DB_PATH)) {
-      fs.writeFileSync(DB_PATH, JSON.stringify(DEFAULT_DB, null, 2), 'utf8');
-      return JSON.parse(JSON.stringify(DEFAULT_DB));
+      const inicial = JSON.parse(JSON.stringify(DEFAULT_DB));
+      fs.writeFileSync(DB_PATH, JSON.stringify(inicial, null, 2), 'utf8');
+      return inicial;
     }
     const raw = fs.readFileSync(DB_PATH, 'utf8');
-    const parsed = JSON.parse(raw);
-    const produtosBase = Array.isArray(parsed.produtos) && parsed.produtos.length > 0 ? parsed.produtos : DEFAULT_DB.produtos;
-    const combosPadrao = DEFAULT_DB.produtos.filter((p) => p.categoria === 'combos');
-    const temAlgumCombo = produtosBase.some((p) => String(p.categoria || '').toLowerCase().includes('combo'));
-    const produtosComCombos = temAlgumCombo ? produtosBase : [...combosPadrao, ...produtosBase];
-
-    return {
-      loja: { ...DEFAULT_DB.loja, ...(parsed.loja || {}) },
-      faixasEntrega: Array.isArray(parsed.faixasEntrega) ? parsed.faixasEntrega : DEFAULT_DB.faixasEntrega,
-      adicionais: Array.isArray(parsed.adicionais) ? normalizarAdicionais(parsed.adicionais) : DEFAULT_ADICIONAIS,
-      produtos: produtosComCombos
-    };
+    return normalizarEstado(JSON.parse(raw));
   } catch (err) {
     console.error('Erro ao ler db.json, usando padrão em memória:', err.message);
     return JSON.parse(JSON.stringify(DEFAULT_DB));
   }
 }
 
-function saveDb(data) {
+function saveDbLocal(data) {
   try {
     fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), 'utf8');
   } catch (err) {
@@ -190,7 +206,63 @@ function saveDb(data) {
   }
 }
 
-let state = loadDb();
+let state = loadDbLocal();
+let filaEscrita = Promise.resolve();
+
+async function initPostgres() {
+  if (!pool) {
+    console.log('DATABASE_URL não configurada; usando persistência local em db.json.');
+    return;
+  }
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS estado_loja (
+      id TEXT PRIMARY KEY,
+      dados JSONB NOT NULL,
+      atualizado_em TIMESTAMPTZ DEFAULT NOW()
+    );
+  `);
+
+  const res = await pool.query('SELECT dados FROM estado_loja WHERE id = $1', ['gloria']);
+  if (res.rows.length === 0) {
+    const inicial = normalizarEstado(state);
+    await pool.query(
+      'INSERT INTO estado_loja (id, dados, atualizado_em) VALUES ($1, $2::jsonb, NOW())',
+      ['gloria', JSON.stringify(inicial)]
+    );
+    state = inicial;
+    saveDbLocal(state);
+    console.log('PostgreSQL inicializado com dados padrão do Pastel do Glória.');
+  } else {
+    state = normalizarEstado(res.rows[0].dados);
+    saveDbLocal(state);
+    console.log('Dados carregados do PostgreSQL (Neon).');
+  }
+}
+
+function saveDb(data) {
+  const snapshot = normalizarEstado(data);
+  state = snapshot;
+  saveDbLocal(snapshot);
+
+  if (!pool) return Promise.resolve();
+
+  filaEscrita = filaEscrita
+    .then(() =>
+      pool.query(
+        `INSERT INTO estado_loja (id, dados, atualizado_em)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (id)
+         DO UPDATE SET dados = EXCLUDED.dados, atualizado_em = NOW()`,
+        ['gloria', JSON.stringify(snapshot)]
+      )
+    )
+    .catch((err) => {
+      console.error('Erro ao salvar no PostgreSQL:', err.message);
+    });
+
+  return filaEscrita;
+}
 
 function signToken(payloadObj) {
   const payload = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
@@ -282,13 +354,13 @@ async function geocodeEnderecoPortoAlegre(endereco) {
   return null;
 }
 
-function calcularTaxaPorDistancia(distanciaKm, faixas, raioMax = 5) {
+function calcularTaxaPorDistancia(distanciaKm, faixas, raioMax = 10) {
   const ordenadas = [...faixas]
     .map((f) => ({ ateKm: Number(f.ateKm), taxa: Number(f.taxa) }))
     .filter((f) => !Number.isNaN(f.ateKm) && !Number.isNaN(f.taxa))
     .sort((a, b) => a.ateKm - b.ateKm);
 
-  const limite = Number(raioMax) || 5;
+  const limite = Number(raioMax) || 10;
   if (distanciaKm > limite) {
     return { foraDoRaio: true, limiteKm: limite, taxa: null };
   }
@@ -303,7 +375,7 @@ function calcularTaxaPorDistancia(distanciaKm, faixas, raioMax = 5) {
   return {
     foraDoRaio: false,
     limiteKm: limite,
-    taxa: ultima ? ultima.taxa : 13.0,
+    taxa: ultima ? ultima.taxa : 33.0,
     faixaAteKm: ultima ? ultima.ateKm : limite
   };
 }
@@ -325,7 +397,8 @@ app.get('/', (req, res) => {
   res.json({
     ok: true,
     servico: 'Pastel do Glória API',
-    status: 'online'
+    status: 'online',
+    banco: pool ? 'postgresql' : 'json'
   });
 });
 
@@ -345,7 +418,7 @@ app.post('/api/entrega/calcular', async (req, res) => {
     const { endereco, lat, lng } = req.body || {};
     const origemLat = Number(state.loja.origemLat ?? DEFAULT_ORIGIN.lat);
     const origemLng = Number(state.loja.origemLng ?? DEFAULT_ORIGIN.lng);
-    const raioMax = Number(state.loja.raioMaximoKm ?? 5);
+    const raioMax = Number(state.loja.raioMaximoKm ?? 10);
 
     let destinoLat = Number(lat);
     let destinoLng = Number(lng);
@@ -466,18 +539,18 @@ function responderDadosAdmin(req, res) {
 app.get('/api/admin/produtos', requireAdmin, responderDadosAdmin);
 app.get('/api/admin/dados', requireAdmin, responderDadosAdmin);
 
-app.put('/api/admin/adicionais', requireAdmin, (req, res) => {
+app.put('/api/admin/adicionais', requireAdmin, async (req, res) => {
   const lista = req.body?.adicionais;
   if (!Array.isArray(lista)) {
     return res.status(400).json({ error: 'Envie uma lista válida em adicionais.' });
   }
 
   state.adicionais = normalizarAdicionais(lista);
-  saveDb(state);
+  await saveDb(state);
   return res.json({ ok: true, adicionais: state.adicionais });
 });
 
-app.post('/api/admin/produtos', requireAdmin, (req, res) => {
+app.post('/api/admin/produtos', requireAdmin, async (req, res) => {
   const body = req.body || {};
   if (!body.nome || !String(body.nome).trim()) {
     return res.status(400).json({ error: 'Nome do produto é obrigatório.' });
@@ -515,11 +588,11 @@ app.post('/api/admin/produtos', requireAdmin, (req, res) => {
   }
 
   state.produtos.push(novoProduto);
-  saveDb(state);
+  await saveDb(state);
   return res.status(201).json({ produto: novoProduto });
 });
 
-app.put('/api/admin/produtos/:id', requireAdmin, (req, res) => {
+app.put('/api/admin/produtos/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
   const idx = state.produtos.findIndex((p) => p.id === id);
   if (idx === -1) {
@@ -553,11 +626,11 @@ app.put('/api/admin/produtos/:id', requireAdmin, (req, res) => {
   }
 
   state.produtos[idx] = atualizado;
-  saveDb(state);
+  await saveDb(state);
   return res.json({ produto: atualizado });
 });
 
-app.patch('/api/admin/produtos/:id/toggle', requireAdmin, (req, res) => {
+app.patch('/api/admin/produtos/:id/toggle', requireAdmin, async (req, res) => {
   const { id } = req.params;
   const produto = state.produtos.find((p) => p.id === id);
   if (!produto) {
@@ -570,22 +643,22 @@ app.patch('/api/admin/produtos/:id/toggle', requireAdmin, (req, res) => {
     produto.ativo = !produto.ativo;
   }
 
-  saveDb(state);
+  await saveDb(state);
   return res.json({ produto });
 });
 
-app.delete('/api/admin/produtos/:id', requireAdmin, (req, res) => {
+app.delete('/api/admin/produtos/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
   const antes = state.produtos.length;
   state.produtos = state.produtos.filter((p) => p.id !== id);
   if (state.produtos.length === antes) {
     return res.status(404).json({ error: 'Produto não encontrado.' });
   }
-  saveDb(state);
+  await saveDb(state);
   return res.json({ ok: true, id });
 });
 
-app.put('/api/admin/entrega', requireAdmin, (req, res) => {
+app.put('/api/admin/entrega', requireAdmin, async (req, res) => {
   const { faixasEntrega, raioMaximoKm } = req.body || {};
   if (!Array.isArray(faixasEntrega) || faixasEntrega.length === 0) {
     return res.status(400).json({ error: 'Envie uma lista válida em faixasEntrega.' });
@@ -612,14 +685,14 @@ app.put('/api/admin/entrega', requireAdmin, (req, res) => {
     state.loja.raioMaximoKm = Number(raioMaximoKm);
   }
 
-  saveDb(state);
+  await saveDb(state);
   return res.json({
     faixasEntrega: state.faixasEntrega,
     raioMaximoKm: state.loja.raioMaximoKm
   });
 });
 
-app.put('/api/admin/loja', requireAdmin, (req, res) => {
+app.put('/api/admin/loja', requireAdmin, async (req, res) => {
   const body = req.body || {};
   state.loja = {
     ...state.loja,
@@ -634,10 +707,20 @@ app.put('/api/admin/loja', requireAdmin, (req, res) => {
       ? { origemLng: Number(body.origemLng) }
       : {})
   };
-  saveDb(state);
+  await saveDb(state);
   return res.json({ loja: state.loja });
 });
 
-app.listen(PORT, () => {
-  console.log(`Backend Pastel do Glória rodando na porta ${PORT}`);
-});
+async function iniciarServidor() {
+  try {
+    await initPostgres();
+  } catch (err) {
+    console.error('Falha ao conectar no PostgreSQL, mantendo estado local:', err.message);
+  }
+
+  app.listen(PORT, () => {
+    console.log(`Backend Pastel do Glória rodando na porta ${PORT}`);
+  });
+}
+
+iniciarServidor();
