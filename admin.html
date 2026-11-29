@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Painel da Loja | Pastel do Glória</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#d6361c">
   <style>
     :root {
       --primary: #d6361c;
@@ -1313,6 +1315,12 @@
       });
       document.getElementById("msg-entrega").textContent = res.ok ? "Entrega até 10 km salva e atualizada!" : "Erro ao salvar.";
       if (res.ok) carregarPainel();
+    }
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+      });
     }
 
     if (token) carregarPainel();
