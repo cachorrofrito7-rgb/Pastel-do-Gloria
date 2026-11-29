@@ -285,6 +285,11 @@
       border-color: #fde68a;
       color: #92400e;
     }
+    .cat-contador.badge-off {
+      background: var(--off-bg);
+      border-color: #fecaca;
+      color: var(--off);
+    }
 
     .cat-conteudo {
       display: none;
@@ -378,6 +383,83 @@
 
     .msg { font-size: 12px; margin-top: 8px; font-weight: 700; color: var(--ok); overflow-wrap: anywhere; }
     .err { color: var(--off); }
+
+    /* Estilos exclusivos do módulo Fluxo de Caixa */
+    .fc-resumo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 560px) {
+      .fc-resumo-grid { grid-template-columns: 1fr; }
+    }
+    .fc-kpi {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      background: var(--surface-subtle);
+    }
+    .fc-kpi-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      display: block;
+      margin-bottom: 4px;
+    }
+    .fc-kpi-valor {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .fc-kpi.entrada { background: var(--ok-bg); border-color: #bbf7d0; }
+    .fc-kpi.entrada .fc-kpi-valor { color: var(--ok); }
+    .fc-kpi.saida { background: var(--off-bg); border-color: #fecaca; }
+    .fc-kpi.saida .fc-kpi-valor { color: var(--off); }
+    .fc-kpi.saldo { background: var(--accent-soft); border-color: #fde68a; }
+    .fc-kpi.saldo .fc-kpi-valor { color: #92400e; }
+
+    .fc-meios-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+    .fc-meio-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+    .fc-mov-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 13px;
+      margin-bottom: 8px;
+      background: var(--surface-subtle);
+    }
+    .fc-mov-row:last-child { margin-bottom: 0; }
+    .fc-mov-info { flex: 1 1 200px; min-width: 0; }
+    .fc-mov-titulo { font-size: 13px; font-weight: 800; color: var(--text); overflow-wrap: anywhere; }
+    .fc-mov-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .fc-mov-dir { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .fc-valor-tag { font-size: 13px; font-weight: 800; white-space: nowrap; }
+    .fc-valor-tag.in { color: var(--ok); }
+    .fc-valor-tag.out { color: var(--off); }
   </style>
 </head>
 <body>
@@ -410,10 +492,106 @@
         <div>
           <div class="eyebrow">Gestão da Loja</div>
           <h1>🥟 Painel • Pastel do Glória</h1>
-          <span class="subtexto">Pausar item/combo, upload de foto pelo celular, adicionais e entrega até 10 km</span>
+          <span class="subtexto">Pausar item/combo, upload de foto pelo celular, adicionais, caixa e entrega até 10 km</span>
         </div>
         <button type="button" class="btn-logout btn-sm" onclick="sair()">Sair</button>
       </div>
+
+      <!-- NOVO BLOCO: FLUXO DE CAIXA -->
+      <div class="cat-bloco" id="bloco-fluxo-caixa">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('fluxoCaixa')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-fluxoCaixa">▶</span>
+            <span>💰 Fluxo de Caixa</span>
+          </span>
+          <span class="cat-contador badge-ok" id="badge-fluxo-caixa">Saldo: R$ 0,00</span>
+        </button>
+        <div class="cat-conteudo">
+          <div class="fc-resumo-grid">
+            <div class="fc-kpi entrada">
+              <span class="fc-kpi-label">Entradas (Período)</span>
+              <span class="fc-kpi-valor" id="fc-total-entradas">R$ 0,00</span>
+            </div>
+            <div class="fc-kpi saida">
+              <span class="fc-kpi-label">Saídas (Período)</span>
+              <span class="fc-kpi-valor" id="fc-total-saidas">R$ 0,00</span>
+            </div>
+            <div class="fc-kpi saldo">
+              <span class="fc-kpi-label">Saldo em Caixa</span>
+              <span class="fc-kpi-valor" id="fc-saldo-liquido">R$ 0,00</span>
+            </div>
+          </div>
+
+          <div class="fc-meios-bar" id="fc-resumo-meios">
+            <span class="fc-meio-chip">💵 Dinheiro: R$ 0,00</span>
+            <span class="fc-meio-chip">💠 Pix: R$ 0,00</span>
+            <span class="fc-meio-chip">💳 Cartão: R$ 0,00</span>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label for="fc-tipo">Tipo de Movimentação</label>
+              <select id="fc-tipo">
+                <option value="entrada">🟢 Entrada (+)</option>
+                <option value="saida">🔴 Saída (-)</option>
+              </select>
+            </div>
+            <div>
+              <label for="fc-valor">Valor (R$)</label>
+              <input type="number" step="0.01" min="0.01" id="fc-valor" placeholder="Ex: 45.00">
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div>
+              <label for="fc-descricao">Descrição</label>
+              <input type="text" id="fc-descricao" placeholder="Ex: Venda balcão, Troco inicial, Gás, Motoboy...">
+            </div>
+            <div>
+              <label for="fc-categoria">Categoria</label>
+              <select id="fc-categoria">
+                <option value="Venda Balcão / Delivery">Venda Balcão / Delivery</option>
+                <option value="Abertura / Troco">Abertura / Troco</option>
+                <option value="Suprimento">Suprimento</option>
+                <option value="Motoboy / Entrega">Motoboy / Entrega</option>
+                <option value="Insumos / Mercado">Insumos / Mercado</option>
+                <option value="Embalagens / Gás">Embalagens / Gás</option>
+                <option value="Sangria / Retirada">Sangria / Retirada</option>
+                <option value="Outros">Outros</option>
+              </select>
+            </div>
+            <div>
+              <label for="fc-pagamento">Forma de Pagamento</label>
+              <select id="fc-pagamento">
+                <option value="Pix">Pix</option>
+                <option value="Dinheiro">Dinheiro</option>
+                <option value="Cartão">Cartão</option>
+                <option value="Transferência">Transferência</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <button type="button" class="btn-primary" onclick="FluxoCaixaAdmin.adicionarLancamento()">Registrar Lançamento</button>
+            <button type="button" class="btn-upload btn-sm" onclick="FluxoCaixaAdmin.copiarResumoFechamento()">📋 Copiar Fechamento</button>
+            <button type="button" class="btn-logout btn-sm" onclick="FluxoCaixaAdmin.exportarCSV()">📥 Exportar CSV</button>
+          </div>
+          <div id="msg-fluxo-caixa" class="msg"></div>
+
+          <div class="busca-bar" style="margin-top: 14px;">
+            <input type="date" id="fc-filtro-data" onchange="FluxoCaixaAdmin.renderizar()" title="Filtrar por data">
+            <select id="fc-filtro-tipo" onchange="FluxoCaixaAdmin.renderizar()">
+              <option value="todos">Todos lançamentos</option>
+              <option value="entrada">Somente Entradas</option>
+              <option value="saida">Somente Saídas</option>
+            </select>
+            <button type="button" class="btn-logout btn-sm" onclick="FluxoCaixaAdmin.verTodos()">Mostrar Todos</button>
+          </div>
+
+          <div id="fc-lista-lancamentos"></div>
+        </div>
+      </div>
+      <!-- FIM DO BLOCO FLUXO DE CAIXA -->
 
       <div class="cat-bloco" id="bloco-entrega">
         <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('entrega')">
@@ -601,12 +779,14 @@
     ];
 
     const secoesFixasAbertas = {
+      fluxoCaixa: false,
       entrega: false,
       adicionais: false,
       novoItem: false
     };
 
     const mapaIdSecaoFixa = {
+      fluxoCaixa: "bloco-fluxo-caixa",
       entrega: "bloco-entrega",
       adicionais: "bloco-adicionais",
       novoItem: "bloco-novo-item"
@@ -1068,6 +1248,10 @@
       renderizarAdicionais();
       produtosCarregados = Array.isArray(data.produtos) ? data.produtos : [];
       aplicarFiltroItens();
+
+      if (window.FluxoCaixaAdmin) {
+        FluxoCaixaAdmin.init(data);
+      }
     }
 
     function aplicarFiltroItens() {
@@ -1316,6 +1500,300 @@
       document.getElementById("msg-entrega").textContent = res.ok ? "Entrega até 10 km salva e atualizada!" : "Erro ao salvar.";
       if (res.ok) carregarPainel();
     }
+
+    /* ============================================================
+       MÓDULO ISOLADO: FLUXO DE CAIXA (PASTEL DO GLÓRIA)
+       ============================================================ */
+    const FluxoCaixaAdmin = (() => {
+      const STORAGE_KEY = "pg_fluxo_caixa_v1";
+      let lancamentos = [];
+
+      function hojeISO() {
+        const d = new Date();
+        const ano = d.getFullYear();
+        const mes = String(d.getMonth() + 1).padStart(2, "0");
+        const dia = String(d.getDate()).padStart(2, "0");
+        return `${ano}-${mes}-${dia}`;
+      }
+
+      function formatarBRL(valor) {
+        return Number(valor || 0).toLocaleString("pt-BR", {
+          style: "currency",
+          currency: "BRL"
+        });
+      }
+
+      function escaparHTML(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function carregarLocal() {
+        try {
+          const bruto = localStorage.getItem(STORAGE_KEY);
+          const parsed = bruto ? JSON.parse(bruto) : [];
+          lancamentos = Array.isArray(parsed) ? parsed : [];
+        } catch {
+          lancamentos = [];
+        }
+      }
+
+      function salvarLocal() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(lancamentos));
+        } catch {}
+      }
+
+      async function sincronizarServidor(novoItem = null) {
+        try {
+          const base = normalizarUrlApi(apiBase);
+          const headers = { "Content-Type": "application/json" };
+          if (token) headers.Authorization = `Bearer ${token}`;
+
+          if (novoItem) {
+            await fetchComTimeout(`${base}/api/admin/fluxo-caixa`, {
+              method: "POST",
+              headers,
+              body: JSON.stringify(novoItem)
+            }, 6000);
+          }
+        } catch {
+          // Mantém funcionamento offline/local sem exibir erro crítico
+        }
+      }
+
+      function init(dadosBackend = null) {
+        carregarLocal();
+
+        // Se o backend algum dia retornar fluxoCaixa, mescla sem duplicar IDs
+        if (dadosBackend && Array.isArray(dadosBackend.fluxoCaixa)) {
+          const idsLocais = new Set(lancamentos.map(l => String(l.id)));
+          dadosBackend.fluxoCaixa.forEach(item => {
+            if (item && !idsLocais.has(String(item.id))) {
+              lancamentos.push(item);
+            }
+          });
+          salvarLocal();
+        }
+
+        const filtroDataEl = document.getElementById("fc-filtro-data");
+        if (filtroDataEl && !filtroDataEl.value) {
+          filtroDataEl.value = hojeISO();
+        }
+        renderizar();
+      }
+
+      function adicionarLancamento() {
+        const tipo = document.getElementById("fc-tipo")?.value || "entrada";
+        const valorRaw = Number(document.getElementById("fc-valor")?.value || 0);
+        const descricao = (document.getElementById("fc-descricao")?.value || "").trim();
+        const categoria = document.getElementById("fc-categoria")?.value || "Outros";
+        const pagamento = document.getElementById("fc-pagamento")?.value || "Pix";
+        const msgEl = document.getElementById("msg-fluxo-caixa");
+
+        if (!valorRaw || valorRaw <= 0) {
+          if (msgEl) {
+            msgEl.className = "msg err";
+            msgEl.textContent = "Informe um valor maior que R$ 0,00.";
+          }
+          return;
+        }
+
+        const agora = new Date();
+        const registro = {
+          id: `fc-${Date.now()}`,
+          tipo,
+          valor: Math.round(valorRaw * 100) / 100,
+          descricao: descricao || categoria,
+          categoria,
+          pagamento,
+          dataISO: hojeISO(),
+          hora: agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+          timestamp: agora.toISOString()
+        };
+
+        lancamentos.unshift(registro);
+        salvarLocal();
+        sincronizarServidor(registro);
+
+        document.getElementById("fc-valor").value = "";
+        document.getElementById("fc-descricao").value = "";
+
+        const filtroDataEl = document.getElementById("fc-filtro-data");
+        if (filtroDataEl && filtroDataEl.value && filtroDataEl.value !== registro.dataISO) {
+          filtroDataEl.value = registro.dataISO;
+        }
+
+        if (msgEl) {
+          msgEl.className = "msg";
+          msgEl.textContent = `${tipo === "entrada" ? "Entrada" : "Saída"} de ${formatarBRL(registro.valor)} registrada!`;
+        }
+        renderizar();
+      }
+
+      function removerLancamento(id) {
+        lancamentos = lancamentos.filter(l => String(l.id) !== String(id));
+        salvarLocal();
+        renderizar();
+      }
+
+      function verTodos() {
+        const filtroDataEl = document.getElementById("fc-filtro-data");
+        const filtroTipoEl = document.getElementById("fc-filtro-tipo");
+        if (filtroDataEl) filtroDataEl.value = "";
+        if (filtroTipoEl) filtroTipoEl.value = "todos";
+        renderizar();
+      }
+
+      function obterFiltrados() {
+        const dataFiltro = document.getElementById("fc-filtro-data")?.value || "";
+        const tipoFiltro = document.getElementById("fc-filtro-tipo")?.value || "todos";
+
+        return lancamentos.filter(l => {
+          const bateData = !dataFiltro || l.dataISO === dataFiltro;
+          const bateTipo = tipoFiltro === "todos" || l.tipo === tipoFiltro;
+          return bateData && bateTipo;
+        });
+      }
+
+      function renderizar() {
+        const filtrados = obterFiltrados();
+        let entradas = 0;
+        let saidas = 0;
+        const porMeio = { Dinheiro: 0, Pix: 0, Cartão: 0, Transferência: 0 };
+
+        filtrados.forEach(l => {
+          const v = Number(l.valor || 0);
+          if (l.tipo === "entrada") {
+            entradas += v;
+            porMeio[l.pagamento] = (porMeio[l.pagamento] || 0) + v;
+          } else {
+            saidas += v;
+            if (l.pagamento === "Dinheiro") {
+              porMeio.Dinheiro = (porMeio.Dinheiro || 0) - v;
+            }
+          }
+        });
+
+        const saldo = entradas - saidas;
+
+        const elEntradas = document.getElementById("fc-total-entradas");
+        const elSaidas = document.getElementById("fc-total-saidas");
+        const elSaldo = document.getElementById("fc-saldo-liquido");
+        const elBadge = document.getElementById("badge-fluxo-caixa");
+        const elMeios = document.getElementById("fc-resumo-meios");
+        const elLista = document.getElementById("fc-lista-lancamentos");
+
+        if (elEntradas) elEntradas.textContent = formatarBRL(entradas);
+        if (elSaidas) elSaidas.textContent = formatarBRL(saidas);
+        if (elSaldo) elSaldo.textContent = formatarBRL(saldo);
+
+        if (elBadge) {
+          elBadge.textContent = `Saldo: ${formatarBRL(saldo)}`;
+          elBadge.classList.toggle("badge-ok", saldo >= 0);
+          elBadge.classList.toggle("badge-off", saldo < 0);
+        }
+
+        if (elMeios) {
+          elMeios.innerHTML = `
+            <span class="fc-meio-chip">💵 Dinheiro (líq.): ${formatarBRL(porMeio.Dinheiro || 0)}</span>
+            <span class="fc-meio-chip">💠 Pix: ${formatarBRL(porMeio.Pix || 0)}</span>
+            <span class="fc-meio-chip">💳 Cartão: ${formatarBRL(porMeio.Cartão || 0)}</span>
+          `;
+        }
+
+        if (!elLista) return;
+        if (!filtrados.length) {
+          elLista.innerHTML = `<p class="subtexto">Nenhum lançamento encontrado para o filtro selecionado.</p>`;
+          return;
+        }
+
+        elLista.innerHTML = filtrados.map(l => {
+          const isEntrada = l.tipo === "entrada";
+          const dataBR = l.dataISO ? l.dataISO.split("-").reverse().join("/") : "";
+          return `
+            <div class="fc-mov-row">
+              <div class="fc-mov-info">
+                <div class="fc-mov-titulo">${isEntrada ? "🟢" : "🔴"} ${escaparHTML(l.descricao)}</div>
+                <div class="fc-mov-meta">${escaparHTML(l.categoria)} • ${escaparHTML(l.pagamento)} • ${dataBR} ${escaparHTML(l.hora || "")}</div>
+              </div>
+              <div class="fc-mov-dir">
+                <span class="fc-valor-tag ${isEntrada ? "in" : "out"}">${isEntrada ? "+" : "-"} ${formatarBRL(l.valor)}</span>
+                <button type="button" class="btn-logout btn-sm" onclick="FluxoCaixaAdmin.removerLancamento('${escaparHTML(l.id)}')">Excluir</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      async function copiarResumoFechamento() {
+        const filtrados = obterFiltrados();
+        const dataFiltro = document.getElementById("fc-filtro-data")?.value;
+        const tituloPeriodo = dataFiltro ? dataFiltro.split("-").reverse().join("/") : "Geral";
+
+        let entradas = 0;
+        let saidas = 0;
+        filtrados.forEach(l => {
+          if (l.tipo === "entrada") entradas += Number(l.valor || 0);
+          else saidas += Number(l.valor || 0);
+        });
+
+        const linhas = [
+          `*FECHAMENTO DE CAIXA - PASTEL DO GLÓRIA*`,
+          `Período: ${tituloPeriodo}`,
+          `Entradas: ${formatarBRL(entradas)}`,
+          `Saídas: ${formatarBRL(saidas)}`,
+          `Saldo Líquido: ${formatarBRL(entradas - saidas)}`,
+          `--------------------------------`,
+          ...filtrados.map(l => `${l.tipo === "entrada" ? "[+]" : "[-]"} ${l.hora || ""} ${l.descricao} (${l.pagamento}): ${formatarBRL(l.valor)}`)
+        ].join("\n");
+
+        const msgEl = document.getElementById("msg-fluxo-caixa");
+        try {
+          await navigator.clipboard.writeText(linhas);
+          if (msgEl) {
+            msgEl.className = "msg";
+            msgEl.textContent = "Resumo do caixa copiado! Pronto para colar no WhatsApp.";
+          }
+        } catch {
+          if (msgEl) {
+            msgEl.className = "msg err";
+            msgEl.textContent = "Não foi possível copiar automaticamente neste navegador.";
+          }
+        }
+      }
+
+      function exportarCSV() {
+        const filtrados = obterFiltrados();
+        const cabecalho = "Data;Hora;Tipo;Categoria;Descricao;Pagamento;Valor\n";
+        const corpo = filtrados.map(l =>
+          `${l.dataISO};${l.hora || ""};${l.tipo};${l.categoria};"${String(l.descricao || "").replace(/"/g, '""')}";${l.pagamento};${Number(l.valor || 0).toFixed(2).replace(".", ",")}`
+        ).join("\n");
+
+        const blob = new Blob(["\uFEFF" + cabecalho + corpo], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `fluxo-caixa-pastel-do-gloria-${hojeISO()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      return {
+        init,
+        adicionarLancamento,
+        removerLancamento,
+        verTodos,
+        renderizar,
+        copiarResumoFechamento,
+        exportarCSV
+      };
+    })();
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
