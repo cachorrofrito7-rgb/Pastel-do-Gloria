@@ -924,8 +924,3 @@ async function iniciarServidor() {
 }
 
 iniciarServidor();
-```[cite: 4]
-
-### Próximo passo rápido
-* Suba esse `server.js` e o `admin.html` atualizado.
-* Se o seu arquivo da vitrine/cardápio ainda não chama `POST /api/pedidos` ao finalizar um pedido, basta me mostrar onde o pedido é fechado lá que eu já ligo nele também.
