@@ -388,7 +388,7 @@
       </p>
       <form id="login-form" onsubmit="event.preventDefault(); fazerLogin();">
         <label for="api-url">URL do Backend (API)</label>
-        <input type="url" id="api-url" value="https://www-pasteldogloria.onrender.com" autocomplete="url">
+        <input type="text" id="api-url" value="https://www-pasteldogloria.onrender.com" autocomplete="url" autocapitalize="none" autocorrect="off">
 
         <label for="login-user">Usuário</label>
         <input type="text" id="login-user" value="gloria" autocomplete="username" autocapitalize="none" autocorrect="off">
@@ -413,7 +413,6 @@
         <button type="button" class="btn-logout btn-sm" onclick="sair()">Sair</button>
       </div>
 
-      <!-- Entrega por Distância (abre e fecha) -->
       <div class="cat-bloco" id="bloco-entrega">
         <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('entrega')">
           <span class="cat-toggle-esq">
@@ -450,7 +449,6 @@
         </div>
       </div>
 
-      <!-- Adicionais (abre e fecha) -->
       <div class="cat-bloco" id="bloco-adicionais">
         <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('adicionais')">
           <span class="cat-toggle-esq">
@@ -492,7 +490,6 @@
         </div>
       </div>
 
-      <!-- Novo Item ou Combo (abre e fecha) -->
       <div class="cat-bloco" id="bloco-novo-item">
         <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('novoItem')">
           <span class="cat-toggle-esq">
@@ -550,7 +547,6 @@
         </div>
       </div>
 
-      <!-- Itens e Combos por Categoria (abre e fecha) -->
       <div class="card">
         <div class="cat-header-acoes">
           <h2 style="margin-bottom: 0;">📋 Itens e Combos por Categoria (Play / Pause rápido)</h2>
@@ -621,13 +617,32 @@
     let produtosCarregados = [];
     let adicionaisCarregados = [];
 
+    function normalizarUrlApi(valor) {
+      let url = String(valor || "").trim();
+      if (!url) return DEFAULT_API;
+      if (!/^https?:\/\//i.test(url)) {
+        url = `https://${url}`;
+      }
+      return url.replace(/\/+$/, "");
+    }
+
+    async function fetchComTimeout(url, options = {}, timeoutMs = 20000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     function resolverSrcPreview(valor) {
       const limpo = String(valor || "").trim();
       if (!limpo) return "";
       if (limpo.startsWith("http://") || limpo.startsWith("https://") || limpo.startsWith("data:")) {
         return limpo;
       }
-      const base = (apiBase || DEFAULT_API).replace(/\/+$/, "");
+      const base = normalizarUrlApi(apiBase);
       return `${base}/${limpo.replace(/^\/+/, "")}`;
     }
 
@@ -678,12 +693,12 @@
     }
 
     async function enviarImagemParaServidor(dataUrl, nomeArquivo) {
-      const base = (apiBase || DEFAULT_API).replace(/\/+$/, "");
+      const base = normalizarUrlApi(apiBase);
       const headers = { "Content-Type": "application/json" };
       if (token) headers.Authorization = `Bearer ${token}`;
 
       try {
-        const res = await fetch(`${base}/api/admin/upload`, {
+        const res = await fetchComTimeout(`${base}/api/admin/upload`, {
           method: "POST",
           headers,
           body: JSON.stringify({
@@ -801,19 +816,24 @@
     async function fazerLogin() {
       const errEl = document.getElementById("login-erro");
       const btnLogin = document.getElementById("btn-login");
-      apiBase = (document.getElementById("api-url").value || "").trim().replace(/\/+$/, "") || DEFAULT_API;
-      const usuario = (document.getElementById("login-user").value || "").trim().toLowerCase();
-      const senha = document.getElementById("login-pass").value || "";
+      apiBase = normalizarUrlApi(document.getElementById("api-url")?.value);
+      if (apiInputEl) apiInputEl.value = apiBase;
+
+      const usuario = (document.getElementById("login-user")?.value || "").trim().toLowerCase();
+      const senha = document.getElementById("login-pass")?.value || "";
 
       if (errEl) {
         errEl.className = "msg";
         errEl.style.color = "var(--text-secondary)";
         errEl.textContent = "Conectando ao servidor...";
       }
-      if (btnLogin) btnLogin.disabled = true;
+      if (btnLogin) {
+        btnLogin.disabled = true;
+        btnLogin.textContent = "Entrando...";
+      }
 
       try {
-        const res = await fetch(`${apiBase}/api/auth/login`, {
+        const res = await fetchComTimeout(`${apiBase}/api/auth/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ usuario, senha })
@@ -834,14 +854,19 @@
         } catch {}
         if (errEl) errEl.textContent = "";
         await carregarPainel();
-      } catch {
+      } catch (err) {
         if (errEl) {
           errEl.className = "msg err";
           errEl.style.color = "";
-          errEl.textContent = "Não foi possível conectar ao backend.";
+          errEl.textContent = err?.name === "AbortError"
+            ? "O servidor demorou para responder. Tente novamente em instantes."
+            : `Não foi possível conectar ao backend (${apiBase}).`;
         }
       } finally {
-        if (btnLogin) btnLogin.disabled = false;
+        if (btnLogin) {
+          btnLogin.disabled = false;
+          btnLogin.textContent = "Entrar no Painel";
+        }
       }
     }
 
@@ -854,9 +879,9 @@
 
     async function buscarDadosPainel() {
       const headers = { Authorization: `Bearer ${token}` };
-      let res = await fetch(`${apiBase}/api/admin/dados`, { headers, cache: "no-store" });
+      let res = await fetchComTimeout(`${apiBase}/api/admin/dados`, { headers, cache: "no-store" });
       if (res.status === 404) {
-        res = await fetch(`${apiBase}/api/admin/produtos`, { headers, cache: "no-store" });
+        res = await fetchComTimeout(`${apiBase}/api/admin/produtos`, { headers, cache: "no-store" });
       }
       return res;
     }
@@ -1005,14 +1030,14 @@
       atualizarBadgeAdicionais();
 
       const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
-      let res = await fetch(`${apiBase}/api/admin/adicionais`, {
+      let res = await fetchComTimeout(`${apiBase}/api/admin/adicionais`, {
         method: "PUT",
         headers,
         body: JSON.stringify({ adicionais: listaLimpa })
       });
 
       if (res.status === 404) {
-        res = await fetch(`${apiBase}/api/admin/loja`, {
+        res = await fetchComTimeout(`${apiBase}/api/admin/loja`, {
           method: "PUT",
           headers,
           body: JSON.stringify({ adicionais: listaLimpa })
@@ -1180,13 +1205,13 @@
     }
 
     async function alternarDisponibilidade(id, disponivel) {
-      let res = await fetch(`${apiBase}/api/admin/produtos/${id}/disponibilidade`, {
+      let res = await fetchComTimeout(`${apiBase}/api/admin/produtos/${id}/disponibilidade`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ disponivel, ativo: disponivel })
       });
       if (res.status === 404) {
-        res = await fetch(`${apiBase}/api/admin/produtos/${id}/toggle`, {
+        res = await fetchComTimeout(`${apiBase}/api/admin/produtos/${id}/toggle`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({ disponivel, ativo: disponivel })
@@ -1214,7 +1239,7 @@
         disponivel: disponivelAtual,
         ativo: disponivelAtual
       };
-      const res = await fetch(`${apiBase}/api/admin/produtos/${id}`, {
+      const res = await fetchComTimeout(`${apiBase}/api/admin/produtos/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload)
@@ -1245,7 +1270,7 @@
         disponivel: true,
         ativo: true
       };
-      const res = await fetch(`${apiBase}/api/admin/produtos`, {
+      const res = await fetchComTimeout(`${apiBase}/api/admin/produtos`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload)
@@ -1271,7 +1296,7 @@
         tarifaKm[String(km)] = taxa;
         faixasEntrega.push({ ateKm: km, taxa });
       }
-      const res = await fetch(`${apiBase}/api/admin/entrega`, {
+      const res = await fetchComTimeout(`${apiBase}/api/admin/entrega`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
