@@ -8,13 +8,16 @@ const { Pool } = require('pg');
 const app = express();
 const PORT = process.env.PORT || 3001;
 const DATABASE_URL = process.env.DATABASE_URL || '';
+const NODE_ENV = process.env.NODE_ENV || 'development';
 const DB_PATH = path.join(__dirname, 'db.json');
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const ADMIN_USER = process.env.ADMIN_USER || 'gloria';
-const ADMIN_PASS = process.env.ADMIN_PASS || 'admin321';
-const ADMIN_SECRET = process.env.ADMIN_SECRET || 'troque-esta-chave-secreta-em-producao';
+const ADMIN_USER = process.env.ADMIN_USER || (NODE_ENV === 'production' ? '' : 'gloria');
+const ADMIN_PASS = process.env.ADMIN_PASS || (NODE_ENV === 'production' ? '' : 'admin321');
+const ADMIN_SECRET =
+  process.env.ADMIN_SECRET ||
+  (NODE_ENV === 'production' ? '' : 'dev-chave-secreta-local-nao-usar-em-producao');
 
 const DEFAULT_ORIGIN = {
   lat: -30.0565,
@@ -29,20 +32,11 @@ const pool = DATABASE_URL
     })
   : null;
 
+app.disable('x-powered-by');
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use('/uploads', express.static(UPLOAD_DIR));
-
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
-  res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  if (req.method === 'OPTIONS') {
-    return res.sendStatus(204);
-  }
-  next();
-});
 
 const DEFAULT_ADICIONAIS = [
   { id: 'sal-catupiry', nome: 'Catupiry', tipo: 'salgado', preco: 5.0, ativo: true },
@@ -65,7 +59,14 @@ const DEFAULT_DB = {
     origemLng: DEFAULT_ORIGIN.lng,
     raioMaximoKm: 10,
     tempoEntrega: 'de 45 minutos a 70 minutos',
-    mensagemAberta: 'Aberto para pedidos'
+    mensagemAberta: 'Aberto para pedidos',
+    entregaAtiva: true,
+    impressora: {
+      autoImprimirNovoPedido: false,
+      larguraPapel: '80mm',
+      copias: 1,
+      mostrarObservacoes: true
+    }
   },
   faixasEntrega: [
     { ateKm: 1, taxa: 6.0 },
@@ -148,10 +149,10 @@ function normalizarAdicionais(lista) {
   if (!Array.isArray(lista)) return DEFAULT_ADICIONAIS;
   return lista
     .map((a, idx) => ({
-      id: String(a.id || `adic-${idx + 1}`),
-      nome: String(a.nome || '').trim(),
+      id: String(a.id || `adic-${idx + 1}`).slice(0, 60),
+      nome: String(a.nome || '').trim().slice(0, 80),
       tipo: String(a.tipo || 'salgado').toLowerCase().includes('doce') ? 'doce' : 'salgado',
-      preco: Number.isNaN(Number(a.preco)) ? 0 : Number(Number(a.preco).toFixed(2)),
+      preco: Number.isFinite(Number(a.preco)) && Number(a.preco) >= 0 ? Number(Number(a.preco).toFixed(2)) : 0,
       ativo: a.ativo !== undefined ? Boolean(a.ativo) : true
     }))
     .filter((a) => a.nome);
@@ -165,13 +166,20 @@ function normalizarEstado(parsed) {
   const produtosComCombos = temAlgumCombo ? produtosBase : [...combosPadrao, ...produtosBase];
 
   return {
-    loja: { ...DEFAULT_DB.loja, ...(base.loja || {}) },
+    loja: {
+      ...DEFAULT_DB.loja,
+      ...(base.loja || {}),
+      impressora: {
+        ...DEFAULT_DB.loja.impressora,
+        ...((base.loja && base.loja.impressora) || {})
+      }
+    },
     faixasEntrega: Array.isArray(base.faixasEntrega) && base.faixasEntrega.length > 0
       ? base.faixasEntrega
       : DEFAULT_DB.faixasEntrega,
     adicionais: Array.isArray(base.adicionais) ? normalizarAdicionais(base.adicionais) : DEFAULT_ADICIONAIS,
-    pedidos: Array.isArray(base.pedidos) ? base.pedidos : [],
-    fluxoCaixa: Array.isArray(base.fluxoCaixa) ? base.fluxoCaixa : [],
+    pedidos: Array.isArray(base.pedidos) ? base.pedidos.slice(0, 500) : [],
+    fluxoCaixa: Array.isArray(base.fluxoCaixa) ? base.fluxoCaixa.slice(0, 1000) : [],
     produtos: produtosComCombos
   };
 }
@@ -332,6 +340,9 @@ async function upsertLancamentoCaixa(registro) {
 }
 
 function signToken(payloadObj) {
+  if (!ADMIN_SECRET) {
+    throw new Error('ADMIN_SECRET não configurado.');
+  }
   const payload = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
   const sig = crypto
     .createHmac('sha256', ADMIN_SECRET)
@@ -341,7 +352,7 @@ function signToken(payloadObj) {
 }
 
 function verifyToken(token) {
-  if (!token || typeof token !== 'string') return null;
+  if (!token || typeof token !== 'string' || !ADMIN_SECRET) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
@@ -419,6 +430,7 @@ async function consultarNominatim(query) {
 
 async function geocodeEnderecoPortoAlegre(endereco) {
   const limpo = limparEnderecoBusca(endereco);
+  if (!limpo) return null;
   const semVirgula = limpo.replace(/,/g, ' ').replace(/\s+/g, ' ');
   const partes = limpo.split(',').map((p) => p.trim()).filter(Boolean);
   const semBairro = partes.length >= 2 ? `${partes[0]}, ${partes[1]}` : limpo;
@@ -446,7 +458,7 @@ async function geocodeEnderecoPortoAlegre(endereco) {
 function calcularTaxaPorDistancia(distanciaKm, faixas, raioMax = 10) {
   const ordenadas = [...faixas]
     .map((f) => ({ ateKm: Number(f.ateKm), taxa: Number(f.taxa) }))
-    .filter((f) => !Number.isNaN(f.ateKm) && !Number.isNaN(f.taxa))
+    .filter((f) => Number.isFinite(f.ateKm) && Number.isFinite(f.taxa))
     .sort((a, b) => a.ateKm - b.ateKm);
 
   const limite = Number(raioMax) || 10;
@@ -506,13 +518,13 @@ app.post('/api/pedidos', async (req, res) => {
   try {
     const body = req.body || {};
     const valorTotal = Number(body.total ?? body.valorTotal ?? body.valor ?? 0);
-    if (!Number.isFinite(valorTotal) || valorTotal <= 0) {
+    if (!Number.isFinite(valorTotal) || valorTotal <= 0 || valorTotal > 100000) {
       return res.status(400).json({ error: 'Total do pedido inválido.' });
     }
 
     const agora = new Date();
-    const idPedido = String(body.id || body.numero || Date.now()).trim();
-    const clienteNome = String(body.cliente?.nome || body.clienteNome || body.cliente || 'Cliente').trim();
+    const idPedido = String(body.id || body.numero || Date.now()).trim().slice(0, 60);
+    const clienteNome = String(body.cliente?.nome || body.clienteNome || body.cliente || 'Cliente').trim().slice(0, 120);
     const formaPgtoRaw = String(body.pagamento?.forma || body.formaPagamento || body.pagamento || 'Pix').toLowerCase();
 
     let pagamento = 'Pix';
@@ -555,6 +567,10 @@ app.post('/api/pedidos', async (req, res) => {
 
 app.post('/api/entrega/calcular', async (req, res) => {
   try {
+    if (state.loja && state.loja.entregaAtiva === false) {
+      return res.status(400).json({ error: 'Cálculo de entrega pausado no momento.' });
+    }
+
     const { endereco, lat, lng } = req.body || {};
     const origemLat = Number(state.loja.origemLat ?? DEFAULT_ORIGIN.lat);
     const origemLng = Number(state.loja.origemLng ?? DEFAULT_ORIGIN.lng);
@@ -562,9 +578,9 @@ app.post('/api/entrega/calcular', async (req, res) => {
 
     let destinoLat = Number(lat);
     let destinoLng = Number(lng);
-    let enderecoEncontrado = endereco ? String(endereco).trim() : '';
+    let enderecoEncontrado = endereco ? String(endereco).trim().slice(0, 220) : '';
 
-    if (Number.isNaN(destinoLat) || Number.isNaN(destinoLng)) {
+    if (!Number.isFinite(destinoLat) || !Number.isFinite(destinoLng)) {
       if (!enderecoEncontrado) {
         return res.status(400).json({ error: 'Informe o endereço ou coordenadas para calcular a entrega.' });
       }
@@ -609,14 +625,27 @@ app.post('/api/entrega/calcular', async (req, res) => {
 });
 
 app.post('/api/auth/login', (req, res) => {
-  const { usuario, senha } = req.body || {};
-  if (usuario === ADMIN_USER && senha === ADMIN_PASS) {
-    const token = signToken({
-      sub: usuario,
-      role: 'admin',
-      exp: Date.now() + 1000 * 60 * 60 * 24
+  if (!ADMIN_USER || !ADMIN_PASS || !ADMIN_SECRET) {
+    return res.status(503).json({
+      error: 'Credenciais administrativas não configuradas no servidor.'
     });
-    return res.json({ token, usuario });
+  }
+
+  const { usuario, senha } = req.body || {};
+  const userNorm = String(usuario || '').trim().toLowerCase();
+  const expectedUserNorm = String(ADMIN_USER).trim().toLowerCase();
+
+  if (userNorm === expectedUserNorm && String(senha || '') === String(ADMIN_PASS)) {
+    try {
+      const token = signToken({
+        sub: userNorm,
+        role: 'admin',
+        exp: Date.now() + 1000 * 60 * 60 * 24
+      });
+      return res.json({ token, usuario: userNorm });
+    } catch {
+      return res.status(500).json({ error: 'Erro ao gerar sessão.' });
+    }
   }
   return res.status(401).json({ error: 'Usuário ou senha inválidos.' });
 });
@@ -695,17 +724,19 @@ app.get('/api/admin/fluxo-caixa', requireAdmin, async (req, res) => {
 app.post('/api/admin/fluxo-caixa', requireAdmin, async (req, res) => {
   try {
     const body = req.body || {};
-    const id = String(body.id || `fc-${Date.now()}`).trim();
+    const id = String(body.id || `fc-${Date.now()}`).trim().slice(0, 60);
     const tipo = body.tipo === 'saida' ? 'saida' : 'entrada';
     const valor = Number(body.valor || 0);
-    const descricao = String(body.descricao || body.categoria || 'Lançamento').trim();
-    const categoria = String(body.categoria || 'Outros').trim();
-    const pagamento = String(body.pagamento || 'Pix').trim();
+    const descricao = String(body.descricao || body.categoria || 'Lançamento').trim().slice(0, 140);
+    const categoria = String(body.categoria || 'Outros').trim().slice(0, 80);
+    const pagamento = String(body.pagamento || 'Pix').trim().slice(0, 40);
     const dataHoraLocal = String(body.dataHoraLocal || new Date().toISOString()).trim();
     const origem = body.origem === 'vitrine' ? 'vitrine' : 'manual';
-    const timestamp = body.timestamp ? new Date(body.timestamp).toISOString() : new Date().toISOString();
+    const timestamp = body.timestamp && !Number.isNaN(new Date(body.timestamp).getTime())
+      ? new Date(body.timestamp).toISOString()
+      : new Date().toISOString();
 
-    if (!Number.isFinite(valor) || valor <= 0) {
+    if (!Number.isFinite(valor) || valor <= 0 || valor > 100000) {
       return res.status(400).json({ error: 'Valor inválido.' });
     }
 
@@ -768,29 +799,25 @@ app.post('/api/admin/produtos', requireAdmin, async (req, res) => {
   }
 
   const novoProduto = {
-    id: body.id ? String(body.id).trim() : slugifyId(body.nome),
-    nome: String(body.nome).trim(),
-    categoria: String(body.categoria || 'salgados').trim(),
-    descricao: String(body.descricao || '').trim(),
-    imagem: String(body.imagem || 'carne-panela.jpg').trim(),
+    id: body.id ? String(body.id).trim().slice(0, 60) : slugifyId(body.nome),
+    nome: String(body.nome).trim().slice(0, 120),
+    categoria: String(body.categoria || 'salgados').trim().slice(0, 40),
+    descricao: String(body.descricao || '').trim().slice(0, 240),
+    imagem: String(body.imagem || 'carne-panela.jpg').trim().slice(0, 2000000),
     ativo: body.ativo !== undefined ? Boolean(body.ativo) : true
   };
 
   if (body.precoUnico !== undefined && body.precoUnico !== null && body.precoUnico !== '') {
     const precoUnico = Number(body.precoUnico);
-    novoProduto.precoUnico = !Number.isNaN(precoUnico) ? Number(precoUnico.toFixed(2)) : 0;
+    novoProduto.precoUnico = Number.isFinite(precoUnico) && precoUnico >= 0 ? Number(precoUnico.toFixed(2)) : 0;
   } else {
     const t = body.tamanhos || {};
     const tamanhos = {};
-    if (t.pequeno !== undefined && t.pequeno !== null && t.pequeno !== '') {
-      tamanhos.pequeno = Number(Number(t.pequeno).toFixed(2));
-    }
-    if (t.medio !== undefined && t.medio !== null && t.medio !== '') {
-      tamanhos.medio = Number(Number(t.medio).toFixed(2));
-    }
-    if (t.big !== undefined && t.big !== null && t.big !== '') {
-      tamanhos.big = Number(Number(t.big).toFixed(2));
-    }
+    ['pequeno', 'medio', 'big'].forEach((k) => {
+      if (t[k] !== undefined && t[k] !== null && t[k] !== '' && Number.isFinite(Number(t[k])) && Number(t[k]) >= 0) {
+        tamanhos[k] = Number(Number(t[k]).toFixed(2));
+      }
+    });
     if (Object.keys(tamanhos).length === 0) {
       tamanhos.medio = 20.0;
       tamanhos.big = 27.0;
@@ -815,20 +842,21 @@ app.put('/api/admin/produtos/:id', requireAdmin, async (req, res) => {
 
   const atualizado = {
     ...atual,
-    nome: body.nome !== undefined ? String(body.nome).trim() : atual.nome,
-    categoria: body.categoria !== undefined ? String(body.categoria).trim() : atual.categoria,
-    descricao: body.descricao !== undefined ? String(body.descricao).trim() : atual.descricao,
-    imagem: body.imagem !== undefined ? String(body.imagem).trim() : atual.imagem,
+    nome: body.nome !== undefined && String(body.nome).trim() ? String(body.nome).trim().slice(0, 120) : atual.nome,
+    categoria: body.categoria !== undefined ? String(body.categoria).trim().slice(0, 40) : atual.categoria,
+    descricao: body.descricao !== undefined ? String(body.descricao).trim().slice(0, 240) : atual.descricao,
+    imagem: body.imagem !== undefined ? String(body.imagem).trim().slice(0, 2000000) : atual.imagem,
     ativo: body.ativo !== undefined ? Boolean(body.ativo) : atual.ativo
   };
 
   if (body.precoUnico !== undefined && body.precoUnico !== null && body.precoUnico !== '') {
-    atualizado.precoUnico = Number(Number(body.precoUnico).toFixed(2));
+    const pu = Number(body.precoUnico);
+    atualizado.precoUnico = Number.isFinite(pu) && pu >= 0 ? Number(pu.toFixed(2)) : 0;
     delete atualizado.tamanhos;
   } else if (body.tamanhos && typeof body.tamanhos === 'object') {
     const tamanhos = { ...(atual.tamanhos || {}) };
     ['pequeno', 'medio', 'big'].forEach((k) => {
-      if (body.tamanhos[k] !== undefined && body.tamanhos[k] !== null && body.tamanhos[k] !== '') {
+      if (body.tamanhos[k] !== undefined && body.tamanhos[k] !== null && body.tamanhos[k] !== '' && Number.isFinite(Number(body.tamanhos[k])) && Number(body.tamanhos[k]) >= 0) {
         tamanhos[k] = Number(Number(body.tamanhos[k]).toFixed(2));
       }
     });
@@ -870,7 +898,7 @@ app.delete('/api/admin/produtos/:id', requireAdmin, async (req, res) => {
 });
 
 app.put('/api/admin/entrega', requireAdmin, async (req, res) => {
-  const { faixasEntrega, raioMaximoKm } = req.body || {};
+  const { faixasEntrega, raioMaximoKm, entregaAtiva, tempoEntrega } = req.body || {};
   if (!Array.isArray(faixasEntrega) || faixasEntrega.length === 0) {
     return res.status(400).json({ error: 'Envie uma lista válida em faixasEntrega.' });
   }
@@ -880,7 +908,7 @@ app.put('/api/admin/entrega', requireAdmin, async (req, res) => {
       ateKm: Number(f.ateKm),
       taxa: Number(f.taxa)
     }))
-    .filter((f) => !Number.isNaN(f.ateKm) && !Number.isNaN(f.taxa) && f.ateKm > 0 && f.taxa >= 0)
+    .filter((f) => Number.isFinite(f.ateKm) && Number.isFinite(f.taxa) && f.ateKm > 0 && f.taxa >= 0)
     .sort((a, b) => a.ateKm - b.ateKm);
 
   if (normalizadas.length === 0) {
@@ -892,37 +920,67 @@ app.put('/api/admin/entrega', requireAdmin, async (req, res) => {
     taxa: Number(f.taxa.toFixed(2))
   }));
 
-  if (raioMaximoKm !== undefined && !Number.isNaN(Number(raioMaximoKm))) {
+  if (raioMaximoKm !== undefined && Number.isFinite(Number(raioMaximoKm)) && Number(raioMaximoKm) > 0) {
     state.loja.raioMaximoKm = Number(raioMaximoKm);
+  }
+  if (typeof entregaAtiva === 'boolean') {
+    state.loja.entregaAtiva = entregaAtiva;
+  }
+  if (tempoEntrega !== undefined) {
+    state.loja.tempoEntrega = String(tempoEntrega).trim().slice(0, 120);
   }
 
   await saveDb(state);
   return res.json({
     faixasEntrega: state.faixasEntrega,
-    raioMaximoKm: state.loja.raioMaximoKm
+    raioMaximoKm: state.loja.raioMaximoKm,
+    entregaAtiva: state.loja.entregaAtiva,
+    tempoEntrega: state.loja.tempoEntrega
   });
 });
 
 app.put('/api/admin/loja', requireAdmin, async (req, res) => {
   const body = req.body || {};
+  const impressoraAtual = state.loja.impressora || {};
+  const impEntrada = body.impressora && typeof body.impressora === 'object' ? body.impressora : {};
+
   state.loja = {
     ...state.loja,
-    ...(body.nome !== undefined ? { nome: String(body.nome).trim() } : {}),
-    ...(body.whatsapp !== undefined ? { whatsapp: String(body.whatsapp).replace(/\D/g, '') } : {}),
-    ...(body.mensagemAberta !== undefined ? { mensagemAberta: String(body.mensagemAberta).trim() } : {}),
-    ...(body.tempoEntrega !== undefined ? { tempoEntrega: String(body.tempoEntrega).trim() } : {}),
-    ...(body.origemLat !== undefined && !Number.isNaN(Number(body.origemLat))
+    ...(body.nome !== undefined && String(body.nome).trim() ? { nome: String(body.nome).trim().slice(0, 120) } : {}),
+    ...(body.whatsapp !== undefined ? { whatsapp: String(body.whatsapp).replace(/\D/g, '').slice(0, 20) } : {}),
+    ...(body.mensagemAberta !== undefined ? { mensagemAberta: String(body.mensagemAberta).trim().slice(0, 120) } : {}),
+    ...(body.tempoEntrega !== undefined ? { tempoEntrega: String(body.tempoEntrega).trim().slice(0, 120) } : {}),
+    ...(body.origemLat !== undefined && Number.isFinite(Number(body.origemLat))
       ? { origemLat: Number(body.origemLat) }
       : {}),
-    ...(body.origemLng !== undefined && !Number.isNaN(Number(body.origemLng))
+    ...(body.origemLng !== undefined && Number.isFinite(Number(body.origemLng))
       ? { origemLng: Number(body.origemLng) }
-      : {})
+      : {}),
+    impressora: {
+      autoImprimirNovoPedido:
+        impEntrada.autoImprimirNovoPedido !== undefined
+          ? Boolean(impEntrada.autoImprimirNovoPedido)
+          : Boolean(impressoraAtual.autoImprimirNovoPedido),
+      larguraPapel: impEntrada.larguraPapel === '58mm' ? '58mm' : '80mm',
+      copias: Number(impEntrada.copias) === 2 ? 2 : 1,
+      mostrarObservacoes:
+        impEntrada.mostrarObservacoes !== undefined
+          ? Boolean(impEntrada.mostrarObservacoes)
+          : impressoraAtual.mostrarObservacoes !== undefined
+            ? Boolean(impressoraAtual.mostrarObservacoes)
+            : true
+    }
   };
   await saveDb(state);
   return res.json({ loja: state.loja });
 });
 
 async function iniciarServidor() {
+  if (NODE_ENV === 'production' && (!ADMIN_USER || !ADMIN_PASS || !ADMIN_SECRET)) {
+    console.error('ERRO: Defina ADMIN_USER, ADMIN_PASS e ADMIN_SECRET nas variáveis de ambiente em produção.');
+    process.exit(1);
+  }
+
   try {
     await initPostgres();
   } catch (err) {
