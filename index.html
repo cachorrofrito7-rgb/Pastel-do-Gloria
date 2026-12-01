@@ -291,7 +291,7 @@
       logoArquivo: "loja-logo.jpg",
       badge: "⭐ Pastel do Glória • Delivery",
       slogan: "Pastéis tradicionais, especiais, doces e bebidas geladas!",
-      whatsapp: "51933002005",
+      whatsapp: "5551933002005",
       enderecoCurto: "📍 R. Manduca Nunes, 160 - Glória, POA",
       enderecoCompleto: "R. Manduca Nunes, 160 - Glória, Porto Alegre - RS",
       horario: "🕒 Ter a Dom: 18h às 23:30",
@@ -657,7 +657,6 @@
         const tarifaAnterior = JSON.stringify(LOJA.tarifaKm || {});
         if (data.loja) {
           if (data.loja.nome) LOJA.nome = data.loja.nome;
-          if (data.loja.whatsapp) LOJA.whatsapp = data.loja.whatsapp;
           if (data.loja.raioMaximoKm) LOJA.raioMaximoKm = Number(data.loja.raioMaximoKm);
           if (data.loja.tempoEntrega) LOJA.tempoEntrega = data.loja.tempoEntrega;
           if (data.loja.entregaAtiva !== undefined) LOJA.entregaAtiva = Boolean(data.loja.entregaAtiva);
@@ -1242,3 +1241,6 @@
   </script>
 </body>
 </html>
+```[cite: 4]
+
+Pronto para subir no seu repositório e aguardar o *deploy* — depois de atualizar, vale testar em aba anônima para garantir que não pegou cache antigo.
