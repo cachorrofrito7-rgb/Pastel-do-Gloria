@@ -173,6 +173,30 @@
     }
     .btn-upload:hover { background: #fde68a; }
 
+    .auth-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 4px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    .auth-tab {
+      flex: 1;
+      background: transparent;
+      color: var(--text-secondary);
+      min-height: 36px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .auth-tab.ativo {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
     .top-bar {
       display: flex;
       justify-content: space-between;
@@ -472,17 +496,33 @@
       <div class="eyebrow">Acesso Administrativo</div>
       <h1>🔐 Painel Pastel do Glória</h1>
       <p class="subtexto" style="margin-bottom: 14px;">
-        Gerencie disponibilidade de itens e combos, preços, tamanhos, adicionais, fotos pelo celular, caixa, pedidos e impressora.
+        Entre com seu usuário e senha ou crie um novo login de acesso para gerenciar a loja.
       </p>
-      <form id="login-form" onsubmit="event.preventDefault(); fazerLogin();">
+
+      <div class="auth-tabs">
+        <button type="button" id="tab-entrar" class="auth-tab ativo" onclick="alternarModoAuth('login')">Entrar no Painel</button>
+        <button type="button" id="tab-criar" class="auth-tab" onclick="alternarModoAuth('register')">Criar Login e Senha</button>
+      </div>
+
+      <form id="login-form" onsubmit="event.preventDefault(); enviarAuth();">
         <label for="api-url">URL do Backend (API)</label>
         <input type="text" id="api-url" value="https://www-pasteldogloria.onrender.com" autocomplete="url" autocapitalize="none" autocorrect="off">
 
-        <label for="login-user">Usuário</label>
+        <div id="box-reg-nome" style="display: none;">
+          <label for="reg-nome">Nome do Responsável</label>
+          <input type="text" id="reg-nome" placeholder="Ex: Guilherme" autocomplete="name">
+        </div>
+
+        <label for="login-user">Usuário (login)</label>
         <input type="text" id="login-user" value="gloria" autocomplete="username" autocapitalize="none" autocorrect="off">
 
         <label for="login-pass">Senha</label>
-        <input type="password" id="login-pass" placeholder="admin321" autocomplete="current-password">
+        <input type="password" id="login-pass" placeholder="Digite sua senha" autocomplete="current-password">
+
+        <div id="box-reg-confirma" style="display: none;">
+          <label for="reg-pass-confirma">Confirmar Senha</label>
+          <input type="password" id="reg-pass-confirma" placeholder="Repita a senha" autocomplete="new-password">
+        </div>
 
         <div style="margin-top: 16px;">
           <button type="submit" id="btn-login" class="btn-primary">Entrar no Painel</button>
@@ -496,7 +536,7 @@
         <div>
           <div class="eyebrow">Gestão da Loja</div>
           <h1>🥟 Painel • Pastel do Glória</h1>
-          <span class="subtexto">Pausar item/combo, upload de foto pelo celular, adicionais, caixa, pedidos e impressora</span>
+          <span class="subtexto" id="subtexto-usuario-logado">Pausar item/combo, upload de foto pelo celular, adicionais, caixa, pedidos e impressora</span>
         </div>
         <button type="button" class="btn-logout btn-sm" onclick="sair()">Sair</button>
       </div>
@@ -578,6 +618,88 @@
           <div style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border);">
             <h2 style="margin-bottom: 10px;">🧾 Pedidos Recebidos da Vitrine</h2>
             <div id="lista-pedidos-vitrine"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-conta">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('conta')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-conta">▶</span>
+            <span>🔑 Conta, Logins & Alterar Senha</span>
+          </span>
+          <span class="cat-contador badge-accent" id="badge-conta">1 usuário</span>
+        </button>
+        <div class="cat-conteudo">
+          <h2 style="margin-bottom: 6px;">Alterar Senha de Acesso</h2>
+          <p class="subtexto" style="margin-bottom: 10px;">
+            Atualize a senha do seu login atual ou de outro usuário cadastrado.
+          </p>
+
+          <div class="grid-2">
+            <div>
+              <label for="senha-usuario-alvo">Usuário</label>
+              <select id="senha-usuario-alvo"></select>
+            </div>
+            <div>
+              <label for="senha-atual">Senha Atual</label>
+              <input type="password" id="senha-atual" placeholder="Digite a senha atual" autocomplete="current-password">
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 6px;">
+            <div>
+              <label for="senha-nova">Nova Senha (mínimo 4 caracteres)</label>
+              <input type="password" id="senha-nova" placeholder="Digite a nova senha" autocomplete="new-password">
+            </div>
+            <div>
+              <label for="senha-nova-confirma">Confirmar Nova Senha</label>
+              <input type="password" id="senha-nova-confirma" placeholder="Repita a nova senha" autocomplete="new-password">
+            </div>
+          </div>
+
+          <div style="margin-top: 12px;">
+            <button type="button" class="btn-save btn-sm" onclick="alterarSenhaConta()">Salvar Nova Senha</button>
+          </div>
+          <div id="msg-alterar-senha" class="msg"></div>
+
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border);">
+            <h2 style="margin-bottom: 6px;">➕ Criar Novo Login e Senha</h2>
+            <p class="subtexto" style="margin-bottom: 10px;">
+              Crie um novo acesso para você ou para outra pessoa da equipe operar o painel.
+            </p>
+
+            <div class="grid-2">
+              <div>
+                <label for="novo-usr-nome">Nome</label>
+                <input type="text" id="novo-usr-nome" placeholder="Ex: Atendimento Balcão">
+              </div>
+              <div>
+                <label for="novo-usr-login">Login (usuário)</label>
+                <input type="text" id="novo-usr-login" placeholder="Ex: balcao01" autocapitalize="none" autocorrect="off">
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-top: 6px;">
+              <div>
+                <label for="novo-usr-senha">Senha</label>
+                <input type="password" id="novo-usr-senha" placeholder="Mínimo 4 caracteres" autocomplete="new-password">
+              </div>
+              <div>
+                <label for="novo-usr-role">Perfil</label>
+                <select id="novo-usr-role">
+                  <option value="admin">Administrador</option>
+                  <option value="operador">Operador</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="margin-top: 12px;">
+              <button type="button" class="btn-primary btn-sm" onclick="criarNovoUsuarioPainel()">Criar Login</button>
+            </div>
+            <div id="msg-novo-usuario" class="msg"></div>
+
+            <div id="lista-usuarios-cadastrados" style="margin-top: 14px;"></div>
           </div>
         </div>
       </div>
@@ -802,10 +924,13 @@
     const DEFAULT_API = "https://www-pasteldogloria.onrender.com";
     let token = "";
     let apiBase = DEFAULT_API;
+    let usuarioLogado = "";
+    let modoAuth = "login";
 
     try {
       token = localStorage.getItem("pg_token") || "";
       apiBase = localStorage.getItem("pg_api") || DEFAULT_API;
+      usuarioLogado = localStorage.getItem("pg_user") || "";
     } catch {}
 
     const apiInputEl = document.getElementById("api-url");
@@ -821,6 +946,7 @@
 
     const secoesFixasAbertas = {
       caixa: true,
+      conta: false,
       impressora: false,
       entrega: false,
       adicionais: false,
@@ -829,6 +955,7 @@
 
     const mapaIdSecaoFixa = {
       caixa: "bloco-caixa",
+      conta: "bloco-conta",
       impressora: "bloco-impressora",
       entrega: "bloco-entrega",
       adicionais: "bloco-adicionais",
@@ -845,6 +972,7 @@
 
     let produtosCarregados = [];
     let adicionaisCarregados = [];
+    let usuariosCadastrados = [];
     let lancamentosCaixa = [];
     let pedidosVitrine = [];
     let configImpressora = {
@@ -884,6 +1012,30 @@
         return await fetch(url, { ...options, signal: controller.signal });
       } finally {
         clearTimeout(timer);
+      }
+    }
+
+    function alternarModoAuth(novoModo) {
+      modoAuth = novoModo === "register" ? "register" : "login";
+      const tabEntrar = document.getElementById("tab-entrar");
+      const tabCriar = document.getElementById("tab-criar");
+      const boxNome = document.getElementById("box-reg-nome");
+      const boxConfirma = document.getElementById("box-reg-confirma");
+      const btnLogin = document.getElementById("btn-login");
+      const errEl = document.getElementById("login-erro");
+      const userEl = document.getElementById("login-user");
+
+      if (tabEntrar) tabEntrar.classList.toggle("ativo", modoAuth === "login");
+      if (tabCriar) tabCriar.classList.toggle("ativo", modoAuth === "register");
+      if (boxNome) boxNome.style.display = modoAuth === "register" ? "block" : "none";
+      if (boxConfirma) boxConfirma.style.display = modoAuth === "register" ? "block" : "none";
+      if (btnLogin) {
+        btnLogin.textContent = modoAuth === "register" ? "Criar Login e Entrar" : "Entrar no Painel";
+      }
+      if (errEl) errEl.textContent = "";
+      if (modoAuth === "register" && userEl && userEl.value === "gloria") {
+        userEl.value = "";
+        userEl.placeholder = "Escolha um usuário (ex: guilherme)";
       }
     }
 
@@ -1015,6 +1167,173 @@
     function toggleSecaoFixa(chave) {
       secoesFixasAbertas[chave] = !secoesFixasAbertas[chave];
       aplicarEstadoSecoesFixas();
+    }
+
+    function renderizarContaUsuarios() {
+      const badge = document.getElementById("badge-conta");
+      const selectAlvo = document.getElementById("senha-usuario-alvo");
+      const listaEl = document.getElementById("lista-usuarios-cadastrados");
+      const subTopo = document.getElementById("subtexto-usuario-logado");
+
+      const lista = usuariosCadastrados.length
+        ? usuariosCadastrados
+        : (usuarioLogado ? [{ usuario: usuarioLogado, nome: usuarioLogado, role: "admin" }] : []);
+
+      if (badge) {
+        badge.textContent = `${lista.length} ${lista.length === 1 ? "usuário" : "usuários"}`;
+      }
+      if (subTopo && usuarioLogado) {
+        subTopo.textContent = `Conectado como @${usuarioLogado} • Gerencie itens, caixa, pedidos, impressora e senhas`;
+      }
+      if (selectAlvo) {
+        const valorAnterior = selectAlvo.value || usuarioLogado;
+        selectAlvo.innerHTML = lista.map(u => `
+          <option value="${escapeHtml(u.usuario)}" ${u.usuario === valorAnterior ? "selected" : ""}>
+            @${escapeHtml(u.usuario)} (${escapeHtml(u.nome || u.usuario)})
+          </option>
+        `).join("");
+      }
+      if (listaEl) {
+        if (!lista.length) {
+          listaEl.innerHTML = "";
+        } else {
+          listaEl.innerHTML = `
+            <label style="margin-bottom: 8px;">Logins ativos no sistema</label>
+            ${lista.map(u => `
+              <div class="lanc-item">
+                <div class="lanc-info">
+                  <strong>@${escapeHtml(u.usuario)} • ${escapeHtml(u.nome || u.usuario)}</strong>
+                  <small>Perfil: ${u.role === "operador" ? "Operador" : "Administrador"}</small>
+                </div>
+                <span class="pgto-chip">${u.usuario === usuarioLogado ? "Sessão atual" : "Ativo"}</span>
+              </div>
+            `).join("")}
+          `;
+        }
+      }
+    }
+
+    async function alterarSenhaConta() {
+      const msg = document.getElementById("msg-alterar-senha");
+      const usuarioAlvo = document.getElementById("senha-usuario-alvo")?.value || usuarioLogado;
+      const senhaAtual = document.getElementById("senha-atual")?.value || "";
+      const novaSenha = document.getElementById("senha-nova")?.value || "";
+      const confirma = document.getElementById("senha-nova-confirma")?.value || "";
+
+      if (!senhaAtual) {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Informe a senha atual.";
+        }
+        return;
+      }
+      if (novaSenha.length < 4) {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "A nova senha deve ter pelo menos 4 caracteres.";
+        }
+        return;
+      }
+      if (novaSenha !== confirma) {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "A confirmação da nova senha não confere.";
+        }
+        return;
+      }
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/auth/senha`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ usuarioAlvo, senhaAtual, novaSenha })
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          if (msg) {
+            msg.className = "msg err";
+            msg.textContent = data.error || "Não foi possível alterar a senha.";
+          }
+          return;
+        }
+
+        document.getElementById("senha-atual").value = "";
+        document.getElementById("senha-nova").value = "";
+        document.getElementById("senha-nova-confirma").value = "";
+
+        if (msg) {
+          msg.className = "msg";
+          msg.textContent = `Senha do usuário @${usuarioAlvo} alterada com sucesso!`;
+        }
+        carregarPainel();
+      } catch {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Falha de conexão ao alterar a senha.";
+        }
+      }
+    }
+
+    async function criarNovoUsuarioPainel() {
+      const msg = document.getElementById("msg-novo-usuario");
+      const nome = (document.getElementById("novo-usr-nome")?.value || "").trim();
+      const usuario = (document.getElementById("novo-usr-login")?.value || "").trim().toLowerCase();
+      const senha = document.getElementById("novo-usr-senha")?.value || "";
+      const role = document.getElementById("novo-usr-role")?.value || "admin";
+
+      if (usuario.length < 3) {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "O login deve ter pelo menos 3 caracteres.";
+        }
+        return;
+      }
+      if (senha.length < 4) {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "A senha deve ter pelo menos 4 caracteres.";
+        }
+        return;
+      }
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/usuarios`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ nome, usuario, senha, role })
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          if (msg) {
+            msg.className = "msg err";
+            msg.textContent = data.error || "Não foi possível criar o login.";
+          }
+          return;
+        }
+
+        document.getElementById("novo-usr-nome").value = "";
+        document.getElementById("novo-usr-login").value = "";
+        document.getElementById("novo-usr-senha").value = "";
+
+        if (msg) {
+          msg.className = "msg";
+          msg.textContent = `Login @${data.usuario?.usuario || usuario} criado com sucesso!`;
+        }
+        carregarPainel();
+      } catch {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Falha de conexão ao criar login.";
+        }
+      }
     }
 
     function atualizarBadgeEntrega() {
@@ -1523,7 +1842,7 @@
       document.getElementById(`box-tamanhos-${prefixo}`).style.display = checked ? "grid" : "none";
     }
 
-    async function fazerLogin() {
+    async function enviarAuth() {
       const errEl = document.getElementById("login-erro");
       const btnLogin = document.getElementById("btn-login");
       apiBase = normalizarUrlApi(document.getElementById("api-url")?.value);
@@ -1531,36 +1850,67 @@
 
       const usuario = (document.getElementById("login-user")?.value || "").trim().toLowerCase();
       const senha = document.getElementById("login-pass")?.value || "";
+      const nome = (document.getElementById("reg-nome")?.value || "").trim();
+      const confirma = document.getElementById("reg-pass-confirma")?.value || "";
+
+      if (modoAuth === "register") {
+        if (usuario.length < 3) {
+          if (errEl) {
+            errEl.className = "msg err";
+            errEl.textContent = "O usuário deve ter pelo menos 3 caracteres.";
+          }
+          return;
+        }
+        if (senha.length < 4) {
+          if (errEl) {
+            errEl.className = "msg err";
+            errEl.textContent = "A senha deve ter pelo menos 4 caracteres.";
+          }
+          return;
+        }
+        if (senha !== confirma) {
+          if (errEl) {
+            errEl.className = "msg err";
+            errEl.textContent = "A confirmação da senha não confere.";
+          }
+          return;
+        }
+      }
 
       if (errEl) {
         errEl.className = "msg";
         errEl.style.color = "var(--text-secondary)";
-        errEl.textContent = "Conectando ao servidor...";
+        errEl.textContent = modoAuth === "register" ? "Criando login..." : "Conectando ao servidor...";
       }
       if (btnLogin) {
         btnLogin.disabled = true;
-        btnLogin.textContent = "Entrando...";
+        btnLogin.textContent = modoAuth === "register" ? "Criando..." : "Entrando...";
       }
 
       try {
-        const res = await fetchComTimeout(`${apiBase}/api/auth/login`, {
+        const endpoint = modoAuth === "register" ? "/api/auth/register" : "/api/auth/login";
+        const body = modoAuth === "register" ? { usuario, senha, nome } : { usuario, senha };
+
+        const res = await fetchComTimeout(`${apiBase}${endpoint}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ usuario, senha })
+          body: JSON.stringify(body)
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           if (errEl) {
             errEl.className = "msg err";
             errEl.style.color = "";
-            errEl.textContent = data.erro || data.error || "Usuário ou senha inválidos.";
+            errEl.textContent = data.erro || data.error || "Não foi possível autenticar.";
           }
           return;
         }
         token = data.token;
+        usuarioLogado = data.usuario || usuario;
         try {
           localStorage.setItem("pg_token", token);
           localStorage.setItem("pg_api", apiBase);
+          localStorage.setItem("pg_user", usuarioLogado);
         } catch {}
         if (errEl) errEl.textContent = "";
         await carregarPainel();
@@ -1575,14 +1925,18 @@
       } finally {
         if (btnLogin) {
           btnLogin.disabled = false;
-          btnLogin.textContent = "Entrar no Painel";
+          btnLogin.textContent = modoAuth === "register" ? "Criar Login e Entrar" : "Entrar no Painel";
         }
       }
     }
 
     function sair() {
       token = "";
-      try { localStorage.removeItem("pg_token"); } catch {}
+      usuarioLogado = "";
+      try {
+        localStorage.removeItem("pg_token");
+        localStorage.removeItem("pg_user");
+      } catch {}
       document.getElementById("painel-screen").style.display = "none";
       document.getElementById("login-screen").style.display = "block";
     }
@@ -1769,9 +2123,16 @@
         if (res.status === 401) return sair();
         const data = await res.json();
 
+        if (data.usuarioAtual) {
+          usuarioLogado = data.usuarioAtual;
+          try { localStorage.setItem("pg_user", usuarioLogado); } catch {}
+        }
+        usuariosCadastrados = Array.isArray(data.usuarios) ? data.usuarios : [];
+
         document.getElementById("login-screen").style.display = "none";
         document.getElementById("painel-screen").style.display = "block";
         aplicarEstadoSecoesFixas();
+        renderizarContaUsuarios();
 
         preencherConfigImpressora(data.loja || {});
         preencherTarifas(data);
@@ -2091,4 +2452,3 @@
   </script>
 </body>
 </html>
-```[cite: 7]
