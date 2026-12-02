@@ -1158,103 +1158,125 @@
   <meta charset="UTF-8">
   <title>Comanda ${escapeHtml(pedido.id || "")}</title>
   <style>
-    @page { size: ${larguraMm} auto; margin: 3mm; }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Courier New', Courier, monospace; color: #000; }
-    body { width: ${larguraMm}; max-width: 100%; margin: 0 auto; font-size: ${larguraMm === "58mm" ? "11px" : "12px"}; line-height: 1.35; }
-    .cupom { padding: 4px 2px; }
-    .quebra { page-break-before: always; break-before: page; margin-top: 12px; }
+    @page {
+      size: ${larguraMm} auto;
+      margin: 0mm;
+    }
+    @media print {
+      html, body {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Courier New', Courier, monospace;
+      color: #000 !important;
+      font-weight: 700;
+    }
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      margin: 0;
+      padding: ${larguraMm === "58mm" ? "1.5mm 2mm" : "2mm 3mm"};
+      font-size: ${larguraMm === "58mm" ? "13px" : "15px"};
+      line-height: 1.3;
+      background: #fff;
+    }
+    .cupom {
+      width: 100%;
+      padding: 0;
+    }
+    .quebra {
+      page-break-before: always;
+      break-before: page;
+      margin-top: 8mm;
+    }
     .centro { text-align: center; }
     .logo-cupom {
       display: block;
-      width: ${larguraMm === "58mm" ? "38mm" : "48mm"};
-      max-width: 90%;
+      width: ${larguraMm === "58mm" ? "44mm" : "55mm"};
+      max-width: 95%;
       height: auto;
-      margin: 0 auto 6px;
-      filter: grayscale(100%) contrast(140%);
+      margin: 0 auto 4px;
+      filter: grayscale(100%) contrast(200%);
     }
-    .titulo { font-size: ${larguraMm === "58mm" ? "14px" : "16px"}; font-weight: 800; }
-    .sub { font-size: 11px; margin-top: 2px; }
-    .linha { border-top: 1px dashed #000; margin: 7px 0; }
-    .item { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
-    .box-obs { margin-top: 6px; padding: 5px; border: 1px solid #000; font-size: 11px; }
-    .total-linha { display: flex; justify-content: space-between; margin-top: 3px; }
-    .total-geral { font-size: ${larguraMm === "58mm" ? "13px" : "15px"}; margin-top: 5px; }
-    .rodape { margin-top: 10px; font-size: 11px; font-weight: 700; }
+    .titulo { font-size: ${larguraMm === "58mm" ? "16px" : "20px"}; font-weight: 900; }
+    .sub { font-size: ${larguraMm === "58mm" ? "11px" : "13px"}; margin-top: 2px; }
+    .linha { border-top: 1.5px dashed #000; margin: 5px 0; }
+    .item { display: flex; justify-content: space-between; gap: 4px; margin-bottom: 4px; font-size: ${larguraMm === "58mm" ? "13px" : "15px"}; }
+    .box-obs { margin-top: 5px; padding: 4px; border: 1.5px solid #000; font-size: ${larguraMm === "58mm" ? "12px" : "14px"}; }
+    .total-linha { display: flex; justify-content: space-between; margin-top: 3px; font-size: ${larguraMm === "58mm" ? "13px" : "15px"}; }
+    .total-geral { font-size: ${larguraMm === "58mm" ? "16px" : "19px"}; font-weight: 900; margin-top: 5px; }
+    .rodape { margin-top: 8px; font-size: ${larguraMm === "58mm" ? "11px" : "13px"}; font-weight: 900; }
   </style>
 </head>
 <body>
   ${viasHtml}
-  <script>
-    function voltarAoPainel() {
-      try {
-        if (window.opener && !window.opener.closed) {
-          window.opener.focus();
-        }
-      } catch {}
-      try {
-        window.close();
-      } catch {}
-    }
-
-    window.addEventListener("afterprint", () => {
-      setTimeout(voltarAoPainel, 120);
-    });
-
-    function aguardarImagensEImprimir() {
-      const imgs = Array.from(document.images || []);
-      let disparado = false;
-
-      const executarImpressao = () => {
-        if (disparado) return;
-        disparado = true;
-        setTimeout(() => {
-          window.print();
-          setTimeout(voltarAoPainel, 1500);
-        }, 150);
-      };
-
-      if (!imgs.length) {
-        executarImpressao();
-        return;
-      }
-
-      let pendentes = imgs.length;
-      const aoFinalizar = () => {
-        pendentes -= 1;
-        if (pendentes <= 0) executarImpressao();
-      };
-
-      imgs.forEach(img => {
-        if (img.complete) {
-          aoFinalizar();
-        } else {
-          img.addEventListener("load", aoFinalizar, { once: true });
-          img.addEventListener("error", aoFinalizar, { once: true });
-        }
-      });
-
-      setTimeout(executarImpressao, 1500);
-    }
-
-    window.addEventListener("load", aguardarImagensEImprimir);
-  </scr` + `ipt>
 </body>
 </html>`;
     }
 
     function imprimirComandaObjeto(pedido) {
       const html = montarHtmlComanda(pedido);
-      const win = window.open("", "_blank", "width=420,height=640");
-      if (!win) {
-        alert("Permita pop-ups no navegador para abrir a impressão da comanda.");
-        return;
-      }
-      win.document.open();
-      win.document.write(html);
-      win.document.close();
-      setTimeout(() => {
-        try { window.focus(); } catch {}
-      }, 300);
+      const antigoFrame = document.getElementById("frame-impressao-comanda");
+      if (antigoFrame) antigoFrame.remove();
+
+      const iframe = document.createElement("iframe");
+      iframe.id = "frame-impressao-comanda";
+      iframe.style.position = "fixed";
+      iframe.style.right = "0";
+      iframe.style.bottom = "0";
+      iframe.style.width = "0";
+      iframe.style.height = "0";
+      iframe.style.border = "0";
+      iframe.style.visibility = "hidden";
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentWindow.document;
+      doc.open();
+      doc.write(html);
+      doc.close();
+
+      let jaImprimiu = false;
+      const dispararPrint = () => {
+        if (jaImprimiu) return;
+        jaImprimiu = true;
+        try {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+        } catch {}
+        setTimeout(() => {
+          try { iframe.remove(); } catch {}
+        }, 3000);
+      };
+
+      iframe.onload = () => {
+        const imgs = Array.from(doc.images || []);
+        if (!imgs.length) {
+          setTimeout(dispararPrint, 120);
+          return;
+        }
+        let pendentes = imgs.length;
+        const done = () => {
+          pendentes -= 1;
+          if (pendentes <= 0) setTimeout(dispararPrint, 120);
+        };
+        imgs.forEach(img => {
+          if (img.complete) done();
+          else {
+            img.addEventListener("load", done, { once: true });
+            img.addEventListener("error", done, { once: true });
+          }
+        });
+        setTimeout(dispararPrint, 1200);
+      };
+
+      setTimeout(dispararPrint, 1500);
     }
 
     function imprimirPedidoPorId(idPedido) {
@@ -2069,3 +2091,4 @@
   </script>
 </body>
 </html>
+```[cite: 7]
