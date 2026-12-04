@@ -1,0 +1,2639 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel da Loja | Pastel do Glória</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#d6361c">
+  <style>
+    :root {
+      --primary: #d6361c;
+      --primary-hover: #b82912;
+      --primary-soft: rgba(214, 54, 28, 0.09);
+      --accent: #f59e0b;
+      --accent-soft: #fef3c7;
+      --bg: #f6f4ef;
+      --surface: #ffffff;
+      --surface-subtle: #fcfbf8;
+      --surface-muted: #f3f0ea;
+      --text: #18181b;
+      --text-secondary: #52525b;
+      --muted: #71717a;
+      --border: #e7e2d8;
+      --border-strong: #d4cdc0;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --off: #b91c1c;
+      --off-bg: #fee2e2;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px -12px rgba(24, 24, 27, 0.08);
+      --shadow-float: 0 10px 25px -12px rgba(214, 54, 28, 0.35);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top right, #fff7ed 0%, var(--bg) 48%, #f1ede4 100%);
+      color: var(--text);
+      padding: 14px 12px 72px;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    @media (min-width: 640px) { body { padding: 24px 18px 84px; } }
+
+    .box { max-width: 840px; width: 100%; margin: 0 auto; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-card);
+    }
+    @media (min-width: 640px) { .card { padding: 22px; margin-bottom: 16px; } }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    @media (min-width: 640px) { h1 { font-size: 23px; } }
+
+    h2 {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+
+    .subtexto {
+      display: block;
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      margin: 10px 0 5px;
+      color: var(--text-secondary);
+    }
+
+    input, select, textarea {
+      width: 100%;
+      min-width: 0;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      color: var(--text);
+      background: var(--surface);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    input:hover, select:hover, textarea:hover { border-color: #b8afa0; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    button {
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 10px 15px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      max-width: 100%;
+      touch-action: manipulation;
+      transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    button:active { transform: scale(0.985); }
+    button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--primary-soft); }
+
+    .btn-sm { padding: 7px 12px; font-size: 12px; min-height: 35px; border-radius: 8px; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary) 0%, #e0482f 100%);
+      color: #fff;
+      box-shadow: var(--shadow-float);
+    }
+    .btn-primary:hover { background: linear-gradient(135deg, var(--primary-hover) 0%, var(--primary) 100%); }
+
+    .btn-save { background: var(--text); color: #fff; }
+    .btn-save:hover { background: #27272a; }
+
+    .btn-logout {
+      background: var(--surface-muted);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-logout:hover { background: #eae5da; border-color: var(--border-strong); }
+
+    .btn-upload {
+      background: var(--accent-soft);
+      color: #78350f;
+      border-color: #fcd34d;
+    }
+    .btn-upload:hover { background: #fde68a; }
+
+    .auth-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 4px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    .auth-tab {
+      flex: 1;
+      background: transparent;
+      color: var(--text-secondary);
+      min-height: 36px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .auth-tab.ativo {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: linear-gradient(135deg, #ffffff 0%, #fffaf2 100%);
+    }
+    .top-bar > div { flex: 1 1 240px; min-width: 0; }
+
+    .busca-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: stretch;
+      margin-bottom: 14px;
+      padding: 10px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .busca-bar input { flex: 1 1 200px; min-width: 0; background: #fff; }
+    .busca-bar select { flex: 0 1 175px; min-width: 145px; background: #fff; }
+    @media (max-width: 520px) {
+      .busca-bar select, .busca-bar button { flex: 1 1 100%; }
+    }
+
+    .cat-header-acoes {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .cat-botoes-acao { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .cat-bloco {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      margin-bottom: 12px;
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .cat-bloco:hover { border-color: var(--border-strong); }
+    .cat-bloco:last-child { margin-bottom: 0; }
+
+    .cat-toggle-btn {
+      width: 100%;
+      background: linear-gradient(180deg, #ffffff 0%, var(--surface-subtle) 100%);
+      color: var(--text);
+      padding: 14px 16px;
+      border-radius: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 800;
+      min-height: 50px;
+    }
+    .cat-toggle-btn:hover { background: var(--surface-muted); }
+
+    .cat-toggle-esq { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .cat-toggle-esq > span:last-child { overflow-wrap: anywhere; }
+
+    .cat-seta {
+      font-size: 10px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--surface-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.18s ease, background-color 0.16s ease, color 0.16s ease;
+    }
+    .cat-bloco.aberta .cat-seta {
+      transform: rotate(90deg);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .cat-contador {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .cat-contador.badge-ok {
+      background: var(--ok-bg);
+      border-color: #bbf7d0;
+      color: var(--ok);
+    }
+    .cat-contador.badge-accent {
+      background: var(--accent-soft);
+      border-color: #fde68a;
+      color: #92400e;
+    }
+
+    .cat-conteudo {
+      display: none;
+      padding: 14px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    @media (min-width: 640px) { .cat-conteudo { padding: 18px; } }
+    .cat-bloco.aberta .cat-conteudo { display: block; }
+
+    .item-row {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 12px;
+      background: var(--surface-subtle);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .item-row:hover { border-color: var(--border-strong); background: #fff; }
+    .item-row:last-child { margin-bottom: 0; }
+
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      margin-bottom: 6px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .item-top > strong {
+      flex: 1 1 180px;
+      min-width: 0;
+      font-size: 14px;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .foto-upload-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .foto-preview {
+      width: 62px;
+      height: 62px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--border-strong);
+      background: var(--accent-soft);
+      flex-shrink: 0;
+    }
+    .foto-acoes { display: flex; flex-direction: column; gap: 7px; flex: 1 1 180px; min-width: 0; }
+
+    .switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; margin: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background-color: #d4d4d8; transition: 0.2s; border-radius: 999px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px;
+      background-color: #fff; transition: 0.2s; border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+    input:checked + .slider { background-color: #16a34a; }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    @media (min-width: 600px) {
+      .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    .resumo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 540px) { .resumo-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    .resumo-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      background: var(--surface-subtle);
+    }
+    .resumo-box span {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .resumo-box strong {
+      display: block;
+      font-size: 17px;
+      margin-top: 4px;
+      color: var(--text);
+    }
+
+    .pgto-chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .pgto-chip {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .lanc-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      margin-bottom: 8px;
+    }
+    .lanc-info { flex: 1 1 200px; min-width: 0; }
+    .lanc-info strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
+    .lanc-info small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .lanc-valor { font-size: 14px; font-weight: 800; }
+    .lanc-valor.entrada { color: var(--ok); }
+    .lanc-valor.saida { color: var(--off); }
+
+    .pedido-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      background: var(--surface-subtle);
+      margin-bottom: 10px;
+    }
+    .pedido-topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .pedido-itens {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      margin: 6px 0 10px;
+      white-space: pre-line;
+    }
+
+    .msg { font-size: 12px; margin-top: 8px; font-weight: 700; color: var(--ok); overflow-wrap: anywhere; }
+    .err { color: var(--off); }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div id="login-screen" class="card">
+      <div class="eyebrow">Acesso Administrativo</div>
+      <h1>🔐 Painel Pastel do Glória</h1>
+      <p class="subtexto" style="margin-bottom: 14px;">
+        Entre com seu usuário e senha ou crie um novo login de acesso para gerenciar a loja.
+      </p>
+
+      <div class="auth-tabs">
+        <button type="button" id="tab-entrar" class="auth-tab ativo" onclick="alternarModoAuth('login')">Entrar no Painel</button>
+        <button type="button" id="tab-criar" class="auth-tab" onclick="alternarModoAuth('register')">Criar Login e Senha</button>
+      </div>
+
+      <form id="login-form" onsubmit="event.preventDefault(); enviarAuth();">
+        <label for="api-url">URL do Backend (API)</label>
+        <input type="text" id="api-url" value="https://www-pasteldogloria.onrender.com" autocomplete="url" autocapitalize="none" autocorrect="off">
+
+        <div id="box-reg-nome" style="display: none;">
+          <label for="reg-nome">Nome do Responsável</label>
+          <input type="text" id="reg-nome" placeholder="Ex: Guilherme" autocomplete="name">
+        </div>
+
+        <label for="login-user">Usuário (login)</label>
+        <input type="text" id="login-user" value="gloria" autocomplete="username" autocapitalize="none" autocorrect="off">
+
+        <label for="login-pass">Senha</label>
+        <input type="password" id="login-pass" placeholder="Digite sua senha" autocomplete="current-password">
+
+        <div id="box-reg-confirma" style="display: none;">
+          <label for="reg-pass-confirma">Confirmar Senha</label>
+          <input type="password" id="reg-pass-confirma" placeholder="Repita a senha" autocomplete="new-password">
+        </div>
+
+        <div style="margin-top: 16px;">
+          <button type="submit" id="btn-login" class="btn-primary">Entrar no Painel</button>
+        </div>
+      </form>
+      <div id="login-erro" class="msg err"></div>
+    </div>
+
+    <div id="painel-screen" style="display: none;">
+      <div class="card top-bar">
+        <div>
+          <div class="eyebrow">Gestão da Loja</div>
+          <h1>🥟 Painel • Pastel do Glória</h1>
+          <span class="subtexto" id="subtexto-usuario-logado">Pausar item/combo, upload de foto pelo celular, adicionais, caixa, pedidos e impressora</span>
+        </div>
+        <button type="button" class="btn-logout btn-sm" onclick="sair()">Sair</button>
+      </div>
+
+      <div class="cat-bloco" id="bloco-caixa">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('caixa')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-caixa">▶</span>
+            <span>💰 Fluxo de Caixa & Pedidos</span>
+          </span>
+          <span class="cat-contador badge-ok" id="badge-caixa">Saldo: R$ 0,00</span>
+        </button>
+        <div class="cat-conteudo">
+          <div class="busca-bar" style="margin-bottom: 12px;">
+            <select id="filtro-periodo-caixa" onchange="renderizarCaixa()">
+              <option value="todos">Mostrar todos os lançamentos</option>
+              <option value="hoje">Somente hoje</option>
+            </select>
+            <button type="button" class="btn-logout btn-sm" onclick="carregarPainel()">Atualizar agora</button>
+          </div>
+
+          <div class="resumo-grid">
+            <div class="resumo-box">
+              <span>Entradas</span>
+              <strong id="caixa-entradas" style="color: var(--ok);">R$ 0,00</strong>
+            </div>
+            <div class="resumo-box">
+              <span>Saídas</span>
+              <strong id="caixa-saidas" style="color: var(--off);">R$ 0,00</strong>
+            </div>
+            <div class="resumo-box">
+              <span>Saldo em Caixa</span>
+              <strong id="caixa-saldo">R$ 0,00</strong>
+            </div>
+          </div>
+
+          <div class="pgto-chips" id="caixa-pgtos"></div>
+
+          <div class="grid-3">
+            <div>
+              <label for="lanc-tipo">Tipo</label>
+              <select id="lanc-tipo">
+                <option value="entrada">Entrada (+)</option>
+                <option value="saida">Saída (-)</option>
+              </select>
+            </div>
+            <div>
+              <label for="lanc-valor">Valor (R$)</label>
+              <input type="text" inputmode="decimal" id="lanc-valor" placeholder="Ex: 45 ou 45,50">
+            </div>
+            <div>
+              <label for="lanc-pagamento">Pagamento</label>
+              <select id="lanc-pagamento">
+                <option value="Pix">Pix</option>
+                <option value="Dinheiro">Dinheiro</option>
+                <option value="Cartão">Cartão</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 6px;">
+            <div>
+              <label for="lanc-categoria">Categoria</label>
+              <input type="text" id="lanc-categoria" placeholder="Ex: Troco, Embalagens, Venda Balcão">
+            </div>
+            <div>
+              <label for="lanc-descricao">Descrição</label>
+              <input type="text" id="lanc-descricao" placeholder="Ex: Compra de óleo ou venda extra">
+            </div>
+          </div>
+
+          <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-primary btn-sm" onclick="registrarLancamentoManual()">Registrar Lançamento</button>
+          </div>
+          <div id="msg-caixa" class="msg"></div>
+
+          <div id="lista-lancamentos-caixa" style="margin-top: 14px;"></div>
+
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border);">
+            <h2 style="margin-bottom: 10px;">🧾 Pedidos Recebidos da Vitrine</h2>
+            <div id="lista-pedidos-vitrine"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-conta">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('conta')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-conta">▶</span>
+            <span>🔑 Conta, Logins & Alterar Senha</span>
+          </span>
+          <span class="cat-contador badge-accent" id="badge-conta">1 usuário</span>
+        </button>
+        <div class="cat-conteudo">
+          <h2 style="margin-bottom: 6px;">Alterar Senha de Acesso</h2>
+          <p class="subtexto" style="margin-bottom: 10px;">
+            Atualize a senha do seu login atual ou de outro usuário cadastrado.
+          </p>
+
+          <div class="grid-2">
+            <div>
+              <label for="senha-usuario-alvo">Usuário</label>
+              <select id="senha-usuario-alvo"></select>
+            </div>
+            <div>
+              <label for="senha-atual">Senha Atual</label>
+              <input type="password" id="senha-atual" placeholder="Digite a senha atual" autocomplete="current-password">
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 6px;">
+            <div>
+              <label for="senha-nova">Nova Senha (mínimo 4 caracteres)</label>
+              <input type="password" id="senha-nova" placeholder="Digite a nova senha" autocomplete="new-password">
+            </div>
+            <div>
+              <label for="senha-nova-confirma">Confirmar Nova Senha</label>
+              <input type="password" id="senha-nova-confirma" placeholder="Repita a nova senha" autocomplete="new-password">
+            </div>
+          </div>
+
+          <div style="margin-top: 12px;">
+            <button type="button" class="btn-save btn-sm" onclick="alterarSenhaConta()">Salvar Nova Senha</button>
+          </div>
+          <div id="msg-alterar-senha" class="msg"></div>
+
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border);">
+            <h2 style="margin-bottom: 6px;">➕ Criar Novo Login e Senha</h2>
+            <p class="subtexto" style="margin-bottom: 10px;">
+              Crie um novo acesso para você ou para outra pessoa da equipe operar o painel.
+            </p>
+
+            <div class="grid-2">
+              <div>
+                <label for="novo-usr-nome">Nome</label>
+                <input type="text" id="novo-usr-nome" placeholder="Ex: Atendimento Balcão">
+              </div>
+              <div>
+                <label for="novo-usr-login">Login (usuário)</label>
+                <input type="text" id="novo-usr-login" placeholder="Ex: balcao01" autocapitalize="none" autocorrect="off">
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-top: 6px;">
+              <div>
+                <label for="novo-usr-senha">Senha</label>
+                <input type="password" id="novo-usr-senha" placeholder="Mínimo 4 caracteres" autocomplete="new-password">
+              </div>
+              <div>
+                <label for="novo-usr-role">Perfil</label>
+                <select id="novo-usr-role">
+                  <option value="admin">Administrador</option>
+                  <option value="operador">Operador</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="margin-top: 12px;">
+              <button type="button" class="btn-primary btn-sm" onclick="criarNovoUsuarioPainel()">Criar Login</button>
+            </div>
+            <div id="msg-novo-usuario" class="msg"></div>
+
+            <div id="lista-usuarios-cadastrados" style="margin-top: 14px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-impressora">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('impressora')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-impressora">▶</span>
+            <span>🖨️ Impressora Térmica de Comandas</span>
+          </span>
+          <span class="cat-contador badge-accent" id="badge-impressora">58mm • 1 via</span>
+        </button>
+        <div class="cat-conteudo">
+          <p class="subtexto" style="margin-bottom: 12px;">
+            Configure a largura do papel da impressora térmica e o número de vias ao imprimir pedidos ou testar a impressão.
+          </p>
+
+          <label class="switch-wrap" style="margin-bottom: 10px;">
+            <label class="switch">
+              <input type="checkbox" id="imp-auto" onchange="atualizarBadgeImpressora()">
+              <span class="slider"></span>
+            </label>
+            <span>Abrir impressão automaticamente ao chegar pedido novo</span>
+          </label>
+
+          <div class="grid-3">
+            <div>
+              <label for="imp-largura">Largura da bobina</label>
+              <select id="imp-largura" onchange="atualizarBadgeImpressora()">
+                <option value="58mm" selected>58mm (Térmica compacta)</option>
+                <option value="80mm">80mm (Padrão balcão/cozinha)</option>
+              </select>
+            </div>
+            <div>
+              <label for="imp-copias">Quantidade de vias</label>
+              <select id="imp-copias" onchange="atualizarBadgeImpressora()">
+                <option value="1">1 via</option>
+                <option value="2">2 vias (Cozinha + Entrega)</option>
+              </select>
+            </div>
+            <div style="display:flex; align-items:flex-end; padding-bottom: 6px;">
+              <label class="switch-wrap">
+                <input type="checkbox" id="imp-obs" checked>
+                <span>Imprimir observações</span>
+              </label>
+            </div>
+          </div>
+
+          <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-save btn-sm" onclick="salvarConfigImpressora()">Salvar Impressora</button>
+            <button type="button" class="btn-upload btn-sm" onclick="imprimirComandaTeste()">🖨️ Imprimir Comanda de Teste</button>
+          </div>
+          <div id="msg-impressora" class="msg"></div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-entrega">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('entrega')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-entrega">▶</span>
+            <span>🛵 Entrega por Distância (Valor único por km)</span>
+          </span>
+          <span class="cat-contador badge-ok" id="badge-entrega">Ativa • R$ 3,00/km • até 10 km</span>
+        </button>
+        <div class="cat-conteudo">
+          <label class="switch-wrap" style="margin-bottom: 10px;">
+            <label class="switch">
+              <input type="checkbox" id="entrega-ativa" checked onchange="atualizarBadgeEntrega()">
+              <span class="slider"></span>
+            </label>
+            <span>Cálculo de entrega ativo</span>
+          </label>
+
+          <div class="grid-3">
+            <div>
+              <label for="raio-maximo-km">Distância máxima (máx. 30 km)</label>
+              <input type="number" id="raio-maximo-km" min="1" max="30" step="1" value="10" oninput="atualizarBadgeEntrega()">
+            </div>
+            <div>
+              <label for="valor-por-km">Valor por km (R$)</label>
+              <input type="text" inputmode="decimal" id="valor-por-km" placeholder="Ex: 3 ou 3,50" oninput="atualizarBadgeEntrega()">
+            </div>
+            <div>
+              <label for="tempo-entrega-input">Tempo estimado de entrega</label>
+              <input type="text" id="tempo-entrega-input" placeholder="Ex: de 45 minutos a 70 minutos">
+            </div>
+          </div>
+
+          <div style="margin-top: 14px;">
+            <button type="button" id="btn-salvar-entrega" class="btn-save" onclick="salvarEntrega()">Salvar Regras de Entrega</button>
+          </div>
+          <div id="msg-entrega" class="msg"></div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-adicionais">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('adicionais')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-adicionais">▶</span>
+            <span>🧀 Adicionais (Salgados e Doces)</span>
+          </span>
+          <span class="cat-contador" id="badge-adicionais">0/0 ativos</span>
+        </button>
+        <div class="cat-conteudo">
+          <p class="subtexto" style="margin-bottom: 12px;">
+            Cadastre ou edite os adicionais que aparecem para o cliente nos pastéis salgados e doces.
+          </p>
+
+          <div class="grid-3">
+            <div>
+              <label for="novo-adic-nome">Nome do adicional</label>
+              <input type="text" id="novo-adic-nome" placeholder="Ex: Catupiry, Nutella, Banana...">
+            </div>
+            <div>
+              <label for="novo-adic-tipo">Tipo</label>
+              <select id="novo-adic-tipo">
+                <option value="salgado">Salgado</option>
+                <option value="doce">Doce</option>
+              </select>
+            </div>
+            <div>
+              <label for="novo-adic-preco">Valor (R$)</label>
+              <input type="text" inputmode="decimal" id="novo-adic-preco" value="5">
+            </div>
+          </div>
+
+          <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <button type="button" class="btn-primary" onclick="adicionarAdicional()">Adicionar Adicional</button>
+            <button type="button" class="btn-save" onclick="salvarAdicionais()">Salvar Adicionais</button>
+          </div>
+          <div id="msg-adicionais" class="msg"></div>
+
+          <div id="lista-adicionais" style="margin-top: 14px;"></div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-novo-item">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('novoItem')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-novoItem">▶</span>
+            <span>➕ Novo Item ou Combo</span>
+          </span>
+          <span class="cat-contador badge-accent">Cadastrar</span>
+        </button>
+        <div class="cat-conteudo">
+          <div class="grid-2">
+            <div>
+              <label for="novo-cat">Categoria</label>
+              <select id="novo-cat">
+                <option value="combos">Combos</option>
+                <option value="salgados">Pastéis Salgados</option>
+                <option value="doces">Pastéis Doces</option>
+                <option value="porcoes">Porções</option>
+                <option value="bebidas">Bebidas</option>
+              </select>
+            </div>
+            <div>
+              <label for="novo-nome">Nome</label>
+              <input type="text" id="novo-nome" placeholder="Ex: Combo Família ou Pastel de Pizza">
+            </div>
+          </div>
+          <label for="novo-desc">Descrição</label>
+          <input type="text" id="novo-desc" placeholder="Descrição do combo ou recheio">
+          <div class="grid-2">
+            <div>
+              <label for="novo-img">Foto do Celular / Arquivo ou URL</label>
+              <div class="foto-upload-box">
+                <img id="preview-novo-img" class="foto-preview" src="" alt="Prévia" style="display:none;">
+                <div class="foto-acoes">
+                  <input type="file" id="file-novo-img" accept="image/*" capture="environment" style="display:none;" onchange="handleUploadFoto(this, 'novo-img', 'preview-novo-img', 'status-novo-img')">
+                  <button type="button" class="btn-upload btn-sm" onclick="document.getElementById('file-novo-img').click()">📱 Enviar foto do celular</button>
+                  <input type="text" id="novo-img" placeholder="pizza.jpg ou link da imagem" oninput="atualizarPreviewImagem('novo-img', 'preview-novo-img')">
+                </div>
+              </div>
+              <div id="status-novo-img" class="msg" style="margin-top:4px; font-size:12px;"></div>
+            </div>
+            <div><label for="novo-preco">Preço Base (se não usar tamanhos)</label><input type="text" inputmode="decimal" id="novo-preco" value="22"></div>
+          </div>
+          <label class="switch-wrap" style="margin-top: 12px;">
+            <input type="checkbox" id="novo-tamanhos" onchange="toggleCamposTamanho('novo')">
+            <span>Trabalha com tamanhos (Pequeno, Médio e Big)</span>
+          </label>
+          <div class="grid-3" id="box-tamanhos-novo" style="display: none;">
+            <div><label for="novo-pequeno">Preço Pequeno (R$)</label><input type="text" inputmode="decimal" id="novo-pequeno" placeholder="Opcional"></div>
+            <div><label for="novo-medio">Preço Médio (R$)</label><input type="text" inputmode="decimal" id="novo-medio" value="20"></div>
+            <div><label for="novo-big">Preço Big (R$)</label><input type="text" inputmode="decimal" id="novo-big" value="27"></div>
+          </div>
+          <div style="margin-top: 14px;">
+            <button type="button" class="btn-primary" onclick="criarProduto()">Adicionar Item</button>
+          </div>
+          <div id="msg-novo" class="msg"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cat-header-acoes">
+          <h2 style="margin-bottom: 0;">📋 Itens e Combos por Categoria (Play / Pause rápido)</h2>
+          <div class="cat-botoes-acao">
+            <button type="button" class="btn-logout btn-sm" onclick="definirTodasCategorias(true)">Abrir todas</button>
+            <button type="button" class="btn-logout btn-sm" onclick="definirTodasCategorias(false)">Fechar todas</button>
+          </div>
+        </div>
+
+        <div class="busca-bar">
+          <input type="search" id="busca-item" oninput="aplicarFiltroItens()" placeholder="Pesquisar item ou combo por nome, ID ou descrição...">
+          <select id="filtro-cat-item" onchange="aplicarFiltroItens()">
+            <option value="todas">Todas categorias</option>
+            <option value="combos">Combos</option>
+            <option value="salgados">Salgados</option>
+            <option value="doces">Doces</option>
+            <option value="porcoes">Porções</option>
+            <option value="bebidas">Bebidas</option>
+          </select>
+          <button type="button" class="btn-logout btn-sm" onclick="limparPesquisaItem()">Limpar</button>
+        </div>
+        <div id="lista-admin"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_API = "https://www-pasteldogloria.onrender.com";
+    let token = "";
+    let apiBase = DEFAULT_API;
+    let usuarioLogado = "";
+    let modoAuth = "login";
+
+    try {
+      token = localStorage.getItem("pg_token") || "";
+      apiBase = localStorage.getItem("pg_api") || DEFAULT_API;
+      usuarioLogado = localStorage.getItem("pg_user") || "";
+    } catch {}
+
+    const apiInputEl = document.getElementById("api-url");
+    if (apiInputEl) apiInputEl.value = apiBase;
+
+    const CATEGORIAS_PAINEL = [
+      { chave: "combos",   titulo: "🍱 Combos" },
+      { chave: "salgados", titulo: "🥟 Pastéis Salgados" },
+      { chave: "doces",    titulo: "🍫 Pastéis Doces" },
+      { chave: "porcoes",  titulo: "🍟 Porções" },
+      { chave: "bebidas",  titulo: "🥤 Bebidas" }
+    ];
+
+    const secoesFixasAbertas = {
+      caixa: true,
+      conta: false,
+      impressora: false,
+      entrega: false,
+      adicionais: false,
+      novoItem: false
+    };
+
+    const mapaIdSecaoFixa = {
+      caixa: "bloco-caixa",
+      conta: "bloco-conta",
+      impressora: "bloco-impressora",
+      entrega: "bloco-entrega",
+      adicionais: "bloco-adicionais",
+      novoItem: "bloco-novo-item"
+    };
+
+    const categoriasAbertas = {
+      combos: true,
+      salgados: false,
+      doces: false,
+      porcoes: false,
+      bebidas: false
+    };
+
+    let produtosCarregados = [];
+    let adicionaisCarregados = [];
+    let usuariosCadastrados = [];
+    let lancamentosCaixa = [];
+    let pedidosVitrine = [];
+    let configImpressora = {
+      autoImprimirNovoPedido: false,
+      larguraPapel: "58mm",
+      copias: 1,
+      mostrarObservacoes: true
+    };
+    let idsPedidosConhecidos = new Set();
+    let primeiraCargaPedidos = true;
+
+    function parsearMoedaInput(val) {
+      if (typeof val === "number") return Number.isFinite(val) ? val : NaN;
+      let s = String(val ?? "").trim().replace(/\s+/g, "").replace(/^R\$\s*/i, "");
+      if (!s) return NaN;
+      if (s.includes(",") && s.includes(".")) {
+        s = s.replace(/\./g, "").replace(",", ".");
+      } else if (s.includes(",")) {
+        s = s.replace(",", ".");
+      }
+      const num = Number(s);
+      return Number.isFinite(num) ? num : NaN;
+    }
+
+    function formatarMoeda(v) {
+      const n = parsearMoedaInput(v);
+      return (Number.isFinite(n) ? n : 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function limitarRaioKm(valor) {
+      const n = Math.round(Number(valor) || 10);
+      return Math.max(1, Math.min(30, n));
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function normalizarUrlApi(valor) {
+      let url = String(valor || "").trim();
+      if (!url) return DEFAULT_API;
+      if (!/^https?:\/\//i.test(url)) {
+        url = `https://${url}`;
+      }
+      return url.replace(/\/+$/, "");
+    }
+
+    async function fetchComTimeout(url, options = {}, timeoutMs = 20000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function alternarModoAuth(novoModo) {
+      modoAuth = novoModo === "register" ? "register" : "login";
+      const tabEntrar = document.getElementById("tab-entrar");
+      const tabCriar = document.getElementById("tab-criar");
+      const boxNome = document.getElementById("box-reg-nome");
+      const boxConfirma = document.getElementById("box-reg-confirma");
+      const btnLogin = document.getElementById("btn-login");
+      const errEl = document.getElementById("login-erro");
+      const userEl = document.getElementById("login-user");
+
+      if (tabEntrar) tabEntrar.classList.toggle("ativo", modoAuth === "login");
+      if (tabCriar) tabCriar.classList.toggle("ativo", modoAuth === "register");
+      if (boxNome) boxNome.style.display = modoAuth === "register" ? "block" : "none";
+      if (boxConfirma) boxConfirma.style.display = modoAuth === "register" ? "block" : "none";
+      if (btnLogin) {
+        btnLogin.textContent = modoAuth === "register" ? "Criar Login e Entrar" : "Entrar no Painel";
+      }
+      if (errEl) errEl.textContent = "";
+      if (modoAuth === "register" && userEl && userEl.value === "gloria") {
+        userEl.value = "";
+        userEl.placeholder = "Escolha um usuário (ex: guilherme)";
+      }
+    }
+
+    function resolverSrcPreview(valor) {
+      const limpo = String(valor || "").trim();
+      if (!limpo) return "";
+      if (limpo.startsWith("http://") || limpo.startsWith("https://") || limpo.startsWith("data:")) {
+        return limpo;
+      }
+      const base = normalizarUrlApi(apiBase);
+      return `${base}/${limpo.replace(/^\/+/, "")}`;
+    }
+
+    function atualizarPreviewImagem(inputId, imgId) {
+      const input = document.getElementById(inputId);
+      const preview = document.getElementById(imgId);
+      if (!input || !preview) return;
+      const src = resolverSrcPreview(input.value);
+      if (!src) {
+        preview.style.display = "none";
+        preview.removeAttribute("src");
+        return;
+      }
+      preview.onerror = () => { preview.style.display = "none"; };
+      preview.onload = () => { preview.style.display = "block"; };
+      preview.src = src;
+    }
+
+    function comprimirImagemArquivo(file, maxLargura = 900, qualidade = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Falha ao ler arquivo."));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Arquivo de imagem inválido."));
+          img.onload = () => {
+            let largura = img.width;
+            let altura = img.height;
+            if (largura > maxLargura) {
+              altura = Math.round((altura * maxLargura) / largura);
+              largura = maxLargura;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = largura;
+            canvas.height = altura;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, largura, altura);
+            const dataUrl = canvas.toDataURL("image/jpeg", qualidade);
+            resolve({
+              dataUrl,
+              nomeBase: (file.name || "foto").replace(/\.[^.]+$/, "") + ".jpg"
+            });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function enviarImagemParaServidor(dataUrl, nomeArquivo) {
+      const base = normalizarUrlApi(apiBase);
+      const headers = { "Content-Type": "application/json" };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      try {
+        const res = await fetchComTimeout(`${base}/api/admin/upload`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            imagemBase64: dataUrl,
+            imagem: dataUrl,
+            nomeArquivo
+          })
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          const urlFinal = data.url || data.imagem || data.caminho || data.path || data.file;
+          if (urlFinal) {
+            return { valor: String(urlFinal), salvoServidor: true };
+          }
+        }
+      } catch {}
+
+      return { valor: dataUrl, salvoServidor: false };
+    }
+
+    async function handleUploadFoto(fileInput, targetInputId, previewId, statusId) {
+      const file = fileInput?.files?.[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById(statusId);
+      const targetInput = document.getElementById(targetInputId);
+      if (statusEl) {
+        statusEl.className = "msg";
+        statusEl.textContent = "Preparando foto do celular...";
+      }
+
+      try {
+        const { dataUrl, nomeBase } = await comprimirImagemArquivo(file);
+        const resultado = await enviarImagemParaServidor(dataUrl, nomeBase);
+        if (targetInput) {
+          targetInput.value = resultado.valor;
+        }
+        atualizarPreviewImagem(targetInputId, previewId);
+
+        if (statusEl) {
+          statusEl.textContent = resultado.salvoServidor
+            ? `Foto enviada (${nomeBase}). Clique em Salvar para aplicar.`
+            : `Foto carregada do celular (${nomeBase}). Clique em Salvar para aplicar.`;
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.className = "msg err";
+          statusEl.textContent = err.message || "Não foi possível carregar a foto.";
+        }
+      } finally {
+        fileInput.value = "";
+      }
+    }
+
+    function aplicarEstadoSecoesFixas() {
+      Object.keys(secoesFixasAbertas).forEach(chave => {
+        const bloco = document.getElementById(mapaIdSecaoFixa[chave]);
+        const aberta = Boolean(secoesFixasAbertas[chave]);
+        if (bloco) bloco.classList.toggle("aberta", aberta);
+      });
+    }
+
+    function toggleSecaoFixa(chave) {
+      secoesFixasAbertas[chave] = !secoesFixasAbertas[chave];
+      aplicarEstadoSecoesFixas();
+    }
+
+    function renderizarContaUsuarios() {
+      const badge = document.getElementById("badge-conta");
+      const selectAlvo = document.getElementById("senha-usuario-alvo");
+      const listaEl = document.getElementById("lista-usuarios-cadastrados");
+      const subTopo = document.getElementById("subtexto-usuario-logado");
+
+      const lista = usuariosCadastrados.length
+        ? usuariosCadastrados
+        : (usuarioLogado ? [{ usuario: usuarioLogado, nome: usuarioLogado, role: "admin" }] : []);
+
+      if (badge) {
+        badge.textContent = `${lista.length} ${lista.length === 1 ? "usuário" : "usuários"}`;
+      }
+      if (subTopo && usuarioLogado) {
+        subTopo.textContent = `Conectado como @${usuarioLogado} • Gerencie itens, caixa, pedidos, impressora e senhas`;
+      }
+      if (selectAlvo) {
+        const valorAnterior = selectAlvo.value || usuarioLogado;
+        selectAlvo.innerHTML = lista.map(u => `
+          <option value="${escapeHtml(u.usuario)}" ${u.usuario === valorAnterior ? "selected" : ""}>
+            @${escapeHtml(u.usuario)} (${escapeHtml(u.nome || u.usuario)})
+          </option>
+        `).join("");
+      }
+      if (listaEl) {
+        if (!lista.length) {
+          listaEl.innerHTML = "";
+        } else {
+          listaEl.innerHTML = `
+            <label style="margin-bottom: 8px;">Logins ativos no sistema</label>
+            ${lista.map(u => `
+              <div class="lanc-item">
+                <div class="lanc-info">
+                  <strong>@${escapeHtml(u.usuario)} • ${escapeHtml(u.nome || u.usuario)}</strong>
+                  <small>Perfil: ${u.role === "operador" ? "Operador" : "Administrador"}</small>
+                </div>
+                <span class="pgto-chip">${u.usuario === usuarioLogado ? "Sessão atual" : "Ativo"}</span>
+              </div>
+            `).join("")}
+          `;
+        }
+      }
+    }
+
+    async function alterarSenhaConta() {
+      const msg = document.getElementById("msg-alterar-senha");
+      const usuarioAlvo = document.getElementById("senha-usuario-alvo")?.value || usuarioLogado;
+      const senhaAtual = document.getElementById("senha-atual")?.value || "";
+      const novaSenha = document.getElementById("senha-nova")?.value || "";
+      const confirma = document.getElementById("senha-nova-confirma")?.value || "";
+
+      if (!senhaAtual) {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Informe a senha atual.";
+        }
+        return;
+      }
+      if (novaSenha.length < 4) {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "A nova senha deve ter pelo menos 4 caracteres.";
+        }
+        return;
+      }
+      if (novaSenha !== confirma) {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "A confirmação da nova senha não confere.";
+        }
+        return;
+      }
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/auth/senha`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ usuarioAlvo, senhaAtual, novaSenha })
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          if (msg) {
+            msg.className = "msg err";
+            msg.textContent = data.error || "Não foi possível alterar a senha.";
+          }
+          return;
+        }
+
+        document.getElementById("senha-atual").value = "";
+        document.getElementById("senha-nova").value = "";
+        document.getElementById("senha-nova-confirma").value = "";
+
+        if (msg) {
+          msg.className = "msg";
+          msg.textContent = `Senha do usuário @${usuarioAlvo} alterada com sucesso!`;
+        }
+        carregarPainel();
+      } catch {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Falha de conexão ao alterar a senha.";
+        }
+      }
+    }
+
+    async function criarNovoUsuarioPainel() {
+      const msg = document.getElementById("msg-novo-usuario");
+      const nome = (document.getElementById("novo-usr-nome")?.value || "").trim();
+      const usuario = (document.getElementById("novo-usr-login")?.value || "").trim().toLowerCase();
+      const senha = document.getElementById("novo-usr-senha")?.value || "";
+      const role = document.getElementById("novo-usr-role")?.value || "admin";
+
+      if (usuario.length < 3) {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "O login deve ter pelo menos 3 caracteres.";
+        }
+        return;
+      }
+      if (senha.length < 4) {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "A senha deve ter pelo menos 4 caracteres.";
+        }
+        return;
+      }
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/usuarios`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ nome, usuario, senha, role })
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          if (msg) {
+            msg.className = "msg err";
+            msg.textContent = data.error || "Não foi possível criar o login.";
+          }
+          return;
+        }
+
+        document.getElementById("novo-usr-nome").value = "";
+        document.getElementById("novo-usr-login").value = "";
+        document.getElementById("novo-usr-senha").value = "";
+
+        if (msg) {
+          msg.className = "msg";
+          msg.textContent = `Login @${data.usuario?.usuario || usuario} criado com sucesso!`;
+        }
+        carregarPainel();
+      } catch {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Falha de conexão ao criar login.";
+        }
+      }
+    }
+
+    function atualizarBadgeEntrega() {
+      const ativa = document.getElementById("entrega-ativa")?.checked !== false;
+      const vKmParsed = parsearMoedaInput(document.getElementById("valor-por-km")?.value);
+      const vKm = Number.isFinite(vKmParsed) && vKmParsed >= 0 ? vKmParsed : 0;
+      const raioEl = document.getElementById("raio-maximo-km");
+      const raio = limitarRaioKm(raioEl?.value);
+      if (raioEl && Number(raioEl.value) > 30) {
+        raioEl.value = 30;
+      }
+      const badge = document.getElementById("badge-entrega");
+      if (badge) {
+        badge.textContent = ativa
+          ? `Ativa • ${formatarMoeda(vKm)}/km • até ${raio} km`
+          : `Pausada • ${formatarMoeda(vKm)}/km • até ${raio} km`;
+        badge.classList.toggle("badge-ok", ativa);
+      }
+    }
+
+    function atualizarBadgeAdicionais() {
+      const badge = document.getElementById("badge-adicionais");
+      if (!badge) return;
+      const total = adicionaisCarregados.length;
+      const ativos = adicionaisCarregados.filter(a => a.ativo !== false).length;
+      badge.textContent = `${ativos}/${total} ativos`;
+    }
+
+    function atualizarBadgeImpressora() {
+      const largura = document.getElementById("imp-largura")?.value || configImpressora.larguraPapel || "58mm";
+      const copias = Number(document.getElementById("imp-copias")?.value || configImpressora.copias || 1);
+      const badge = document.getElementById("badge-impressora");
+      if (badge) {
+        badge.textContent = `${largura} • ${copias} ${copias === 1 ? "via" : "vias"}`;
+      }
+    }
+
+    function preencherConfigImpressora(lojaObj) {
+      const imp = (lojaObj && lojaObj.impressora) || {};
+      configImpressora = {
+        autoImprimirNovoPedido: Boolean(imp.autoImprimirNovoPedido),
+        larguraPapel: imp.larguraPapel === "80mm" ? "80mm" : "58mm",
+        copias: Number(imp.copias) === 2 ? 2 : 1,
+        mostrarObservacoes: imp.mostrarObservacoes !== undefined ? Boolean(imp.mostrarObservacoes) : true
+      };
+
+      const elAuto = document.getElementById("imp-auto");
+      const elLargura = document.getElementById("imp-largura");
+      const elCopias = document.getElementById("imp-copias");
+      const elObs = document.getElementById("imp-obs");
+
+      if (elAuto) elAuto.checked = configImpressora.autoImprimirNovoPedido;
+      if (elLargura) elLargura.value = configImpressora.larguraPapel;
+      if (elCopias) elCopias.value = String(configImpressora.copias);
+      if (elObs) elObs.checked = configImpressora.mostrarObservacoes;
+
+      atualizarBadgeImpressora();
+    }
+
+    async function salvarConfigImpressora() {
+      const msg = document.getElementById("msg-impressora");
+      const payload = {
+        impressora: {
+          autoImprimirNovoPedido: Boolean(document.getElementById("imp-auto")?.checked),
+          larguraPapel: document.getElementById("imp-largura")?.value === "80mm" ? "80mm" : "58mm",
+          copias: Number(document.getElementById("imp-copias")?.value) === 2 ? 2 : 1,
+          mostrarObservacoes: Boolean(document.getElementById("imp-obs")?.checked)
+        }
+      };
+
+      configImpressora = { ...payload.impressora };
+      atualizarBadgeImpressora();
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/loja`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify(payload)
+        });
+
+        if (msg) {
+          msg.className = res.ok ? "msg" : "msg err";
+          msg.textContent = res.ok ? "Configuração da impressora salva!" : "Erro ao salvar configuração da impressora.";
+        }
+        if (res.ok) carregarPainel();
+      } catch {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Falha de conexão ao salvar configuração da impressora.";
+        }
+      }
+    }
+
+    function extrairSubItensPedidoItem(item) {
+      if (!item || typeof item !== "object") return [];
+      const cand = item.subItens || item.adicionais || item.extras || item.complementos || item.opcoes || [];
+      return Array.isArray(cand) ? cand : [];
+    }
+
+    function extrairObsPedidoItem(item) {
+      if (!item || typeof item !== "object") return "";
+      return String(item.obsItem || item.observacaoItem || item.obs || item.observacao || "").trim();
+    }
+
+    function normalizarPedidoVitrine(raw) {
+      const p = raw && typeof raw === "object" ? { ...raw } : {};
+      const itensRaw = Array.isArray(p.itens)
+        ? p.itens
+        : Array.isArray(p.items)
+          ? p.items
+          : Array.isArray(p.carrinho)
+            ? p.carrinho
+            : [];
+
+      const itensNormalizados = itensRaw.map(it => {
+        const qtd = Number(it.qtd ?? it.quantidade ?? 1) || 1;
+        const nome = String(it.nome || it.titulo || it.produto || "Item").trim();
+        const tamanho = String(it.tamanho || it.size || it.variacao || "UNICO").trim();
+        const tipo = String(it.tipo || it.categoria || "").trim();
+        const subItens = extrairSubItensPedidoItem(it).map(sub => {
+          const sQtd = Number(sub.qtd ?? sub.quantidade ?? 1) || 1;
+          const sNome = String(sub.nome || sub.titulo || sub.adicional || "Adicional").trim();
+          const sTotal = sub.total !== undefined ? parsearMoedaInput(sub.total) : (parsearMoedaInput(sub.preco ?? sub.valor ?? 0) * sQtd);
+          return { qtd: sQtd, nome: sNome, total: Number.isFinite(sTotal) ? sTotal : 0 };
+        });
+        const obsItem = extrairObsPedidoItem(it);
+        const unit = parsearMoedaInput(it.precoUnitario ?? it.preco ?? it.valorUnitario ?? 0);
+        const subSoma = subItens.reduce((acc, s) => acc + Number(s.total || 0), 0);
+        const calcTotal = (Number.isFinite(unit) && unit > 0 ? unit * qtd : 0) + subSoma;
+        const totalParsed = parsearMoedaInput(it.total);
+        const total = Number.isFinite(totalParsed) && totalParsed > 0 ? totalParsed : calcTotal;
+
+        return {
+          ...it,
+          qtd,
+          nome,
+          tamanho,
+          tipo,
+          subItens,
+          obsItem,
+          total
+        };
+      });
+
+      const subtotalCalc = itensNormalizados.reduce((acc, i) => acc + Number(i.total || 0), 0);
+      const subParsed = parsearMoedaInput(p.subtotal);
+      const subtotal = Number.isFinite(subParsed) ? subParsed : subtotalCalc;
+      const taxaRaw = p.taxaEntrega ?? p.frete ?? p.valorEntrega ?? p.taxa_entrega ?? 0;
+      const taxaParsed = parsearMoedaInput(taxaRaw);
+      const taxaEntrega = Number.isFinite(taxaParsed) ? taxaParsed : 0;
+      const totalParsed = parsearMoedaInput(p.total);
+      const total = Number.isFinite(totalParsed) ? totalParsed : (subtotal + taxaEntrega);
+
+      return {
+        ...p,
+        id: String(p.id || p.codigo || p.numero || ""),
+        clienteNome: String(p.clienteNome || p.cliente || p.nomeCliente || p.nome || "Cliente").trim(),
+        telefone: String(p.telefone || p.fone || p.whatsapp || p.celular || "").trim(),
+        tipoEntrega: String(p.tipoEntrega || p.modalidade || (taxaEntrega > 0 ? "Entrega (Delivery)" : "Retirada no Balcão")).trim(),
+        endereco: String(p.endereco || p.enderecoEntrega || p.rua || "").trim(),
+        pagamento: String(p.pagamento || p.formaPagamento || p.metodoPagamento || "Pix").trim(),
+        obs: String(p.obs || p.observacao || p.observacoes || p.descricao || "").trim(),
+        itens: itensNormalizados,
+        subtotal,
+        taxaEntrega,
+        total
+      };
+    }
+
+    function montarHtmlComanda(pedido, opcoes = {}) {
+      const p = normalizarPedidoVitrine(pedido);
+      const larguraMm = (opcoes.larguraPapel || configImpressora.larguraPapel || "58mm") === "80mm" ? "80mm" : "58mm";
+      const vias = Number(opcoes.copias || configImpressora.copias || 1) === 2 ? 2 : 1;
+      const mostrarObs = opcoes.mostrarObservacoes !== undefined
+        ? Boolean(opcoes.mostrarObservacoes)
+        : Boolean(configImpressora.mostrarObservacoes);
+
+      const baseApi = normalizarUrlApi(apiBase);
+      const urlLogo = `${baseApi}/loja-logo.jpg`;
+
+      const itensArr = Array.isArray(p.itens) ? p.itens : [];
+      const linhasItens = itensArr.length
+        ? itensArr.map(item => {
+            const tamTxt = item.tamanho && !["UNICO", "PADRÃO"].includes(String(item.tamanho).toUpperCase())
+              ? ` (${escapeHtml(item.tamanho)})`
+              : "";
+            const tipoTxt = item.tipo ? ` [${escapeHtml(item.tipo)}]` : "";
+            const subArr = Array.isArray(item.subItens) ? item.subItens : [];
+            const subHtml = subArr.map(sub =>
+              `<div class="sub-item"><span>+ ${Number(sub.qtd || 1)}x ${escapeHtml(sub.nome)}</span><span>${formatarMoeda(sub.total)}</span></div>`
+            ).join("");
+            const obsItemHtml = mostrarObs && item.obsItem
+              ? `<div class="sub-item"><span>Obs item: ${escapeHtml(item.obsItem)}</span><span></span></div>`
+              : "";
+            return `
+              <div class="item"><span>${Number(item.qtd || 1)}x ${escapeHtml(item.nome)}${tamTxt}${tipoTxt}</span><strong>${formatarMoeda(item.total)}</strong></div>
+              ${subHtml}
+              ${obsItemHtml}
+            `;
+          }).join("")
+        : `<div class="item"><span>${escapeHtml(p.obs || "Pedido Vitrine")}</span><strong>${formatarMoeda(p.total)}</strong></div>`;
+
+      const obsHtml = mostrarObs && p.obs
+        ? `<div class="box-obs"><strong>OBS:</strong> ${escapeHtml(p.obs)}</div>`
+        : "";
+
+      const dataTxt = new Date(p.timestamp || p.criadoEm || p.dataHoraLocal || Date.now()).toLocaleString("pt-BR");
+
+      const blocoVia = (viaNum) => `
+        <section class="cupom ${viaNum > 1 ? "quebra" : ""}">
+          <div class="centro">
+            <img class="logo-cupom" src="${escapeHtml(urlLogo)}" alt="Pastel do Glória" onerror="this.style.display='none';">
+            <div class="titulo">PASTEL DO GLÓRIA</div>
+            <div class="sub">Via ${viaNum} de ${vias} • ${escapeHtml(larguraMm)}</div>
+            <div class="sub">${escapeHtml(dataTxt)}</div>
+          </div>
+          <div class="linha"></div>
+          <div><strong>Pedido:</strong> ${escapeHtml(p.id || "PEDIDO")}</div>
+          <div><strong>Cliente:</strong> ${escapeHtml(p.clienteNome || "Cliente")}</div>
+          ${p.telefone ? `<div><strong>Fone:</strong> ${escapeHtml(p.telefone)}</div>` : ""}
+          <div><strong>Modalidade:</strong> ${escapeHtml(p.tipoEntrega || "Entrega (Delivery)")}</div>
+          ${p.endereco ? `<div><strong>Endereço:</strong> ${escapeHtml(p.endereco)}</div>` : ""}
+          <div><strong>Pagamento:</strong> ${escapeHtml(p.pagamento || "Pix")}</div>
+          <div class="linha"></div>
+          <div class="itens">${linhasItens}</div>
+          ${obsHtml}
+          <div class="linha"></div>
+          <div class="total-linha"><span>Subtotal:</span><span>${formatarMoeda(p.subtotal)}</span></div>
+          <div class="total-linha"><span>Entrega:</span><span>${formatarMoeda(p.taxaEntrega)}</span></div>
+          <div class="total-linha total-geral"><strong>TOTAL:</strong><strong>${formatarMoeda(p.total)}</strong></div>
+          <div class="centro rodape"><br><strong>Parabéns pelo pedido! 🎉<br>Mandou bem! 👏<strong><br><strong>Deus seja Louvado!<strong></div>
+        </section>
+      `;
+
+      const viasHtml = Array.from({ length: vias }, (_, idx) => blocoVia(idx + 1)).join("");
+
+      return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Comanda ${escapeHtml(p.id || "")}</title>
+  <style>
+    @page {
+      size: ${larguraMm} auto;
+      margin: 0mm;
+    }
+    @media print {
+      html, body {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Courier New', Courier, monospace;
+      color: #000 !important;
+      font-weight: 800;
+    }
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      margin: 0;
+      padding: ${larguraMm === "58mm" ? "1mm 1.5mm" : "2mm 3mm"};
+      font-size: ${larguraMm === "58mm" ? "16px" : "15px"};
+      line-height: 1.32;
+      background: #fff;
+    }
+    .cupom {
+      width: 100%;
+      padding: 0;
+    }
+    .quebra {
+      page-break-before: always;
+      break-before: page;
+      margin-top: 8mm;
+    }
+    .centro { text-align: center; }
+    .logo-cupom {
+      display: block;
+      width: ${larguraMm === "58mm" ? "46mm" : "55mm"};
+      max-width: 96%;
+      height: auto;
+      margin: 0 auto 4px;
+      filter: grayscale(100%) contrast(200%);
+    }
+    .titulo { font-size: ${larguraMm === "58mm" ? "19px" : "20px"}; font-weight: 900; }
+    .sub { font-size: ${larguraMm === "58mm" ? "13px" : "13px"}; margin-top: 2px; }
+    .linha { border-top: 1.5px dashed #000; margin: 5px 0; }
+    .item { display: flex; justify-content: space-between; gap: 4px; margin-bottom: 3px; font-size: ${larguraMm === "58mm" ? "16px" : "15px"}; }
+    .sub-item { display: flex; justify-content: space-between; gap: 4px; padding-left: 8px; margin-bottom: 2px; font-size: ${larguraMm === "58mm" ? "13px" : "13px"}; }
+    .box-obs { margin-top: 5px; padding: 4px; border: 1.5px solid #000; font-size: ${larguraMm === "58mm" ? "15px" : "14px"}; }
+    .total-linha { display: flex; justify-content: space-between; margin-top: 3px; font-size: ${larguraMm === "58mm" ? "16px" : "15px"}; }
+    .total-geral { font-size: ${larguraMm === "58mm" ? "20px" : "19px"}; font-weight: 900; margin-top: 5px; }
+    .rodape { margin-top: 8px; font-size: ${larguraMm === "58mm" ? "13px" : "13px"}; font-weight: 900; }
+  </style>
+</head>
+<body>
+  ${viasHtml}
+</body>
+</html>`;
+    }
+
+    function imprimirComandaObjeto(pedido) {
+      const html = montarHtmlComanda(pedido);
+      const antigoFrame = document.getElementById("frame-impressao-comanda");
+      if (antigoFrame) antigoFrame.remove();
+
+      const iframe = document.createElement("iframe");
+      iframe.id = "frame-impressao-comanda";
+      iframe.style.position = "fixed";
+      iframe.style.right = "0";
+      iframe.style.bottom = "0";
+      iframe.style.width = "0";
+      iframe.style.height = "0";
+      iframe.style.border = "0";
+      iframe.style.visibility = "hidden";
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentWindow.document;
+      doc.open();
+      doc.write(html);
+      doc.close();
+
+      let jaImprimiu = false;
+      const dispararPrint = () => {
+        if (jaImprimiu) return;
+        jaImprimiu = true;
+        try {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+        } catch {}
+        setTimeout(() => {
+          try { iframe.remove(); } catch {}
+        }, 3000);
+      };
+
+      iframe.onload = () => {
+        const imgs = Array.from(doc.images || []);
+        if (!imgs.length) {
+          setTimeout(dispararPrint, 120);
+          return;
+        }
+        let pendentes = imgs.length;
+        const done = () => {
+          pendentes -= 1;
+          if (pendentes <= 0) setTimeout(dispararPrint, 120);
+        };
+        imgs.forEach(img => {
+          if (img.complete) done();
+          else {
+            img.addEventListener("load", done, { once: true });
+            img.addEventListener("error", done, { once: true });
+          }
+        });
+        setTimeout(dispararPrint, 1200);
+      };
+
+      setTimeout(dispararPrint, 1500);
+    }
+
+    function imprimirPedidoPorId(idPedido) {
+      const pedido = pedidosVitrine.find(p => String(p.id) === String(idPedido));
+      if (pedido) {
+        imprimirComandaObjeto(pedido);
+        return;
+      }
+      const lanc = lancamentosCaixa.find(l => String(l.id) === String(idPedido));
+      if (lanc) {
+        imprimirComandaObjeto({
+          id: lanc.id,
+          clienteNome: lanc.descricao,
+          pagamento: lanc.pagamento,
+          total: lanc.valor,
+          timestamp: lanc.timestamp
+        });
+      }
+    }
+
+    function imprimirComandaTeste() {
+      imprimirComandaObjeto({
+        id: "PED-TESTE-001",
+        clienteNome: "Guilherme (Teste)",
+        telefone: "51 99999-9999",
+        tipoEntrega: "Entrega (Delivery)",
+        endereco: "Rua Rafael Clark, 601 - Partenon",
+        pagamento: "Dinheiro",
+        obs: "Sem cebola • Pastel bem dourado",
+        subtotal: 59.90,
+        taxaEntrega: 27.00,
+        total: 86.90,
+        itens: [
+          { nome: "Combo família", tamanho: "UNICO", qtd: 1, total: 59.90 }
+        ],
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    function isMesmoDiaLocal(dataStr) {
+      if (!dataStr) return false;
+      const d = new Date(dataStr);
+      if (Number.isNaN(d.getTime())) return String(dataStr).slice(0, 10) === new Date().toISOString().slice(0, 10);
+      const agora = new Date();
+      return (
+        d.getFullYear() === agora.getFullYear() &&
+        d.getMonth() === agora.getMonth() &&
+        d.getDate() === agora.getDate()
+      );
+    }
+
+    function renderizarCaixa() {
+      const periodo = document.getElementById("filtro-periodo-caixa")?.value || "todos";
+      const listaFiltrada = periodo === "hoje"
+        ? lancamentosCaixa.filter(l => isMesmoDiaLocal(l.dataHoraLocal || l.timestamp))
+        : lancamentosCaixa;
+
+      let entradas = 0;
+      let saidas = 0;
+      const totaisPgto = { Pix: 0, Dinheiro: 0, "Cartão": 0 };
+
+      listaFiltrada.forEach(item => {
+        const parsed = parsearMoedaInput(item.valor);
+        const val = Number.isFinite(parsed) ? parsed : 0;
+        if (item.tipo === "saida") {
+          saidas += val;
+        } else {
+          entradas += val;
+          const pg = item.pagamento || "Pix";
+          if (totaisPgto[pg] !== undefined) totaisPgto[pg] += val;
+          else totaisPgto.Pix += val;
+        }
+      });
+
+      const saldo = entradas - saidas;
+
+      const elEnt = document.getElementById("caixa-entradas");
+      const elSai = document.getElementById("caixa-saidas");
+      const elSal = document.getElementById("caixa-saldo");
+      const elBadge = document.getElementById("badge-caixa");
+      const elPgtos = document.getElementById("caixa-pgtos");
+      const elLista = document.getElementById("lista-lancamentos-caixa");
+
+      if (elEnt) elEnt.textContent = formatarMoeda(entradas);
+      if (elSai) elSai.textContent = formatarMoeda(saidas);
+      if (elSal) elSal.textContent = formatarMoeda(saldo);
+      if (elBadge) elBadge.textContent = `Saldo: ${formatarMoeda(saldo)}`;
+
+      if (elPgtos) {
+        elPgtos.innerHTML = `
+          <span class="pgto-chip">💵 Dinheiro: ${formatarMoeda(totaisPgto.Dinheiro)}</span>
+          <span class="pgto-chip">💠 Pix: ${formatarMoeda(totaisPgto.Pix)}</span>
+          <span class="pgto-chip">💳 Cartão: ${formatarMoeda(totaisPgto["Cartão"])}</span>
+        `;
+      }
+
+      if (elLista) {
+        if (!listaFiltrada.length) {
+          elLista.innerHTML = `<p class="subtexto">Nenhum lançamento encontrado no caixa.</p>`;
+        } else {
+          elLista.innerHTML = listaFiltrada.map(item => {
+            const ehSaida = item.tipo === "saida";
+            const dataFmt = new Date(item.timestamp || item.dataHoraLocal || Date.now()).toLocaleString("pt-BR");
+            return `
+              <div class="lanc-item">
+                <div class="lanc-info">
+                  <strong>${escapeHtml(item.descricao || item.categoria || "Lançamento")}</strong>
+                  <small>${escapeHtml(item.categoria || "Outros")} • ${escapeHtml(item.pagamento || "Pix")} • ${escapeHtml(item.origem || "manual")} • ${escapeHtml(dataFmt)}</small>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="lanc-valor ${ehSaida ? "saida" : "entrada"}">${ehSaida ? "-" : "+"} ${formatarMoeda(item.valor)}</span>
+                  <button type="button" class="btn-logout btn-sm" onclick="excluirLancamentoCaixa('${escapeHtml(item.id)}')">Excluir</button>
+                </div>
+              </div>
+            `;
+          }).join("");
+        }
+      }
+
+      renderizarPedidosVitrine();
+    }
+
+    function renderizarPedidosVitrine() {
+      const cont = document.getElementById("lista-pedidos-vitrine");
+      if (!cont) return;
+
+      if (!pedidosVitrine.length) {
+        cont.innerHTML = `<p class="subtexto">Nenhum pedido recebido pela vitrine ainda.</p>`;
+        return;
+      }
+
+      cont.innerHTML = pedidosVitrine.map(raw => {
+        const p = normalizarPedidoVitrine(raw);
+        const itensTexto = Array.isArray(p.itens) && p.itens.length
+          ? p.itens.map(i => {
+              const tamTxt = i.tamanho && !["UNICO", "PADRÃO"].includes(String(i.tamanho).toUpperCase())
+                ? ` (${i.tamanho})`
+                : "";
+              let linha = `${i.qtd || 1}x ${i.nome}${tamTxt} - ${formatarMoeda(i.total)}`;
+              const subArr = Array.isArray(i.subItens) ? i.subItens : [];
+              if (subArr.length) {
+                linha += "\n" + subArr.map(s => `   + ${s.qtd || 1}x ${s.nome} - ${formatarMoeda(s.total)}`).join("\n");
+              }
+              if (i.obsItem) {
+                linha += `\n   Obs item: ${i.obsItem}`;
+              }
+              return linha;
+            }).join("\n")
+          : (p.obs || "Pedido registrado na vitrine");
+        const dataFmt = new Date(p.criadoEm || p.dataHoraLocal || Date.now()).toLocaleString("pt-BR");
+
+        return `
+          <div class="pedido-card">
+            <div class="pedido-topo">
+              <strong>#${escapeHtml(p.id)} • ${escapeHtml(p.clienteNome || "Cliente")}</strong>
+              <strong>${formatarMoeda(p.total)}</strong>
+            </div>
+            <div class="subtexto" style="margin-top:0;">
+              ${escapeHtml(p.tipoEntrega || "Entrega")} • ${escapeHtml(p.pagamento || "Pix")} • ${escapeHtml(dataFmt)}
+            </div>
+            ${p.telefone ? `<div class="subtexto">📞 ${escapeHtml(p.telefone)}</div>` : ""}
+            ${p.endereco ? `<div class="subtexto">📍 ${escapeHtml(p.endereco)}</div>` : ""}
+            <div class="pedido-itens">${escapeHtml(itensTexto)}</div>
+            <div class="subtexto" style="margin-bottom:8px;">
+              Subtotal: ${formatarMoeda(p.subtotal)} • Taxa entrega: ${formatarMoeda(p.taxaEntrega)}
+            </div>
+            ${p.obs ? `<div class="subtexto" style="margin-bottom:8px;">📝 Obs: ${escapeHtml(p.obs)}</div>` : ""}
+            <button type="button" class="btn-upload btn-sm" onclick="imprimirPedidoPorId('${escapeHtml(p.id)}')">🖨️ Imprimir Comanda</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function registrarLancamentoManual() {
+      const msg = document.getElementById("msg-caixa");
+      const tipo = document.getElementById("lanc-tipo")?.value === "saida" ? "saida" : "entrada";
+      const valor = parsearMoedaInput(document.getElementById("lanc-valor")?.value);
+      const pagamento = document.getElementById("lanc-pagamento")?.value || "Pix";
+      const categoria = (document.getElementById("lanc-categoria")?.value || "").trim() || (tipo === "saida" ? "Despesa" : "Venda Balcão");
+      const descricao = (document.getElementById("lanc-descricao")?.value || "").trim() || categoria;
+
+      if (!Number.isFinite(valor) || valor <= 0) {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Informe um valor maior que zero.";
+        }
+        return;
+      }
+
+      const agora = new Date();
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/fluxo-caixa`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            id: `fc-${Date.now()}`,
+            tipo,
+            valor,
+            pagamento,
+            categoria,
+            descricao,
+            dataHoraLocal: agora.toISOString(),
+            origem: "manual",
+            timestamp: agora.toISOString()
+          })
+        });
+
+        if (msg) {
+          msg.className = res.ok ? "msg" : "msg err";
+          msg.textContent = res.ok ? "Lançamento registrado no caixa!" : "Erro ao registrar lançamento.";
+        }
+
+        if (res.ok) {
+          document.getElementById("lanc-valor").value = "";
+          document.getElementById("lanc-descricao").value = "";
+          carregarPainel();
+        }
+      } catch {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Falha de conexão ao registrar lançamento.";
+        }
+      }
+    }
+
+    async function excluirLancamentoCaixa(id) {
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/fluxo-caixa/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) carregarPainel();
+      } catch {}
+    }
+
+    function normalizarCategoriaPainel(catRaw) {
+      const c = String(catRaw || "").toLowerCase().trim();
+      if (c.includes("combo")) return "combos";
+      if (c.includes("doce")) return "doces";
+      if (c.includes("porc")) return "porcoes";
+      if (c.includes("bebid")) return "bebidas";
+      return "salgados";
+    }
+
+    function toggleCategoriaPainel(chave) {
+      categoriasAbertas[chave] = !categoriasAbertas[chave];
+      aplicarFiltroItens();
+    }
+
+    function definirTodasCategorias(abrir) {
+      Object.keys(secoesFixasAbertas).forEach(chave => {
+        secoesFixasAbertas[chave] = abrir;
+      });
+      CATEGORIAS_PAINEL.forEach(c => {
+        categoriasAbertas[c.chave] = abrir;
+      });
+      aplicarEstadoSecoesFixas();
+      aplicarFiltroItens();
+    }
+
+    function toggleCamposTamanho(prefixo) {
+      const checked = document.getElementById(`${prefixo}-tamanhos`).checked;
+      document.getElementById(`box-tamanhos-${prefixo}`).style.display = checked ? "grid" : "none";
+    }
+
+    async function enviarAuth() {
+      const errEl = document.getElementById("login-erro");
+      const btnLogin = document.getElementById("btn-login");
+      apiBase = normalizarUrlApi(document.getElementById("api-url")?.value);
+      if (apiInputEl) apiInputEl.value = apiBase;
+
+      const usuario = (document.getElementById("login-user")?.value || "").trim().toLowerCase();
+      const senha = document.getElementById("login-pass")?.value || "";
+      const nome = (document.getElementById("reg-nome")?.value || "").trim();
+      const confirma = document.getElementById("reg-pass-confirma")?.value || "";
+
+      if (modoAuth === "register") {
+        if (usuario.length < 3) {
+          if (errEl) {
+            errEl.className = "msg err";
+            errEl.textContent = "O usuário deve ter pelo menos 3 caracteres.";
+          }
+          return;
+        }
+        if (senha.length < 4) {
+          if (errEl) {
+            errEl.className = "msg err";
+            errEl.textContent = "A senha deve ter pelo menos 4 caracteres.";
+          }
+          return;
+        }
+        if (senha !== confirma) {
+          if (errEl) {
+            errEl.className = "msg err";
+            errEl.textContent = "A confirmação da senha não confere.";
+          }
+          return;
+        }
+      }
+
+      if (errEl) {
+        errEl.className = "msg";
+        errEl.style.color = "var(--text-secondary)";
+        errEl.textContent = modoAuth === "register" ? "Criando login..." : "Conectando ao servidor...";
+      }
+      if (btnLogin) {
+        btnLogin.disabled = true;
+        btnLogin.textContent = modoAuth === "register" ? "Criando..." : "Entrando...";
+      }
+
+      try {
+        const endpoint = modoAuth === "register" ? "/api/auth/register" : "/api/auth/login";
+        const body = modoAuth === "register" ? { usuario, senha, nome } : { usuario, senha };
+
+        const res = await fetchComTimeout(`${apiBase}${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (errEl) {
+            errEl.className = "msg err";
+            errEl.style.color = "";
+            errEl.textContent = data.erro || data.error || "Não foi possível autenticar.";
+          }
+          return;
+        }
+        token = data.token;
+        usuarioLogado = data.usuario || usuario;
+        try {
+          localStorage.setItem("pg_token", token);
+          localStorage.setItem("pg_api", apiBase);
+          localStorage.setItem("pg_user", usuarioLogado);
+        } catch {}
+        if (errEl) errEl.textContent = "";
+        await carregarPainel();
+      } catch (err) {
+        if (errEl) {
+          errEl.className = "msg err";
+          errEl.style.color = "";
+          errEl.textContent = err?.name === "AbortError"
+            ? "O servidor demorou para responder. Tente novamente em instantes."
+            : `Não foi possível conectar ao backend (${apiBase}).`;
+        }
+      } finally {
+        if (btnLogin) {
+          btnLogin.disabled = false;
+          btnLogin.textContent = modoAuth === "register" ? "Criar Login e Entrar" : "Entrar no Painel";
+        }
+      }
+    }
+
+    function sair() {
+      token = "";
+      usuarioLogado = "";
+      try {
+        localStorage.removeItem("pg_token");
+        localStorage.removeItem("pg_user");
+      } catch {}
+      document.getElementById("painel-screen").style.display = "none";
+      document.getElementById("login-screen").style.display = "block";
+    }
+
+    async function buscarDadosPainel() {
+      const headers = { Authorization: `Bearer ${token}` };
+      let res = await fetchComTimeout(`${apiBase}/api/admin/dados`, { headers, cache: "no-store" });
+      if (res.status === 404) {
+        res = await fetchComTimeout(`${apiBase}/api/admin/produtos`, { headers, cache: "no-store" });
+      }
+      return res;
+    }
+
+    function preencherTarifas(data) {
+      const loja = data.loja || {};
+      const blocoEntrega = document.getElementById("bloco-entrega");
+      const editandoEntrega = blocoEntrega && blocoEntrega.contains(document.activeElement);
+      if (editandoEntrega) {
+        atualizarBadgeEntrega();
+        return;
+      }
+
+      const ativaEl = document.getElementById("entrega-ativa");
+      const raioEl = document.getElementById("raio-maximo-km");
+      const vKmEl = document.getElementById("valor-por-km");
+      const tempoEl = document.getElementById("tempo-entrega-input");
+
+      if (ativaEl) ativaEl.checked = loja.entregaAtiva !== false;
+      if (raioEl) raioEl.value = limitarRaioKm(loja.raioMaximoKm || 10);
+
+      const vKmRaw = loja.valorPorKm ?? data.valorPorKm ?? (loja.tarifaKm && loja.tarifaKm["1"]) ?? 3;
+      const vKmParsed = parsearMoedaInput(vKmRaw);
+      if (vKmEl) vKmEl.value = Number.isFinite(vKmParsed) ? vKmParsed : 3;
+      if (tempoEl) tempoEl.value = loja.tempoEntrega || "";
+
+      atualizarBadgeEntrega();
+    }
+
+    function normalizarListaAdicionais(data) {
+      const listaBruta = Array.isArray(data.adicionais)
+        ? data.adicionais
+        : Array.isArray(data.loja?.adicionais)
+          ? data.loja.adicionais
+          : [];
+
+      return listaBruta.map((a, idx) => ({
+        id: String(a.id || `adic-${idx + 1}`),
+        nome: String(a.nome || "").trim(),
+        tipo: String(a.tipo || a.categoria || "salgado").toLowerCase().includes("doce") ? "doce" : "salgado",
+        preco: parsearMoedaInput(a.preco ?? a.valor ?? 0) || 0,
+        ativo: a.ativo !== undefined ? Boolean(a.ativo) : (a.disponivel !== undefined ? Boolean(a.disponivel) : true)
+      })).filter(a => a.nome);
+    }
+
+    function renderizarAdicionais() {
+      atualizarBadgeAdicionais();
+      const cont = document.getElementById("lista-adicionais");
+      if (!adicionaisCarregados.length) {
+        cont.innerHTML = `<p class="subtexto">Nenhum adicional cadastrado ainda.</p>`;
+        return;
+      }
+
+      cont.innerHTML = adicionaisCarregados.map((a, idx) => `
+        <div class="item-row">
+          <div class="item-top">
+            <strong>${a.tipo === "doce" ? "🍫 Doce" : "🥟 Salgado"} • ${escapeHtml(a.nome)}</strong>
+            <label class="switch-wrap">
+              <span>${a.ativo ? "Ativo" : "Pausado"}</span>
+              <label class="switch">
+                <input type="checkbox" ${a.ativo ? "checked" : ""} onchange="alternarAdicionalLocal(${idx}, this.checked)">
+                <span class="slider"></span>
+              </label>
+            </label>
+          </div>
+          <div class="grid-3" style="margin-top: 6px;">
+            <div>
+              <label>Nome</label>
+              <input type="text" id="adic-nome-${idx}" value="${escapeHtml(a.nome)}" onchange="atualizarCampoAdicional(${idx})">
+            </div>
+            <div>
+              <label>Tipo</label>
+              <select id="adic-tipo-${idx}" onchange="atualizarCampoAdicional(${idx})">
+                <option value="salgado" ${a.tipo === "salgado" ? "selected" : ""}>Salgado</option>
+                <option value="doce" ${a.tipo === "doce" ? "selected" : ""}>Doce</option>
+              </select>
+            </div>
+            <div>
+              <label>Valor (R$)</label>
+              <input type="text" inputmode="decimal" id="adic-preco-${idx}" value="${a.preco}" onchange="atualizarCampoAdicional(${idx})">
+            </div>
+          </div>
+          <div style="margin-top: 10px;">
+            <button type="button" class="btn-logout btn-sm" onclick="removerAdicional(${idx})">Remover</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function atualizarCampoAdicional(idx) {
+      if (!adicionaisCarregados[idx]) return;
+      adicionaisCarregados[idx].nome = document.getElementById(`adic-nome-${idx}`).value.trim();
+      adicionaisCarregados[idx].tipo = document.getElementById(`adic-tipo-${idx}`).value;
+      const p = parsearMoedaInput(document.getElementById(`adic-preco-${idx}`).value);
+      adicionaisCarregados[idx].preco = Number.isFinite(p) ? p : 0;
+    }
+
+    function alternarAdicionalLocal(idx, ativo) {
+      if (!adicionaisCarregados[idx]) return;
+      adicionaisCarregados[idx].ativo = ativo;
+      renderizarAdicionais();
+      salvarAdicionais();
+    }
+
+    function adicionarAdicional() {
+      const nome = document.getElementById("novo-adic-nome").value.trim();
+      const tipo = document.getElementById("novo-adic-tipo").value;
+      const p = parsearMoedaInput(document.getElementById("novo-adic-preco").value);
+      const preco = Number.isFinite(p) ? p : 0;
+      const msg = document.getElementById("msg-adicionais");
+
+      if (!nome) {
+        msg.textContent = "Informe o nome do adicional.";
+        return;
+      }
+
+      secoesFixasAbertas.adicionais = true;
+      aplicarEstadoSecoesFixas();
+
+      adicionaisCarregados.push({
+        id: `adic-${Date.now()}`,
+        nome,
+        tipo,
+        preco,
+        ativo: true
+      });
+      document.getElementById("novo-adic-nome").value = "";
+      renderizarAdicionais();
+      salvarAdicionais();
+    }
+
+    function removerAdicional(idx) {
+      adicionaisCarregados.splice(idx, 1);
+      renderizarAdicionais();
+      salvarAdicionais();
+    }
+
+    async function salvarAdicionais() {
+      const msg = document.getElementById("msg-adicionais");
+      const listaLimpa = adicionaisCarregados.map((a, idx) => {
+        const nomeEl = document.getElementById(`adic-nome-${idx}`);
+        const tipoEl = document.getElementById(`adic-tipo-${idx}`);
+        const precoEl = document.getElementById(`adic-preco-${idx}`);
+        const p = precoEl ? parsearMoedaInput(precoEl.value) : parsearMoedaInput(a.preco);
+        return {
+          id: a.id || `adic-${idx + 1}`,
+          nome: nomeEl ? nomeEl.value.trim() : a.nome,
+          tipo: tipoEl ? tipoEl.value : a.tipo,
+          preco: Number.isFinite(p) ? p : 0,
+          ativo: Boolean(a.ativo)
+        };
+      }).filter(a => a.nome);
+
+      adicionaisCarregados = listaLimpa;
+      atualizarBadgeAdicionais();
+
+      try {
+        const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+        let res = await fetchComTimeout(`${apiBase}/api/admin/adicionais`, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({ adicionais: listaLimpa })
+        });
+
+        if (res.status === 404) {
+          res = await fetchComTimeout(`${apiBase}/api/admin/loja`, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify({ adicionais: listaLimpa })
+          });
+        }
+
+        msg.textContent = res.ok ? "Adicionais salvos e atualizados!" : "Salvo localmente (confira rota /api/admin/adicionais no servidor).";
+        if (res.ok) carregarPainel();
+      } catch {
+        msg.className = "msg err";
+        msg.textContent = "Falha de conexão ao salvar adicionais.";
+      }
+    }
+
+    async function carregarPainel() {
+      try {
+        const res = await buscarDadosPainel();
+        if (res.status === 401) return sair();
+        const data = await res.json();
+
+        if (data.usuarioAtual) {
+          usuarioLogado = data.usuarioAtual;
+          try { localStorage.setItem("pg_user", usuarioLogado); } catch {}
+        }
+        usuariosCadastrados = Array.isArray(data.usuarios) ? data.usuarios : [];
+
+        document.getElementById("login-screen").style.display = "none";
+        document.getElementById("painel-screen").style.display = "block";
+        aplicarEstadoSecoesFixas();
+        renderizarContaUsuarios();
+
+        preencherConfigImpressora(data.loja || {});
+        preencherTarifas(data);
+        adicionaisCarregados = normalizarListaAdicionais(data);
+        renderizarAdicionais();
+
+        lancamentosCaixa = Array.isArray(data.fluxoCaixa) ? data.fluxoCaixa : [];
+        const listaPedidosServidor = Array.isArray(data.pedidos) ? data.pedidos.map(normalizarPedidoVitrine) : [];
+        if (listaPedidosServidor.length || !pedidosVitrine.length) {
+          pedidosVitrine = listaPedidosServidor;
+        }
+
+        const novosPedidos = [];
+        pedidosVitrine.forEach(p => {
+          const pid = String(p.id || "");
+          if (!pid) return;
+          if (!primeiraCargaPedidos && !idsPedidosConhecidos.has(pid)) {
+            novosPedidos.push(p);
+          }
+          idsPedidosConhecidos.add(pid);
+        });
+        primeiraCargaPedidos = false;
+
+        renderizarCaixa();
+
+        if (configImpressora.autoImprimirNovoPedido && novosPedidos.length > 0) {
+          imprimirComandaObjeto(novosPedidos[0]);
+        }
+
+        produtosCarregados = Array.isArray(data.produtos) ? data.produtos : [];
+        aplicarFiltroItens();
+      } catch {}
+    }
+
+    function aplicarFiltroItens() {
+      const termo = (document.getElementById("busca-item")?.value || "").trim().toLowerCase();
+      const catFiltro = document.getElementById("filtro-cat-item")?.value || "todas";
+
+      const filtrados = produtosCarregados.filter(p => {
+        const catItem = normalizarCategoriaPainel(p.categoria);
+        const bateCat = catFiltro === "todas" || catItem === catFiltro;
+        if (!bateCat) return false;
+        if (!termo) return true;
+        const nome = String(p.nome || "").toLowerCase();
+        const desc = String(p.descricao || "").toLowerCase();
+        const id = String(p.id || "").toLowerCase();
+        return nome.includes(termo) || desc.includes(termo) || id.includes(termo);
+      });
+
+      renderizarListaAdmin(filtrados, termo, catFiltro);
+    }
+
+    function limparPesquisaItem() {
+      document.getElementById("busca-item").value = "";
+      document.getElementById("filtro-cat-item").value = "todas";
+      aplicarFiltroItens();
+    }
+
+    function renderizarCardItem(p) {
+      const disponivel = p.disponivel !== undefined ? Boolean(p.disponivel) : (p.ativo !== false);
+      const precoBase = p.precoBase ?? p.precoUnico ?? p.tamanhos?.medio ?? p.tamanhos?.pequeno ?? 0;
+      const temTamanhos = p.temTamanhos !== undefined
+        ? Boolean(p.temTamanhos)
+        : Boolean(p.tamanhos && (p.tamanhos.pequeno !== undefined || p.tamanhos.medio !== undefined || p.tamanhos.big !== undefined));
+      const precoPequeno = p.precoPequeno ?? p.tamanhos?.pequeno ?? "";
+      const precoMedio = p.precoMedio ?? p.tamanhos?.medio ?? 0;
+      const precoBig = p.precoBig ?? p.tamanhos?.big ?? 0;
+      const imgEscapada = escapeHtml(p.imagem || "");
+      const srcPreview = resolverSrcPreview(p.imagem);
+
+      return `
+        <div class="item-row">
+          <div class="item-top">
+            <strong>#${escapeHtml(p.id)} • ${escapeHtml(p.nome)}</strong>
+            <label class="switch-wrap">
+              <span>${disponivel ? "Disponível (Play)" : "Pausado"}</span>
+              <label class="switch">
+                <input type="checkbox" ${disponivel ? "checked" : ""} onchange="alternarDisponibilidade('${escapeHtml(p.id)}', this.checked)">
+                <span class="slider"></span>
+              </label>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label>Nome</label>
+              <input type="text" id="nome-${escapeHtml(p.id)}" value="${escapeHtml(p.nome || "")}">
+            </div>
+            <div>
+              <label>Foto do Celular / Arquivo ou URL</label>
+              <div class="foto-upload-box">
+                <img id="preview-${escapeHtml(p.id)}" class="foto-preview" src="${srcPreview}" alt="${imgEscapada}" style="display:${srcPreview ? "block" : "none"};" onerror="this.style.display='none';">
+                <div class="foto-acoes">
+                  <input type="file" id="file-${escapeHtml(p.id)}" accept="image/*" capture="environment" style="display:none;" onchange="handleUploadFoto(this, 'img-${escapeHtml(p.id)}', 'preview-${escapeHtml(p.id)}', 'status-img-${escapeHtml(p.id)}')">
+                  <button type="button" class="btn-upload btn-sm" onclick="document.getElementById('file-${escapeHtml(p.id)}').click()">📱 Enviar foto do celular</button>
+                  <input type="text" id="img-${escapeHtml(p.id)}" value="${imgEscapada}" oninput="atualizarPreviewImagem('img-${escapeHtml(p.id)}', 'preview-${escapeHtml(p.id)}')">
+                </div>
+              </div>
+              <div id="status-img-${escapeHtml(p.id)}" class="msg" style="margin-top:4px; font-size:12px;"></div>
+            </div>
+          </div>
+
+          <label>Descrição</label>
+          <input type="text" id="desc-${escapeHtml(p.id)}" value="${escapeHtml(p.descricao || "")}">
+
+          <div class="grid-2" style="margin-top: 6px;">
+            <div>
+              <label>Preço Base (R$)</label>
+              <input type="text" inputmode="decimal" id="base-${escapeHtml(p.id)}" value="${precoBase}">
+            </div>
+            <div style="display:flex; align-items:flex-end; padding-bottom: 6px;">
+              <label class="switch-wrap">
+                <input type="checkbox" id="tam-${escapeHtml(p.id)}" ${temTamanhos ? "checked" : ""} onchange="toggleCamposTamanho('item-${escapeHtml(p.id)}')">
+                <span>Tamanhos (Pequeno / Médio / Big)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="grid-3" id="box-tamanhos-item-${escapeHtml(p.id)}" style="display: ${temTamanhos ? "grid" : "none"};">
+            <div>
+              <label>Preço Pequeno (R$)</label>
+              <input type="text" inputmode="decimal" id="pequeno-${escapeHtml(p.id)}" value="${precoPequeno}" placeholder="Opcional">
+            </div>
+            <div>
+              <label>Preço Médio (R$)</label>
+              <input type="text" inputmode="decimal" id="medio-${escapeHtml(p.id)}" value="${precoMedio}">
+            </div>
+            <div>
+              <label>Preço Big (R$)</label>
+              <input type="text" inputmode="decimal" id="big-${escapeHtml(p.id)}" value="${precoBig}">
+            </div>
+          </div>
+
+          <div style="margin-top: 12px; display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+            <button type="button" class="btn-save btn-sm" onclick="salvarProduto('${escapeHtml(p.id)}', ${disponivel})">Salvar Item</button>
+            <span class="msg" id="msg-item-${escapeHtml(p.id)}" style="margin-top:0;"></span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderizarListaAdmin(produtos, termo = "", catFiltro = "todas") {
+      const cont = document.getElementById("lista-admin");
+      if (!produtos.length) {
+        cont.innerHTML = `<p class="subtexto">Nenhum item encontrado para a pesquisa.</p>`;
+        return;
+      }
+
+      const secoesExibidas = catFiltro === "todas"
+        ? CATEGORIAS_PAINEL
+        : CATEGORIAS_PAINEL.filter(c => c.chave === catFiltro);
+
+      cont.innerHTML = secoesExibidas.map(sec => {
+        const itensSecao = produtos.filter(p => normalizarCategoriaPainel(p.categoria) === sec.chave);
+        if (!itensSecao.length && (termo || catFiltro !== "todas")) return "";
+
+        const aberta = termo
+          ? itensSecao.length > 0
+          : (catFiltro !== "todas" ? true : Boolean(categoriasAbertas[sec.chave]));
+
+        const ativosCount = itensSecao.filter(p => (p.disponivel !== undefined ? Boolean(p.disponivel) : (p.ativo !== false))).length;
+
+        return `
+          <div class="cat-bloco ${aberta ? "aberta" : ""}">
+            <button type="button" class="cat-toggle-btn" onclick="toggleCategoriaPainel('${sec.chave}')">
+              <span class="cat-toggle-esq">
+                <span class="cat-seta">▶</span>
+                <span>${sec.titulo}</span>
+              </span>
+              <span class="cat-contador">${ativosCount}/${itensSecao.length} ativos</span>
+            </button>
+            <div class="cat-conteudo">
+              ${itensSecao.length ? itensSecao.map(renderizarCardItem).join("") : `<p class="subtexto">Nenhum item nesta categoria.</p>`}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function alternarDisponibilidade(id, disponivel) {
+      try {
+        let res = await fetchComTimeout(`${apiBase}/api/admin/produtos/${id}/disponibilidade`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ disponivel, ativo: disponivel })
+        });
+        if (res.status === 404) {
+          res = await fetchComTimeout(`${apiBase}/api/admin/produtos/${id}/toggle`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ disponivel, ativo: disponivel })
+          });
+        }
+        carregarPainel();
+      } catch {}
+    }
+
+    async function salvarProduto(id, disponivelAtual) {
+      const msg = document.getElementById(`msg-item-${id}`);
+      const precoBase = parsearMoedaInput(document.getElementById(`base-${id}`).value) || 0;
+      const temTamanhos = document.getElementById(`tam-${id}`).checked;
+      const peqRaw = document.getElementById(`pequeno-${id}`)?.value;
+      const peqParsed = peqRaw !== "" && peqRaw !== undefined ? parsearMoedaInput(peqRaw) : NaN;
+      const precoPequeno = Number.isFinite(peqParsed) ? peqParsed : null;
+      const precoMedio = parsearMoedaInput(document.getElementById(`medio-${id}`).value) || 0;
+      const precoBig = parsearMoedaInput(document.getElementById(`big-${id}`).value) || 0;
+
+      const tamanhosObj = temTamanhos
+        ? {
+            ...(precoPequeno !== null ? { pequeno: precoPequeno } : {}),
+            medio: precoMedio,
+            big: precoBig
+          }
+        : null;
+
+      const payload = {
+        nome: document.getElementById(`nome-${id}`).value.trim(),
+        imagem: document.getElementById(`img-${id}`).value.trim(),
+        descricao: document.getElementById(`desc-${id}`).value.trim(),
+        precoBase,
+        precoUnico: temTamanhos ? null : precoBase,
+        temTamanhos,
+        precoPequeno,
+        precoMedio,
+        precoBig,
+        tamanhos: tamanhosObj,
+        disponivel: disponivelAtual,
+        ativo: disponivelAtual
+      };
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/produtos/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify(payload)
+        });
+        msg.className = res.ok ? "msg" : "msg err";
+        msg.textContent = res.ok ? "Salvo e atualizado!" : "Erro ao salvar";
+        if (res.ok) carregarPainel();
+      } catch {
+        msg.className = "msg err";
+        msg.textContent = "Falha de conexão ao salvar";
+      }
+    }
+
+    async function criarProduto() {
+      const msg = document.getElementById("msg-novo");
+      const cat = document.getElementById("novo-cat").value;
+      const precoBase = parsearMoedaInput(document.getElementById("novo-preco").value) || 0;
+      const temTamanhos = document.getElementById("novo-tamanhos").checked;
+      const peqRaw = document.getElementById("novo-pequeno")?.value;
+      const peqParsed = peqRaw !== "" && peqRaw !== undefined ? parsearMoedaInput(peqRaw) : NaN;
+      const precoPequeno = Number.isFinite(peqParsed) ? peqParsed : null;
+      const precoMedio = parsearMoedaInput(document.getElementById("novo-medio").value) || 0;
+      const precoBig = parsearMoedaInput(document.getElementById("novo-big").value) || 0;
+
+      const tamanhosObj = temTamanhos
+        ? {
+            ...(precoPequeno !== null ? { pequeno: precoPequeno } : {}),
+            medio: precoMedio,
+            big: precoBig
+          }
+        : null;
+
+      const payload = {
+        categoria: cat,
+        nome: document.getElementById("novo-nome").value.trim(),
+        descricao: document.getElementById("novo-desc").value.trim(),
+        imagem: document.getElementById("novo-img").value.trim(),
+        precoBase,
+        precoUnico: temTamanhos ? null : precoBase,
+        temTamanhos,
+        precoPequeno,
+        precoMedio,
+        precoBig,
+        tamanhos: tamanhosObj,
+        disponivel: true,
+        ativo: true
+      };
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/produtos`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          categoriasAbertas[normalizarCategoriaPainel(cat)] = true;
+          msg.className = "msg";
+          msg.textContent = "Item adicionado e atualizado!";
+          document.getElementById("novo-nome").value = "";
+          document.getElementById("novo-img").value = "";
+          if (document.getElementById("novo-pequeno")) document.getElementById("novo-pequeno").value = "";
+          atualizarPreviewImagem("novo-img", "preview-novo-img");
+          carregarPainel();
+        } else {
+          msg.className = "msg err";
+          msg.textContent = "Preencha o nome do item.";
+        }
+      } catch {
+        msg.className = "msg err";
+        msg.textContent = "Falha de conexão ao adicionar item.";
+      }
+    }
+
+    async function salvarEntrega() {
+      const msg = document.getElementById("msg-entrega");
+      const vKmParsed = parsearMoedaInput(document.getElementById("valor-por-km")?.value);
+      const valorPorKm = Number.isFinite(vKmParsed) && vKmParsed >= 0 ? Number(vKmParsed.toFixed(2)) : 3.0;
+      const raioMaximoKm = limitarRaioKm(document.getElementById("raio-maximo-km")?.value);
+      const entregaAtiva = Boolean(document.getElementById("entrega-ativa")?.checked);
+      const tempoEntrega = (document.getElementById("tempo-entrega-input")?.value || "").trim();
+
+      document.getElementById("raio-maximo-km").value = raioMaximoKm;
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/entrega`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            entregaAtiva,
+            tempoEntrega,
+            raioMaximoKm,
+            valorPorKm
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        msg.className = res.ok ? "msg" : "msg err";
+        msg.textContent = res.ok
+          ? `Valor de ${formatarMoeda(data.valorPorKm ?? valorPorKm)}/km salvo até ${limitarRaioKm(data.raioMaximoKm ?? raioMaximoKm)} km!`
+          : (data.error || "Erro ao salvar.");
+        if (res.ok) {
+          document.getElementById("valor-por-km").value = data.valorPorKm ?? valorPorKm;
+          document.getElementById("raio-maximo-km").value = limitarRaioKm(data.raioMaximoKm ?? raioMaximoKm);
+          atualizarBadgeEntrega();
+        }
+      } catch {
+        msg.className = "msg err";
+        msg.textContent = "Falha de conexão ao salvar entrega.";
+      }
+    }
+
+    setInterval(() => {
+      const blocoEntrega = document.getElementById("bloco-entrega");
+      const editandoEntrega = blocoEntrega && blocoEntrega.contains(document.activeElement);
+      if (token && document.visibilityState === "visible" && !editandoEntrega) {
+        carregarPainel().catch(() => {});
+      }
+    }, 20000);
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+      });
+    }
+
+    if (token) carregarPainel();
+  </script>
+</body>
+</html>
