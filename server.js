@@ -601,16 +601,6 @@ app.post('/api/pedidos', async (req, res) => {
       return res.status(400).json({ error: 'Total do pedido inválido.' });
     }
 
-    const taxaRaw = body.taxaEntrega ?? body.frete ?? body.valorEntrega ?? body.taxa_entrega ?? 0;
-    const taxaParsed = parseValorDecimal(taxaRaw);
-    const taxaEntrega = Number.isFinite(taxaParsed) && taxaParsed >= 0 ? Number(taxaParsed.toFixed(2)) : 0;
-
-    const subRaw = body.subtotal;
-    const subParsed = subRaw !== undefined ? parseValorDecimal(subRaw) : NaN;
-    const subtotal = Number.isFinite(subParsed) && subParsed >= 0
-      ? Number(subParsed.toFixed(2))
-      : Number(Math.max(0, valorTotal - taxaEntrega).toFixed(2));
-
     const agora = new Date();
     const idPedido = String(body.id || body.numero || Date.now()).trim().slice(0, 60);
     const clienteNome = String(body.cliente?.nome || body.clienteNome || body.cliente || 'Cliente').trim().slice(0, 120);
@@ -626,8 +616,6 @@ app.post('/api/pedidos', async (req, res) => {
       id: idPedido,
       clienteNome,
       pagamento,
-      subtotal,
-      taxaEntrega,
       total: Number(valorTotal.toFixed(2)),
       status: body.status || 'confirmado',
       criadoEm: body.criadoEm || agora.toISOString()
@@ -670,53 +658,21 @@ async function atualizarPedidoAdminHandler(req, res) {
     }
 
     const atual = state.pedidos[idx];
-    const body = req.body || {};
-
-    const taxaEntradaRaw = body.taxaEntrega ?? body.frete ?? body.valorEntrega ?? body.taxa_entrega;
-    const taxaParsed = taxaEntradaRaw !== undefined ? parseValorDecimal(taxaEntradaRaw) : parseValorDecimal(atual.taxaEntrega);
-    if (!Number.isFinite(taxaParsed) || taxaParsed < 0) {
-      return res.status(400).json({ error: 'Taxa de entrega inválida.' });
-    }
-    const novaTaxa = Number(taxaParsed.toFixed(2));
-
-    const itensArr = Array.isArray(atual.itens) ? atual.itens : [];
-    const subtotalItens = itensArr.reduce((acc, item) => {
-      const valItem = parseValorDecimal(item.total ?? ((parseValorDecimal(item.precoUnitario ?? item.preco ?? 0) || 0) * (Number(item.qtd ?? item.quantidade ?? 1) || 1)));
-      return acc + (Number.isFinite(valItem) ? valItem : 0);
-    }, 0);
-
-    const subParsed = body.subtotal !== undefined
-      ? parseValorDecimal(body.subtotal)
-      : (subtotalItens > 0 ? subtotalItens : parseValorDecimal(atual.subtotal));
-    const subtotal = Number.isFinite(subParsed) && subParsed >= 0
-      ? Number(subParsed.toFixed(2))
-      : Number(Math.max(0, (parseValorDecimal(atual.total) || 0) - (parseValorDecimal(atual.taxaEntrega) || 0)).toFixed(2));
-
-    const totalBodyParsed = body.total !== undefined ? parseValorDecimal(body.total) : NaN;
-    const novoTotal = Number.isFinite(totalBodyParsed) && totalBodyParsed >= 0
-      ? Number(totalBodyParsed.toFixed(2))
-      : Number((subtotal + novaTaxa).toFixed(2));
+    const body = { ...(req.body || {}) };
+    delete body.taxaEntrega;
+    delete body.frete;
+    delete body.valorEntrega;
+    delete body.taxa_entrega;
 
     const atualizado = {
       ...atual,
       ...body,
       id: atual.id || idParam,
-      subtotal,
-      taxaEntrega: novaTaxa,
-      total: novoTotal
+      taxaEntrega: atual.taxaEntrega
     };
 
     state.pedidos[idx] = atualizado;
     await saveDb(state);
-
-    const lancId = `vitrine-${atualizado.id}`;
-    const lancExistente = (state.fluxoCaixa || []).find((l) => l.id === lancId || String(l.pedidoId || '') === String(atualizado.id));
-    if (lancExistente) {
-      await upsertLancamentoCaixa({
-        ...lancExistente,
-        valor: novoTotal
-      });
-    }
 
     return res.json({ ok: true, pedido: atualizado });
   } catch (err) {
