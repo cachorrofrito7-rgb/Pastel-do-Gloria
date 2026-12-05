@@ -33,12 +33,12 @@ function dadosIniciais() {
   return {
     loja: {
       nome: "Pastel do Glória",
-      whatsapp: "5551999999999",
+      whatsapp: "51993002005",
       enderecoCompleto: "Rua Manduca Nunes, 160 - Glória, Porto Alegre - RS",
       origemLat: -30.0565,
       origemLng: -51.2312,
       entregaAtiva: true,
-      raioMaximoKm: 10,
+      raioMaximoKm: 30,
       valorPorKm: 3,
       tempoEntrega: "de 45 minutos a 70 minutos",
       impressora: {
@@ -52,7 +52,7 @@ function dadosIniciais() {
       {
         usuario: "gloria",
         nome: "Administrador",
-        senhaHash: hashSenha("1234"),
+        senhaHash: hashSenha("admin321"),
         role: "admin"
       }
     ],
