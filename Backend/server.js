@@ -117,16 +117,16 @@ const DEFAULT_DB = {
     mensagemAberta: 'Aberto para pedidos',
     entregaAtiva: true,
     tarifaKm: {
-      '1': 6.0,
-      '2': 9.0,
-      '3': 12.0,
-      '4': 15.0,
-      '5': 18.0,
-      '6': 21.0,
-      '7': 24.0,
-      '8': 27.0,
-      '9': 30.0,
-      '10': 33.0
+      '1': null,
+      '2': null,
+      '3': null,
+      '4': null,
+      '5': null,
+      '6': null,
+      '7': null,
+      '8': null,
+      '9': null,
+      '10': null
     },
     impressora: {
       autoImprimirNovoPedido: false,
@@ -136,7 +136,7 @@ const DEFAULT_DB = {
     }
   },
   faixasEntrega: [
-    { ateKm: 1, taxa: 6.0 },
+    { ateKm: 1, taxa: null },
     { ateKm: 2, taxa: 9.0 },
     { ateKm: 3, taxa: 12.0 },
     { ateKm: 4, taxa: 15.0 },
