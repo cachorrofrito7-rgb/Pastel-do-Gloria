@@ -296,7 +296,6 @@
     }
     .btn-whats:disabled { background: #9ca3af; cursor: not-allowed; }
 
-    /* Pastel do Glória — experiência premium 2027 */
     :root {
       --primary: #c83b22;
       --primary-dark: #9f2d19;
@@ -432,7 +431,6 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
-
   </style>
 </head>
 <body>
@@ -446,7 +444,7 @@
       </div>
     </div>
     <div class="header-brand">
-      <img id="loja-logo" class="loja-logo" src="" alt="Logo Pastel do Glória" style="display: none;">
+      <img id="loja-logo" class="loja-logo" src="loja-logo.jpg" alt="Logo Pastel do Glória" style="display: none;">
       <div>
         <h1 id="loja-nome">Pastel do Glória</h1>
         <p id="loja-slogan">Pastéis tradicionais, especiais, doces e bebidas geladas!</p>
@@ -509,11 +507,11 @@
   <div class="modal-backdrop" id="modal-item" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
     <div class="modal-sheet">
       <div class="modal-hero-wrap">
-        <img id="modal-hero-img" class="modal-hero-img" src="" alt="">
+        <img id="modal-hero-img" class="modal-hero-img" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="Imagem do item selecionado">
         <button type="button" class="btn-fechar-modal" onclick="fecharModalItem()" aria-label="Fechar">✕</button>
       </div>
       <div class="modal-topo-info">
-        <h2 id="modal-titulo"></h2>
+        <h2 id="modal-titulo">Detalhes do item</h2>
         <p id="modal-desc"></p>
         <div class="modal-preco-base" id="modal-preco-base"></div>
       </div>
@@ -685,6 +683,35 @@
     let verificandoAtualizacao = false;
     let calculandoFrete = false;
 
+    function extrairNumeroInicial(nome = "") {
+      const match = String(nome).trim().match(/^0*(\d+)/);
+      return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
+    }
+
+    function ordenarItensCategoria(lista) {
+      return lista
+        .map((p, index) => {
+          const temOrdem = typeof p.ordem === "number" && Number.isFinite(p.ordem);
+          const numBase = extrairNumeroInicial(p.nome);
+          const alvo = typeof p.pertoDeNumero === "number" ? p.pertoDeNumero : numBase;
+          const offset = typeof p.posicaoRelativa === "number" ? p.posicaoRelativa : 0;
+
+          const chavePosicao = temOrdem
+            ? p.ordem
+            : (typeof p.pertoDeNumero === "number"
+              ? alvo + offset
+              : (numBase === 0 ? 1 + offset : numBase + offset));
+
+          return { p, index, chavePosicao, numBase };
+        })
+        .sort((a, b) => {
+          if (a.chavePosicao !== b.chavePosicao) return a.chavePosicao - b.chavePosicao;
+          if (a.numBase !== b.numBase) return a.numBase - b.numBase;
+          return a.index - b.index;
+        })
+        .map(({ p }) => p);
+    }
+
     function parsearMoeda(val) {
       if (typeof val === "number") return Number.isFinite(val) ? val : NaN;
       let s = String(val ?? "").trim().replace(/\s+/g, "").replace(/^R\$\s*/i, "");
@@ -822,6 +849,9 @@
         descricao: p.descricao || "",
         imagem: p.imagem || "",
         ativo: disponivel,
+        ordem: typeof p.ordem === "number" && Number.isFinite(p.ordem) ? p.ordem : undefined,
+        pertoDeNumero: typeof p.pertoDeNumero === "number" && Number.isFinite(p.pertoDeNumero) ? p.pertoDeNumero : undefined,
+        posicaoRelativa: typeof p.posicaoRelativa === "number" && Number.isFinite(p.posicaoRelativa) ? p.posicaoRelativa : undefined,
         precoUnico: p.precoUnico !== undefined ? Number(p.precoUnico) : null,
         tamanhos: p.tamanhos ? {
           pequeno: p.tamanhos.pequeno !== undefined ? Number(p.tamanhos.pequeno) : null,
@@ -866,6 +896,9 @@
           descricao: p.descricao,
           imagem: p.imagem,
           ativo: p.ativo,
+          ordem: p.ordem,
+          pertoDeNumero: p.pertoDeNumero,
+          posicaoRelativa: p.posicaoRelativa,
           precoUnico: p.precoUnico,
           tamanhos: p.tamanhos
         })),
@@ -935,10 +968,13 @@
       document.getElementById("opcao-retirada").textContent = `Retirada no Local (${LOJA.enderecoCompleto})`;
 
       const logoEl = document.getElementById("loja-logo");
-      if (LOJA.logoArquivo && !logoEl.getAttribute("src")) {
+      if (LOJA.logoArquivo) {
+        const alvoSrc = resolverImagem(LOJA.logoArquivo, "");
         logoEl.onerror = function () { this.style.display = "none"; };
         logoEl.onload = function () { this.style.display = "block"; };
-        logoEl.src = resolverImagem(LOJA.logoArquivo, "");
+        if (logoEl.getAttribute("src") !== alvoSrc) {
+          logoEl.src = alvoSrc;
+        }
       }
       atualizarStatusLoja();
     }
@@ -1470,7 +1506,9 @@
         return;
       }
       const cat = categorias.find(c => c.chave === categoriaAtiva) || categorias[0];
-      const itensCat = produtos.filter(p => p.categoria === cat.chave && p.ativo !== false);
+      const itensCat = ordenarItensCategoria(
+        produtos.filter(p => p.categoria === cat.chave && p.ativo !== false)
+      );
       const padrao = criarIconePadrao(cat.emoji);
 
       const cardsHtml = itensCat.map(p => {
