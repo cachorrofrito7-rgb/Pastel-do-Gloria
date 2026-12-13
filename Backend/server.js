@@ -38,6 +38,61 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use('/uploads', express.static(UPLOAD_DIR));
 
+function parseValorDecimal(val) {
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? val : NaN;
+  }
+  if (val === undefined || val === null) return NaN;
+  let str = String(val).trim().replace(/\s+/g, '').replace(/^R\$\s*/i, '');
+  if (!str) return NaN;
+  if (str.includes(',') && str.includes('.')) {
+    str = str.replace(/\./g, '').replace(',', '.');
+  } else if (str.includes(',')) {
+    str = str.replace(',', '.');
+  }
+  const num = Number(str);
+  return Number.isFinite(num) ? num : NaN;
+}
+
+function normalizarFaixasETarifa(faixasRaw, tarifaKmRaw) {
+  const mapaTaxas = {};
+
+  if (tarifaKmRaw && typeof tarifaKmRaw === 'object') {
+    Object.keys(tarifaKmRaw).forEach((chave) => {
+      const kmNum = Number(chave);
+      const valNum = parseValorDecimal(tarifaKmRaw[chave]);
+      if (Number.isFinite(kmNum) && kmNum > 0 && Number.isFinite(valNum) && valNum >= 0) {
+        mapaTaxas[String(kmNum)] = Number(valNum.toFixed(2));
+      }
+    });
+  }
+
+  let faixasLista = [];
+  if (Array.isArray(faixasRaw) && faixasRaw.length > 0) {
+    faixasLista = faixasRaw
+      .map((f) => ({
+        ateKm: Number(f.ateKm),
+        taxa: (f.taxa === null || f.taxa === undefined || String(f.taxa).trim() === '') ? 0 : parseValorDecimal(f.taxa)
+      }))
+      .filter((f) => Number.isFinite(f.ateKm) && f.ateKm > 0 && Number.isFinite(f.taxa) && f.taxa >= 0)
+      .sort((a, b) => a.ateKm - b.ateKm)
+      .map((f) => ({
+        ateKm: f.ateKm,
+        taxa: Number(f.taxa.toFixed(2))
+      }));
+
+    faixasLista.forEach((f) => {
+      mapaTaxas[String(f.ateKm)] = f.taxa;
+    });
+  } else if (Object.keys(mapaTaxas).length > 0) {
+    faixasLista = Object.keys(mapaTaxas)
+      .map((k) => ({ ateKm: Number(k), taxa: mapaTaxas[k] }))
+      .sort((a, b) => a.ateKm - b.ateKm);
+  }
+
+  return { faixasEntrega: faixasLista, tarifaKm: mapaTaxas };
+}
+
 const DEFAULT_ADICIONAIS = [
   { id: 'sal-catupiry', nome: 'Catupiry', tipo: 'salgado', preco: 5.0, ativo: true },
   { id: 'sal-cheddar', nome: 'Cheddar', tipo: 'salgado', preco: 5.0, ativo: true },
@@ -61,6 +116,18 @@ const DEFAULT_DB = {
     tempoEntrega: 'de 45 minutos a 70 minutos',
     mensagemAberta: 'Aberto para pedidos',
     entregaAtiva: true,
+    tarifaKm: {
+      '1': 0,
+      '2': null,
+      '3': null,
+      '4': null,
+      '5': null,
+      '6': null,
+      '7': null,
+      '8': null,
+      '9': null,
+      '10': null
+    },
     impressora: {
       autoImprimirNovoPedido: false,
       larguraPapel: '80mm',
@@ -69,7 +136,7 @@ const DEFAULT_DB = {
     }
   },
   faixasEntrega: [
-    { ateKm: 1, taxa: 6.0 },
+    { ateKm: 1, taxa: 0 },
     { ateKm: 2, taxa: 9.0 },
     { ateKm: 3, taxa: 12.0 },
     { ateKm: 4, taxa: 15.0 },
@@ -87,51 +154,52 @@ const DEFAULT_DB = {
     { id: 'combo-familia', nome: 'Combo família', categoria: 'combos', descricao: 'Combo família completo para compartilhar.', imagem: 'carne-panela.jpg', ativo: true, precoUnico: 79.00 },
     { id: 'combo-casal', nome: 'Combo casal', categoria: 'combos', descricao: 'Combo casal para dois.', imagem: 'frango-catupiry.jpg', ativo: true, precoUnico: 48.00 },
     { id: 'combo-individual', nome: 'Individual', categoria: 'combos', descricao: 'Combo individual.', imagem: 'calabresa-cheddar.jpg', ativo: true, precoUnico: 26.00 },
-    { id: '1', nome: '1 - Carne com ovo', categoria: 'salgados', descricao: 'Pastel tradicional de carne com ovo.', imagem: 'carne-moida-queijo-ovo.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '2', nome: '2 - Carne, ovo e queijo', categoria: 'salgados', descricao: 'Carne, ovo e queijo.', imagem: 'carne-moida-queijo-ovo.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '3', nome: '3 - Carne completo', categoria: 'salgados', descricao: 'Ovo, azeitonas e queijo.', imagem: 'carne-moida-queijo-ovo.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '4', nome: '4 - Frango com ovo', categoria: 'salgados', descricao: 'Frango com ovo.', imagem: 'frango-catupiry.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '5', nome: '5 - Frango, ovo e queijo', categoria: 'salgados', descricao: 'Frango, ovo e queijo.', imagem: 'frango-catupiry.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '6', nome: '6 - Frango Completo', categoria: 'salgados', descricao: 'Ovo, azeitonas e queijo.', imagem: 'frango-catupiry.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '7', nome: '7 - Frango com queijo mussarela', categoria: 'salgados', descricao: 'Frango com queijo mussarela.', imagem: 'frango-catupiry.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '8', nome: '8 - Frango 2 queijos', categoria: 'salgados', descricao: 'Cheddar e mussarela.', imagem: 'frango-catupiry.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '9', nome: '9 - Calabresa, ovo e queijo', categoria: 'salgados', descricao: 'Calabresa, ovo e queijo.', imagem: 'calabresa-cheddar.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '10', nome: '10 - Calabresa completo', categoria: 'salgados', descricao: 'Ovo, azeitona e queijo.', imagem: 'calabresa-cheddar.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '11', nome: '11 - Calabresa 2 queijos', categoria: 'salgados', descricao: 'Cheddar e mussarela.', imagem: 'calabresa-cheddar.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '12', nome: '12 - Calabresa com cheddar', categoria: 'salgados', descricao: 'Calabresa com cheddar.', imagem: 'calabresa-cheddar.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '13', nome: '13 - Queijo mussarela', categoria: 'salgados', descricao: 'Queijo mussarela.', imagem: 'quatro-queijos.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
-    { id: '14', nome: '14 - Palmito com mussarela', categoria: 'salgados', descricao: 'Palmito com mussarela.', imagem: 'quatro-queijos.jpg', ativo: true, tamanhos: { medio: 17.00, big: 24.00 } },
-    { id: '15', nome: '15 - Carne de panela com mussarela', categoria: 'salgados', descricao: 'Carne de panela com mussarela.', imagem: 'carne-panela.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
-    { id: '16', nome: '16 - Carne de panela 2 queijos', categoria: 'salgados', descricao: 'Cheddar e mussarela.', imagem: 'carne-panela.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
-    { id: '17', nome: '17 - Carne de panela', categoria: 'salgados', descricao: 'Catupiry e mussarela.', imagem: 'carne-panela.jpg', ativo: true, tamanhos: { medio: 25.00, big: 33.00 } },
-    { id: '18', nome: '18 - Alcatra com gorgonzola', categoria: 'salgados', descricao: 'Alcatra com gorgonzola.', imagem: 'carne-panela.jpg', ativo: true, tamanhos: { medio: 32.00, big: 39.00 } },
-    { id: '19', nome: '19 - Frango Catupiry', categoria: 'salgados', descricao: 'Frango com Catupiry.', imagem: 'frango-catupiry.jpg', ativo: true, tamanhos: { medio: 23.00, big: 29.00 } },
-    { id: '20', nome: '20 - Pizza', categoria: 'salgados', descricao: 'Queijo, tomate e orégano.', imagem: 'quatro-queijos.jpg', ativo: true, tamanhos: { medio: 21.00, big: 27.00 } },
-    { id: '21', nome: '21 - 3 queijos', categoria: 'salgados', descricao: 'Mussarela, catupiry, cheddar e oregano.', imagem: 'quatro-queijos.jpg', ativo: true, tamanhos: { medio: 22.00, big: 28.00 } },
-    { id: '22', nome: '22 - 4 queijos', categoria: 'salgados', descricao: 'Mussarela, catupiry, cheddar e gorgonzola.', imagem: 'quatro-queijos.jpg', ativo: true, tamanhos: { medio: 24.00, big: 31.00 } },
-    { id: '23', nome: '23 - Coração com queijo', categoria: 'salgados', descricao: 'Coração com queijo.', imagem: 'carne-panela.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
-    { id: '24', nome: '24 - Coração 2 queijos', categoria: 'salgados', descricao: 'Coração com 2 queijos.', imagem: 'carne-panela.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
-    { id: '25', nome: '25 - Coração, ovo, azeitonas e queijo', categoria: 'salgados', descricao: 'Coração, ovo, azeitonas e queijo.', imagem: 'carne-panela.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
-    { id: '26', nome: '26 - Camarão com mussarela', categoria: 'salgados', descricao: 'Camarão com mussarela.', imagem: 'camarao-especial.jpeg', ativo: true, tamanhos: { medio: 31.00, big: 38.00 } },
-    { id: '27', nome: '27 - Camarão com catupiry', categoria: 'salgados', descricao: 'Camarão com catupiry.', imagem: 'camarao-especial.jpeg', ativo: true, tamanhos: { medio: 35.00, big: 41.00 } },
-    { id: '28', nome: '28 - Camarão, ovo, azeitona, queijo', categoria: 'salgados', descricao: 'Camarão, ovo, azeitona e queijo.', imagem: 'camarao-especial.jpeg', ativo: true, tamanhos: { medio: 31.00, big: 38.00 } },
-    { id: '29', nome: '29 - Chocolate branco néstle', categoria: 'doces', descricao: 'Chocolate branco Nestlé.', imagem: 'ouro-branco.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-    { id: '30', nome: '30 - Chocolate preto néstle', categoria: 'doces', descricao: 'Chocolate preto Nestlé.', imagem: 'mms.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-    { id: '31', nome: '31 - Meio a Meio', categoria: 'doces', descricao: 'Choc preto e branco.', imagem: 'ouro-branco.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-    { id: '32', nome: '32 - Ouro branco com choc branco', categoria: 'doces', descricao: 'Ouro branco com chocolate branco.', imagem: 'ouro-branco.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-    { id: '33', nome: '33 - Ouro branco com choc preto', categoria: 'doces', descricao: 'Ouro branco com chocolate preto.', imagem: 'ouro-branco.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-    { id: '34', nome: '34 - Stikadinho meio a meio', categoria: 'doces', descricao: 'Stikadinho meio a meio.', imagem: 'chocolate-coco.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-    { id: '35', nome: '35 - Stikadinho choc preto', categoria: 'doces', descricao: 'Stikadinho com chocolate preto.', imagem: 'chocolate-coco.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-    { id: '36', nome: '36 - M&Ms com chocolate preto', categoria: 'doces', descricao: 'M&Ms com chocolate preto.', imagem: 'mms.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-    { id: '37', nome: '37 - M&ms com chocolate branco', categoria: 'doces', descricao: 'M&Ms com chocolate branco.', imagem: 'mms.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-    { id: '38', nome: '38 - Prestigio', categoria: 'doces', descricao: 'Chocolate preto e coco ralado.', imagem: 'chocolate-coco.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-    { id: '39', nome: '39 - Beijinho', categoria: 'doces', descricao: 'Chocolate branco com coco ralado.', imagem: 'chocolate-coco.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-    { id: '40', nome: '40 - Doce de leite mumu com banana', categoria: 'doces', descricao: 'Doce de leite Mumu com banana.', imagem: 'doce-mumu.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
-    { id: '42', nome: '42 - Romeu e Julieta', categoria: 'doces', descricao: 'Romeu e Julieta.', imagem: 'doce-mumu.jpg', ativo: true, tamanhos: { medio: 21.00, big: 25.00 } },
-    { id: '43', nome: '43 - Nutella com Banana', categoria: 'doces', descricao: 'Nutella com banana.', imagem: 'nutella-banana.jpg', ativo: true, tamanhos: { medio: 30.00 } },
-    { id: '44', nome: '44 - Nutella', categoria: 'doces', descricao: 'Nutella.', imagem: 'nutella-banana.jpg', ativo: true, tamanhos: { pequeno: 23.00 } },
-    { id: '45', nome: '45 - Nutella com leite ninho', categoria: 'doces', descricao: 'Nutella com leite Ninho.', imagem: 'nutella-banana.jpg', ativo: true, tamanhos: { pequeno: 25.00 } },
-    { id: '46', nome: '46 - Churros', categoria: 'doces', descricao: 'Doce de leite, açúcar e canela por fora.', imagem: 'doce-mumu.jpg', ativo: true, tamanhos: { pequeno: 19.00 } },
+    { id: '0', nome: '0 - Carne e queijo', categoria: 'salgados', descricao: 'Carne e queijo derretido.', imagem: '0.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '1', nome: '1 - Carne com ovo', categoria: 'salgados', descricao: 'Carne com ovo.', imagem: '1.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '2', nome: '2 - Carne, ovo e queijo', categoria: 'salgados', descricao: 'Carne, ovo e queijo.', imagem: '2.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '3', nome: '3 - Carne completo', categoria: 'salgados', descricao: 'Ovo, azeitonas e queijo.', imagem: '3.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '4', nome: '4 - Frango com ovo', categoria: 'salgados', descricao: 'Frango com ovo.', imagem: '4.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '5', nome: '5 - Frango, ovo e queijo', categoria: 'salgados', descricao: 'Frango, ovo e queijo.', imagem: '5.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '6', nome: '6 - Frango Completo', categoria: 'salgados', descricao: 'Ovo, azeitonas e queijo.', imagem: '6.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '7', nome: '7 - Frango com queijo mussarela', categoria: 'salgados', descricao: 'Frango com queijo mussarela.', imagem: '7.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '8', nome: '8 - Frango 2 queijos', categoria: 'salgados', descricao: 'Cheddar e mussarela.', imagem: '8.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '9', nome: '9 - Calabresa, ovo e queijo', categoria: 'salgados', descricao: 'Calabresa, ovo e queijo.', imagem: '9.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '10', nome: '10 - Calabresa completo', categoria: 'salgados', descricao: 'Ovo, azeitona e queijo.', imagem: '10.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '11', nome: '11 - Calabresa 2 queijos', categoria: 'salgados', descricao: 'Cheddar e mussarela.', imagem: '11.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '12', nome: '12 - Calabresa com cheddar', categoria: 'salgados', descricao: 'Calabresa com cheddar.', imagem: '12.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '13', nome: '13 - Queijo mussarela', categoria: 'salgados', descricao: 'Queijo mussarela.', imagem: '13.jpg', ativo: true, tamanhos: { medio: 20.00, big: 27.00 } },
+    { id: '14', nome: '14 - Palmito com mussarela', categoria: 'salgados', descricao: 'Palmito com mussarela.', imagem: '14.jpg', ativo: true, tamanhos: { medio: 17.00, big: 24.00 } },
+    { id: '15', nome: '15 - Carne de panela com mussarela', categoria: 'salgados', descricao: 'Carne de panela com mussarela.', imagem: '15.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
+    { id: '16', nome: '16 - Carne de panela 2 queijos', categoria: 'salgados', descricao: 'Cheddar e mussarela.', imagem: '16.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
+    { id: '17', nome: '17 - Carne de panela', categoria: 'salgados', descricao: 'Catupiry e mussarela.', imagem: '17.jpg', ativo: true, tamanhos: { medio: 25.00, big: 33.00 } },
+    { id: '18', nome: '18 - Alcatra com gorgonzola', categoria: 'salgados', descricao: 'Alcatra com gorgonzola.', imagem: '18.jpg', ativo: true, tamanhos: { medio: 32.00, big: 39.00 } },
+    { id: '19', nome: '19 - Frango Catupiry', categoria: 'salgados', descricao: 'Frango com Catupiry.', imagem: '19.jpg', ativo: true, tamanhos: { medio: 23.00, big: 29.00 } },
+    { id: '20', nome: '20 - Pizza', categoria: 'salgados', descricao: 'Queijo, tomate e orégano.', imagem: '20.jpg', ativo: true, tamanhos: { medio: 21.00, big: 27.00 } },
+    { id: '21', nome: '21 - 3 queijos', categoria: 'salgados', descricao: 'Mussarela, catupiry, cheddar e oregano.', imagem: '21.jpg', ativo: true, tamanhos: { medio: 22.00, big: 28.00 } },
+    { id: '22', nome: '22 - 4 queijos', categoria: 'salgados', descricao: 'Mussarela, catupiry, cheddar e gorgonzola.', imagem: '22.jpg', ativo: true, tamanhos: { medio: 24.00, big: 31.00 } },
+    { id: '23', nome: '23 - Coração com queijo', categoria: 'salgados', descricao: 'Coração com queijo.', imagem: '23.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
+    { id: '24', nome: '24 - Coração 2 queijos', categoria: 'salgados', descricao: 'Coração com 2 queijos.', imagem: '24.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
+    { id: '25', nome: '25 - Coração, ovo, azeitonas e queijo', categoria: 'salgados', descricao: 'Coração, ovo, azeitonas e queijo.', imagem: '25.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
+    { id: '26', nome: '26 - Camarão com mussarela', categoria: 'salgados', descricao: 'Camarão com mussarela.', imagem: '26.jpeg', ativo: true, tamanhos: { medio: 31.00, big: 38.00 } },
+    { id: '27', nome: '27 - Camarão com catupiry', categoria: 'salgados', descricao: 'Camarão com catupiry.', imagem: '27.jpeg', ativo: true, tamanhos: { medio: 35.00, big: 41.00 } },
+    { id: '28', nome: '28 - Camarão, ovo, azeitona, queijo', categoria: 'salgados', descricao: 'Camarão, ovo, azeitona e queijo.', imagem: '28.jpeg', ativo: true, tamanhos: { medio: 31.00, big: 38.00 } },
+    { id: '29', nome: '29 - Chocolate branco néstle', categoria: 'doces', descricao: 'Chocolate branco Nestlé.', imagem: '29.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
+    { id: '30', nome: '30 - Chocolate preto néstle', categoria: 'doces', descricao: 'Chocolate preto Nestlé.', imagem: '30.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
+    { id: '31', nome: '31 - Meio a Meio', categoria: 'doces', descricao: 'Choc preto e branco.', imagem: '31.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
+    { id: '32', nome: '32 - Ouro branco com choc branco', categoria: 'doces', descricao: 'Ouro branco com chocolate branco.', imagem: '32.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
+    { id: '33', nome: '33 - Ouro branco com choc preto', categoria: 'doces', descricao: 'Ouro branco com chocolate preto.', imagem: '33.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
+    { id: '34', nome: '34 - Stikadinho meio a meio', categoria: 'doces', descricao: 'Stikadinho meio a meio.', imagem: '34.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
+    { id: '35', nome: '35 - Stikadinho choc preto', categoria: 'doces', descricao: 'Stikadinho com chocolate preto.', imagem: '35.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
+    { id: '36', nome: '36 - M&Ms com chocolate preto', categoria: 'doces', descricao: 'M&Ms com chocolate preto.', imagem: '36.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
+    { id: '37', nome: '37 - M&ms com chocolate branco', categoria: 'doces', descricao: 'M&Ms com chocolate branco.', imagem: '37.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
+    { id: '38', nome: '38 - Prestigio', categoria: 'doces', descricao: 'Chocolate preto e coco ralado.', imagem: '38.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
+    { id: '39', nome: '39 - Beijinho', categoria: 'doces', descricao: 'Chocolate branco com coco ralado.', imagem: '39.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
+    { id: '40', nome: '40 - Doce de leite mumu com banana', categoria: 'doces', descricao: 'Doce de leite Mumu com banana.', imagem: '40.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
+    { id: '42', nome: '42 - Romeu e Julieta', categoria: 'doces', descricao: 'Romeu e Julieta.', imagem: '42.jpg', ativo: true, tamanhos: { medio: 21.00, big: 25.00 } },
+    { id: '43', nome: '43 - Nutella com Banana', categoria: 'doces', descricao: 'Nutella com banana.', imagem: '43.jpg', ativo: true, tamanhos: { medio: 30.00 } },
+    { id: '44', nome: '44 - Nutella', categoria: 'doces', descricao: 'Nutella.', imagem: '44.jpg', ativo: true, tamanhos: { pequeno: 23.00 } },
+    { id: '45', nome: '45 - Nutella com leite ninho', categoria: 'doces', descricao: 'Nutella com leite Ninho.', imagem: '45.jpg', ativo: true, tamanhos: { pequeno: 25.00 } },
+    { id: '46', nome: '46 - Churros', categoria: 'doces', descricao: 'Doce de leite, açúcar e canela por fora.', imagem: '46.jpg', ativo: true, tamanhos: { pequeno: 19.00 } },
     { id: 'beb-coca-2l', nome: 'Coca-cola 2L', categoria: 'bebidas', descricao: 'Refrigerante 2 litros.', imagem: 'refri-2l.jpg', ativo: true, precoUnico: 14.00 },
     { id: 'beb-coca-zero-2l', nome: 'Coca-cola zero 2L', categoria: 'bebidas', descricao: 'Refrigerante zero 2 litros.', imagem: 'refri-2l.jpg', ativo: true, precoUnico: 14.00 },
     { id: 'beb-fruki-2l', nome: 'Fruki guarana 2L', categoria: 'bebidas', descricao: 'Guaraná Fruki 2 litros.', imagem: 'fruki.jpg', ativo: true, precoUnico: 11.00 },
@@ -145,42 +213,94 @@ const DEFAULT_DB = {
   ]
 };
 
+const IMAGENS_PADRAO_POR_ID = Object.fromEntries(
+  DEFAULT_DB.produtos.map((p) => [String(p.id), p.imagem])
+);
+
+const IMAGENS_ANTIGAS_REPETIDAS = new Set([
+  'carne-moida-queijo-ovo.jpg',
+  'quatro-queijos.jpg',
+  'camarao-especial.jpeg',
+  'ouro-branco.jpg',
+  'mms.jpg',
+  'chocolate-coco.jpg',
+  'doce-mumu.jpg',
+  'nutella-banana.jpg'
+]);
+
+function sincronizarProdutosComIndex(listaProdutos) {
+  const mapaExistentes = new Map();
+  listaProdutos.forEach((p) => {
+    const idStr = String(p.id);
+    const imgAtual = String(p.imagem || '').trim();
+    const imgIndex = IMAGENS_PADRAO_POR_ID[idStr];
+    const imgSincronizada =
+      imgIndex && (!imgAtual || IMAGENS_ANTIGAS_REPETIDAS.has(imgAtual))
+        ? imgIndex
+        : imgAtual;
+
+    mapaExistentes.set(idStr, {
+      ...p,
+      id: idStr,
+      imagem: imgSincronizada
+    });
+  });
+
+  DEFAULT_DB.produtos.forEach((padrao) => {
+    if (!mapaExistentes.has(String(padrao.id))) {
+      mapaExistentes.set(String(padrao.id), { ...padrao });
+    }
+  });
+
+  return Array.from(mapaExistentes.values());
+}
+
 function normalizarAdicionais(lista) {
   if (!Array.isArray(lista)) return DEFAULT_ADICIONAIS;
   return lista
-    .map((a, idx) => ({
-      id: String(a.id || `adic-${idx + 1}`).slice(0, 60),
-      nome: String(a.nome || '').trim().slice(0, 80),
-      tipo: String(a.tipo || 'salgado').toLowerCase().includes('doce') ? 'doce' : 'salgado',
-      preco: Number.isFinite(Number(a.preco)) && Number(a.preco) >= 0 ? Number(Number(a.preco).toFixed(2)) : 0,
-      ativo: a.ativo !== undefined ? Boolean(a.ativo) : true
-    }))
+    .map((a, idx) => {
+      const precoParsed = parseValorDecimal(a.preco);
+      return {
+        id: String(a.id || `adic-${idx + 1}`).slice(0, 60),
+        nome: String(a.nome || '').trim().slice(0, 80),
+        tipo: String(a.tipo || 'salgado').toLowerCase().includes('doce') ? 'doce' : 'salgado',
+        preco: Number.isFinite(precoParsed) && precoParsed >= 0 ? Number(precoParsed.toFixed(2)) : 0,
+        ativo: a.ativo !== undefined ? Boolean(a.ativo) : true
+      };
+    })
     .filter((a) => a.nome);
 }
 
 function normalizarEstado(parsed) {
   const base = parsed && typeof parsed === 'object' ? parsed : {};
   const produtosBase = Array.isArray(base.produtos) && base.produtos.length > 0 ? base.produtos : DEFAULT_DB.produtos;
-  const combosPadrao = DEFAULT_DB.produtos.filter((p) => p.categoria === 'combos');
-  const temAlgumCombo = produtosBase.some((p) => String(p.categoria || '').toLowerCase().includes('combo'));
-  const produtosComCombos = temAlgumCombo ? produtosBase : [...combosPadrao, ...produtosBase];
+  const produtosSincronizados = sincronizarProdutosComIndex(produtosBase);
+
+  const { faixasEntrega, tarifaKm } = normalizarFaixasETarifa(
+    base.faixasEntrega,
+    base.loja && base.loja.tarifaKm ? base.loja.tarifaKm : DEFAULT_DB.loja.tarifaKm
+  );
+
+  const faixasFinais = faixasEntrega.length > 0 ? faixasEntrega : DEFAULT_DB.faixasEntrega;
+  const tarifaKmFinal = Object.keys(tarifaKm).length > 0
+    ? tarifaKm
+    : Object.fromEntries(faixasFinais.map((f) => [String(f.ateKm), f.taxa]));
 
   return {
     loja: {
       ...DEFAULT_DB.loja,
       ...(base.loja || {}),
+      tarifaKm: tarifaKmFinal,
       impressora: {
         ...DEFAULT_DB.loja.impressora,
         ...((base.loja && base.loja.impressora) || {})
       }
     },
-    faixasEntrega: Array.isArray(base.faixasEntrega) && base.faixasEntrega.length > 0
-      ? base.faixasEntrega
-      : DEFAULT_DB.faixasEntrega,
+    faixasEntrega: faixasFinais,
     adicionais: Array.isArray(base.adicionais) ? normalizarAdicionais(base.adicionais) : DEFAULT_ADICIONAIS,
     pedidos: Array.isArray(base.pedidos) ? base.pedidos.slice(0, 500) : [],
     fluxoCaixa: Array.isArray(base.fluxoCaixa) ? base.fluxoCaixa.slice(0, 1000) : [],
-    produtos: produtosComCombos
+    produtos: produtosSincronizados
   };
 }
 
@@ -250,8 +370,8 @@ async function initPostgres() {
     console.log('PostgreSQL inicializado com dados padrão do Pastel do Glória.');
   } else {
     state = normalizarEstado(res.rows[0].dados);
-    saveDbLocal(state);
-    console.log('Dados carregados do PostgreSQL (Neon).');
+    await saveDb(state);
+    console.log('Dados carregados e sincronizados do PostgreSQL (Neon).');
   }
 }
 
@@ -456,29 +576,32 @@ async function geocodeEnderecoPortoAlegre(endereco) {
 }
 
 function calcularTaxaPorDistancia(distanciaKm, faixas, raioMax = 10) {
-  const ordenadas = [...faixas]
-    .map((f) => ({ ateKm: Number(f.ateKm), taxa: Number(f.taxa) }))
-    .filter((f) => Number.isFinite(f.ateKm) && Number.isFinite(f.taxa))
+  const distancia = Number(distanciaKm);
+  const limite = Number(raioMax);
+  const limiteSeguro = Number.isFinite(limite) && limite > 0 ? limite : 10;
+  const ordenadas = (Array.isArray(faixas) ? faixas : [])
+    .map((f) => ({
+      ateKm: Number(f.ateKm),
+      taxa: (f.taxa === null || f.taxa === undefined || String(f.taxa).trim() === '') ? 0 : parseValorDecimal(f.taxa)
+    }))
+    .filter((f) => Number.isFinite(f.ateKm) && f.ateKm > 0 && Number.isFinite(f.taxa) && f.taxa >= 0)
     .sort((a, b) => a.ateKm - b.ateKm);
 
-  const limite = Number(raioMax) || 10;
-  if (distanciaKm > limite) {
-    return { foraDoRaio: true, limiteKm: limite, taxa: null };
+  if (!Number.isFinite(distancia) || distancia < 0) {
+    throw new Error('Distância inválida para cálculo da entrega.');
+  }
+  if (distancia > limiteSeguro) {
+    return { foraDoRaio: true, limiteKm: limiteSeguro, taxa: null };
+  }
+  if (!ordenadas.length) {
+    throw new Error('As faixas de entrega não estão configuradas.');
   }
 
-  for (const faixa of ordenadas) {
-    if (distanciaKm <= faixa.ateKm) {
-      return { foraDoRaio: false, limiteKm: limite, taxa: faixa.taxa, faixaAteKm: faixa.ateKm };
-    }
+  const faixa = ordenadas.find((f) => distancia <= f.ateKm);
+  if (!faixa) {
+    return { foraDoRaio: true, limiteKm: limiteSeguro, taxa: null };
   }
-
-  const ultima = ordenadas[ordenadas.length - 1];
-  return {
-    foraDoRaio: false,
-    limiteKm: limite,
-    taxa: ultima ? ultima.taxa : 33.0,
-    faixaAteKm: ultima ? ultima.ateKm : limite
-  };
+  return { foraDoRaio: false, limiteKm: limiteSeguro, taxa: Number(faixa.taxa.toFixed(2)), faixaAteKm: faixa.ateKm };
 }
 
 function slugifyId(nome) {
@@ -494,6 +617,8 @@ function slugifyId(nome) {
   );
 }
 
+app.get('/health', (req, res) => res.json({ ok: true, servico: 'Pastel do Glória API', status: 'online' }));
+
 app.get('/', (req, res) => {
   res.json({
     ok: true,
@@ -507,7 +632,7 @@ app.get('/api/cardapio', (req, res) => {
   const produtosAtivos = state.produtos.filter((p) => Boolean(p.ativo));
   const adicionaisAtivos = (state.adicionais || []).filter((a) => Boolean(a.ativo));
   res.json({
-    loja: state.loja,
+    loja: { ...state.loja, faixasEntrega: state.faixasEntrega, tarifaKm: state.loja.tarifaKm },
     faixasEntrega: state.faixasEntrega,
     adicionais: adicionaisAtivos,
     produtos: produtosAtivos
@@ -517,7 +642,7 @@ app.get('/api/cardapio', (req, res) => {
 app.post('/api/pedidos', async (req, res) => {
   try {
     const body = req.body || {};
-    const valorTotal = Number(body.total ?? body.valorTotal ?? body.valor ?? 0);
+    const valorTotal = parseValorDecimal(body.total ?? body.valorTotal ?? body.valor ?? 0);
     if (!Number.isFinite(valorTotal) || valorTotal <= 0 || valorTotal > 100000) {
       return res.status(400).json({ error: 'Total do pedido inválido.' });
     }
@@ -564,6 +689,46 @@ app.post('/api/pedidos', async (req, res) => {
     return res.status(500).json({ error: 'Erro ao registrar pedido.' });
   }
 });
+
+async function atualizarPedidoAdminHandler(req, res) {
+  try {
+    const idParam = String(req.params.id || '').trim();
+    if (!idParam) {
+      return res.status(400).json({ error: 'ID do pedido inválido.' });
+    }
+
+    state.pedidos = Array.isArray(state.pedidos) ? state.pedidos : [];
+    const idx = state.pedidos.findIndex((p) => String(p.id || p.codigo || p.numero || '') === idParam);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Pedido não encontrado.' });
+    }
+
+    const atual = state.pedidos[idx];
+    const body = { ...(req.body || {}) };
+    delete body.taxaEntrega;
+    delete body.frete;
+    delete body.valorEntrega;
+    delete body.taxa_entrega;
+
+    const atualizado = {
+      ...atual,
+      ...body,
+      id: atual.id || idParam,
+      taxaEntrega: atual.taxaEntrega
+    };
+
+    state.pedidos[idx] = atualizado;
+    await saveDb(state);
+
+    return res.json({ ok: true, pedido: atualizado });
+  } catch (err) {
+    console.error('Erro ao atualizar pedido:', err.message);
+    return res.status(500).json({ error: 'Erro ao atualizar pedido.' });
+  }
+}
+
+app.patch('/api/admin/pedidos/:id', requireAdmin, atualizarPedidoAdminHandler);
+app.put('/api/admin/pedidos/:id', requireAdmin, atualizarPedidoAdminHandler);
 
 app.post('/api/entrega/calcular', async (req, res) => {
   try {
@@ -616,6 +781,7 @@ app.post('/api/entrega/calcular', async (req, res) => {
       raioMaximoKm: raioMax,
       faixaAteKm: calculo.faixaAteKm,
       taxa: Number(calculo.taxa.toFixed(2)),
+      faixasEntrega: state.faixasEntrega,
       endereco: enderecoEncontrado
     });
   } catch (err) {
@@ -699,7 +865,7 @@ app.post('/api/admin/upload', requireAdmin, (req, res) => {
 async function responderDadosAdmin(req, res) {
   const fluxoCaixa = await listarFluxoCaixaBanco().catch(() => state.fluxoCaixa || []);
   res.json({
-    loja: state.loja,
+    loja: { ...state.loja, faixasEntrega: state.faixasEntrega, tarifaKm: state.loja.tarifaKm },
     faixasEntrega: state.faixasEntrega,
     adicionais: state.adicionais || [],
     pedidos: state.pedidos || [],
@@ -726,7 +892,7 @@ app.post('/api/admin/fluxo-caixa', requireAdmin, async (req, res) => {
     const body = req.body || {};
     const id = String(body.id || `fc-${Date.now()}`).trim().slice(0, 60);
     const tipo = body.tipo === 'saida' ? 'saida' : 'entrada';
-    const valor = Number(body.valor || 0);
+    const valor = parseValorDecimal(body.valor || 0);
     const descricao = String(body.descricao || body.categoria || 'Lançamento').trim().slice(0, 140);
     const categoria = String(body.categoria || 'Outros').trim().slice(0, 80);
     const pagamento = String(body.pagamento || 'Pix').trim().slice(0, 40);
@@ -803,19 +969,20 @@ app.post('/api/admin/produtos', requireAdmin, async (req, res) => {
     nome: String(body.nome).trim().slice(0, 120),
     categoria: String(body.categoria || 'salgados').trim().slice(0, 40),
     descricao: String(body.descricao || '').trim().slice(0, 240),
-    imagem: String(body.imagem || 'carne-panela.jpg').trim().slice(0, 2000000),
+    imagem: String(body.imagem || '0.jpg').trim().slice(0, 2000000),
     ativo: body.ativo !== undefined ? Boolean(body.ativo) : true
   };
 
   if (body.precoUnico !== undefined && body.precoUnico !== null && body.precoUnico !== '') {
-    const precoUnico = Number(body.precoUnico);
+    const precoUnico = parseValorDecimal(body.precoUnico);
     novoProduto.precoUnico = Number.isFinite(precoUnico) && precoUnico >= 0 ? Number(precoUnico.toFixed(2)) : 0;
   } else {
     const t = body.tamanhos || {};
     const tamanhos = {};
     ['pequeno', 'medio', 'big'].forEach((k) => {
-      if (t[k] !== undefined && t[k] !== null && t[k] !== '' && Number.isFinite(Number(t[k])) && Number(t[k]) >= 0) {
-        tamanhos[k] = Number(Number(t[k]).toFixed(2));
+      const val = parseValorDecimal(t[k]);
+      if (t[k] !== undefined && t[k] !== null && t[k] !== '' && Number.isFinite(val) && val >= 0) {
+        tamanhos[k] = Number(val.toFixed(2));
       }
     });
     if (Object.keys(tamanhos).length === 0) {
@@ -850,14 +1017,15 @@ app.put('/api/admin/produtos/:id', requireAdmin, async (req, res) => {
   };
 
   if (body.precoUnico !== undefined && body.precoUnico !== null && body.precoUnico !== '') {
-    const pu = Number(body.precoUnico);
+    const pu = parseValorDecimal(body.precoUnico);
     atualizado.precoUnico = Number.isFinite(pu) && pu >= 0 ? Number(pu.toFixed(2)) : 0;
     delete atualizado.tamanhos;
   } else if (body.tamanhos && typeof body.tamanhos === 'object') {
     const tamanhos = { ...(atual.tamanhos || {}) };
     ['pequeno', 'medio', 'big'].forEach((k) => {
-      if (body.tamanhos[k] !== undefined && body.tamanhos[k] !== null && body.tamanhos[k] !== '' && Number.isFinite(Number(body.tamanhos[k])) && Number(body.tamanhos[k]) >= 0) {
-        tamanhos[k] = Number(Number(body.tamanhos[k]).toFixed(2));
+      const val = parseValorDecimal(body.tamanhos[k]);
+      if (body.tamanhos[k] !== undefined && body.tamanhos[k] !== null && body.tamanhos[k] !== '' && Number.isFinite(val) && val >= 0) {
+        tamanhos[k] = Number(val.toFixed(2));
       }
     });
     atualizado.tamanhos = tamanhos;
@@ -898,27 +1066,18 @@ app.delete('/api/admin/produtos/:id', requireAdmin, async (req, res) => {
 });
 
 app.put('/api/admin/entrega', requireAdmin, async (req, res) => {
-  const { faixasEntrega, raioMaximoKm, entregaAtiva, tempoEntrega } = req.body || {};
-  if (!Array.isArray(faixasEntrega) || faixasEntrega.length === 0) {
-    return res.status(400).json({ error: 'Envie uma lista válida em faixasEntrega.' });
-  }
+  const { faixasEntrega, tarifaKm, raioMaximoKm, entregaAtiva, tempoEntrega } = req.body || {};
+  const normalizado = normalizarFaixasETarifa(faixasEntrega, tarifaKm);
 
-  const normalizadas = faixasEntrega
-    .map((f) => ({
-      ateKm: Number(f.ateKm),
-      taxa: Number(f.taxa)
-    }))
-    .filter((f) => Number.isFinite(f.ateKm) && Number.isFinite(f.taxa) && f.ateKm > 0 && f.taxa >= 0)
-    .sort((a, b) => a.ateKm - b.ateKm);
-
-  if (normalizadas.length === 0) {
+  if (normalizado.faixasEntrega.length === 0) {
     return res.status(400).json({ error: 'Nenhuma faixa válida encontrada.' });
   }
 
-  state.faixasEntrega = normalizadas.map((f) => ({
-    ateKm: f.ateKm,
-    taxa: Number(f.taxa.toFixed(2))
-  }));
+  state.faixasEntrega = normalizado.faixasEntrega;
+  state.loja.tarifaKm = {
+    ...(state.loja.tarifaKm || {}),
+    ...normalizado.tarifaKm
+  };
 
   if (raioMaximoKm !== undefined && Number.isFinite(Number(raioMaximoKm)) && Number(raioMaximoKm) > 0) {
     state.loja.raioMaximoKm = Number(raioMaximoKm);
@@ -932,7 +1091,9 @@ app.put('/api/admin/entrega', requireAdmin, async (req, res) => {
 
   await saveDb(state);
   return res.json({
+    ok: true,
     faixasEntrega: state.faixasEntrega,
+    tarifaKm: state.loja.tarifaKm,
     raioMaximoKm: state.loja.raioMaximoKm,
     entregaAtiva: state.loja.entregaAtiva,
     tempoEntrega: state.loja.tempoEntrega
