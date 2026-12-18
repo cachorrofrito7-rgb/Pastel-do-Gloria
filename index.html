@@ -563,6 +563,8 @@
       faixasEntrega: [],
       maxAdicionaisPorItem: 3,
       maxBebidasPorItem: 3,
+      horariosFuncionamento: null,
+      statusLojaBackend: null,
       agenda: {
         0: null,
         1: { abre: 18 * 60, fecha: 23 * 60 + 30 },
@@ -925,15 +927,66 @@
           faixasEntrega: infoLoja.faixasEntrega || [],
           tempoEntrega: infoLoja.tempoEntrega,
           entregaAtiva: infoLoja.entregaAtiva,
-          lojaAberta: infoLoja.lojaAberta
+          lojaAberta: infoLoja.lojaAberta,
+          horariosFuncionamento: infoLoja.horariosFuncionamento || null
         }
       });
+    }
+
+    function horaParaMinutos(hhmm) {
+      const m = String(hhmm || "").trim().match(/^(\d{2}):(\d{2})$/);
+      if (!m) return null;
+      return Number(m[1]) * 60 + Number(m[2]);
+    }
+
+    function obterDataBrasilInfo(dataReferencia = new Date()) {
+      const brDate = new Date(dataReferencia.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+      const ano = brDate.getFullYear();
+      const mes = String(brDate.getMonth() + 1).padStart(2, "0");
+      const diaMes = String(brDate.getDate()).padStart(2, "0");
+      return {
+        dataIso: `${ano}-${mes}-${diaMes}`,
+        diaSemana: brDate.getDay(),
+        minutos: brDate.getHours() * 60 + brDate.getMinutes()
+      };
     }
 
     function verificarLojaAberta(dataReferencia = new Date()) {
       if (LOJA.lojaAberta === false) {
         return { aberta: false, texto: "Loja fechada no momento" };
       }
+
+      const hf = LOJA.horariosFuncionamento;
+      if (hf && hf.dias && typeof hf.dias === "object") {
+        const infoBr = obterDataBrasilInfo(dataReferencia);
+        const pausas = Array.isArray(hf.pausas) ? hf.pausas : [];
+        const pausaHoje = pausas.find(p => p && p.data === infoBr.dataIso);
+        if (pausaHoje) {
+          return {
+            aberta: false,
+            texto: pausaHoje.motivo ? `Loja fechada • ${pausaHoje.motivo}` : "Loja fechada hoje"
+          };
+        }
+
+        const regraDia = hf.dias[infoBr.diaSemana] || hf.dias[String(infoBr.diaSemana)];
+        if (regraDia) {
+          if (!regraDia.aberta) {
+            return { aberta: false, texto: `Loja fechada • ${regraDia.nome || "hoje"}` };
+          }
+          const minAbre = horaParaMinutos(regraDia.abre);
+          const minFecha = horaParaMinutos(regraDia.fecha);
+          if (minAbre !== null && minFecha !== null) {
+            if (infoBr.minutos >= minAbre && infoBr.minutos <= minFecha) {
+              return { aberta: true, texto: "Loja aberta agora" };
+            }
+            return {
+              aberta: false,
+              texto: infoBr.minutos < minAbre ? `Loja fechada • Abre às ${regraDia.abre}h` : "Loja fechada agora"
+            };
+          }
+        }
+      }
+
       const dia = dataReferencia.getDay();
       const min = dataReferencia.getHours() * 60 + dataReferencia.getMinutes();
       const faixa = LOJA.agenda ? LOJA.agenda[dia] : null;
@@ -1017,6 +1070,15 @@
           if (data.loja.tempoEntrega) LOJA.tempoEntrega = data.loja.tempoEntrega;
           if (data.loja.entregaAtiva !== undefined) LOJA.entregaAtiva = Boolean(data.loja.entregaAtiva);
           if (data.loja.lojaAberta !== undefined) LOJA.lojaAberta = Boolean(data.loja.lojaAberta);
+          if (data.loja.horariosFuncionamento && typeof data.loja.horariosFuncionamento === "object") {
+            LOJA.horariosFuncionamento = data.loja.horariosFuncionamento;
+          }
+          if (data.statusLoja && typeof data.statusLoja === "object") {
+            LOJA.statusLojaBackend = data.statusLoja;
+            if (typeof data.statusLoja.aberta === "boolean") {
+              LOJA.lojaAberta = data.statusLoja.aberta;
+            }
+          }
         }
 
         let proximosProdutos = produtos;
