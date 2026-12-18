@@ -10,8 +10,8 @@ const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'store.json');
 
-const ADMIN_USER = process.env.ADMIN_USER || 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASS || '1234';
+const ADMIN_USER = process.env.ADMIN_USER || 'Gloria';
+const ADMIN_PASS = process.env.ADMIN_PASS || 'admin321';
 const ADMIN_SECRET = process.env.ADMIN_SECRET || crypto.randomBytes(32).toString('hex');
 
 const LOJA_ORIGEM = {
@@ -23,7 +23,7 @@ const LOJA_ORIGEM = {
 
 const DIAS_PADRAO = {
   0: { nome: 'Domingo', aberta: true, abre: '18:00', fecha: '23:00' },
-  1: { nome: 'Segunda-Feira', aberta: false, abre: '18:00', fecha: '23:00' },
+  1: { nome: 'Segunda-Feira', Fechado: false, abre: 'null' },
   2: { nome: 'Terça-Feira', aberta: true, abre: '18:00', fecha: '23:00' },
   3: { nome: 'Quarta-Feira', aberta: true, abre: '18:00', fecha: '23:00' },
   4: { nome: 'Quinta-Feira', aberta: true, abre: '18:00', fecha: '23:15' },
