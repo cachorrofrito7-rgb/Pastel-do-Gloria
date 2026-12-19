@@ -419,7 +419,12 @@
         <label for="p-desc">Descrição</label>
         <input id="p-desc" type="text" value="${(p.descricao || '').replace(/"/g, '&quot;')}" placeholder="Ingredientes ou detalhes">
         <label for="p-img">Arquivo de imagem</label>
-        <input id="p-img" type="text" value="${(p.imagem || '').replace(/"/g, '&quot;')}" placeholder="Ex: 19.jpg">
+        <input id="p-img" type="text" value="${(p.imagem || '').replace(/"/g, '&quot;')}" placeholder="Ex: 19.jpg ou uploads/...">
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+          <input id="p-file" type="file" accept="image/*" capture="environment" style="display:none;" onchange="uploadFotoProduto(this)">
+          <button type="button" class="btn-mini" onclick="document.getElementById('p-file').click()">📷 Galeria / Câmera</button>
+          <span id="p-upload-status" class="row-sub" style="align-self:center;margin:0;"></span>
+        </div>
 
         <div id="box-preco-unico" class="${usaUnico ? '' : 'hidden'}">
           <label for="p-unico">Preço único (R$)</label>
@@ -440,6 +445,41 @@
         </div>
         <button type="button" class="btn-primary ok" onclick="saveProdutoSheet(${isNew ? 'null' : idx})">${isNew ? 'Adicionar e salvar' : 'Salvar produto'}</button>
       `);
+    }
+
+    async function uploadFotoProduto(input) {
+      const file = input.files && input.files[0];
+      const statusEl = document.getElementById('p-upload-status');
+      if (!file) return;
+
+      if (file.size > 4 * 1024 * 1024) {
+        statusEl.textContent = 'Máximo 4 MB.';
+        input.value = '';
+        return;
+      }
+
+      statusEl.textContent = 'Enviando...';
+      try {
+        const base64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+
+        const data = await apiFetch('/api/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nome: file.name, base64 })
+        });
+
+        document.getElementById('p-img').value = data.imagem;
+        statusEl.textContent = 'Foto enviada.';
+      } catch (e) {
+        statusEl.textContent = e.message || 'Erro no upload.';
+      } finally {
+        input.value = '';
+      }
     }
 
     function togglePriceFields() {
@@ -684,10 +724,65 @@
       showToast('Cardápio salvo no servidor.');
     }
 
+    function imprimirComanda(idx) {
+      const p = state.pedidos[idx];
+      if (!p) return;
+
+      const itensHtml = (p.itens || []).map(i => {
+        const sub = (i.subItens || []).map(s => `<div class="sub">+ ${s.qtd}x ${s.nome} — R$ ${Number(s.total || 0).toFixed(2)}</div>`).join('');
+        const obs = i.obsItem ? `<div class="sub">Obs: ${i.obsItem}</div>` : '';
+        return `<div class="item"><strong>${i.montagem || `${i.qtd}x ${i.nome}`}</strong>${sub}${obs}</div>`;
+      }).join('');
+
+      const win = window.open('', '_blank', 'width=380,height=640');
+      if (!win) return alert('Permita pop-ups para imprimir a comanda.');
+
+      win.document.write(`
+        <!doctype html><html><head><meta charset="utf-8"><title>Comanda ${p.id}</title>
+        <style>
+          body{font-family:monospace;width:58mm;max-width:100%;margin:0 auto;padding:8px;color:#000;font-size:12px;}
+          h2{font-size:14px;text-align:center;margin:0 0 4px;}
+          .line{border-top:1px dashed #000;margin:8px 0;}
+          .item{margin:6px 0;}.sub{padding-left:10px;font-size:11px;}
+          .row{display:flex;justify-content:space-between;}
+          @media print{@page{margin:2mm;}}
+        </style></head><body>
+          <h2>${state.loja?.nome || 'Pastel do Glória'}</h2>
+          <div style="text-align:center;font-size:11px;">COMANDA (NÃO FISCAL)</div>
+          <div class="line"></div>
+          <div>Pedido: ${p.id}</div>
+          <div>Cliente: ${p.clienteNome || ''} (${p.telefone || ''})</div>
+          <div>Tipo: ${p.tipoEntrega || ''}</div>
+          ${p.endereco ? `<div>End: ${p.endereco}</div>` : ''}
+          <div class="line"></div>
+          ${itensHtml}
+          <div class="line"></div>
+          <div class="row"><span>Subtotal</span><span>R$ ${Number(p.subtotal || 0).toFixed(2)}</span></div>
+          <div class="row"><span>Entrega</span><span>R$ ${Number(p.taxaEntrega || 0).toFixed(2)}</span></div>
+          <div class="row"><strong>TOTAL</strong><strong>R$ ${Number(p.total || 0).toFixed(2)}</strong></div>
+          <div>Pagamento: ${p.pagamento || ''}</div>
+          ${p.obs ? `<div>Obs geral: ${p.obs}</div>` : ''}
+          <script>window.onload=()=>setTimeout(()=>{window.print();},150);<\/script>
+        </body></html>
+      `);
+      win.document.close();
+    }
+
     async function loadPedidos() {
       const data = await apiFetch('/api/pedidos');
       const pedidos = Array.isArray(data.pedidos) ? data.pedidos : [];
-      document.getElementById('pedidos-list').innerHTML = pedidos.map(p => `<div class="row-line"><div class="row-main"><div class="row-title">${p.id} • ${p.clienteNome}</div><div class="row-sub">${p.tipoEntrega} • ${p.pagamento} • R$ ${Number(p.total || 0).toFixed(2)}</div></div></div>`).join('') || '<div class="row-line"><span class="row-sub">Nenhum pedido.</span></div>';
+      state.pedidos = pedidos;
+      document.getElementById('pedidos-list').innerHTML = pedidos.map((p, idx) => `
+        <div class="row-line">
+          <div class="row-main">
+            <div class="row-title">${p.id} • ${p.clienteNome}</div>
+            <div class="row-sub">${p.tipoEntrega} • ${p.pagamento} • R$ ${Number(p.total || 0).toFixed(2)}</div>
+          </div>
+          <div class="row-right">
+            <button type="button" class="btn-mini" onclick="imprimirComanda(${idx})">Imprimir</button>
+          </div>
+        </div>
+      `).join('') || '<div class="row-line"><span class="row-sub">Nenhum pedido.</span></div>';
     }
 
     document.getElementById('login-api').value = localStorage.getItem('pg_api') || '';
