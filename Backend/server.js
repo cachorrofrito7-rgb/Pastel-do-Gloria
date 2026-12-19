@@ -9,6 +9,7 @@ const PORT = Number(process.env.PORT) || 3000;
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'store.json');
+const UPLOAD_DIR = path.join(DATA_DIR.endsWith('data') ? __dirname : DATA_DIR, 'uploads');
 
 const ADMIN_USER = String(process.env.ADMIN_USER || 'gloria').trim();
 const ADMIN_PASS = String(process.env.ADMIN_PASS || '1234');
@@ -336,8 +337,48 @@ function distanciaHaversineKm(lat1, lon1, lat2, lon2) {
 
 app.disable('x-powered-by');
 app.use(cors({ origin: true, credentials: false }));
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '10mb' }));
 app.use(express.static(__dirname));
+app.use('/uploads', express.static(UPLOAD_DIR));
+
+app.post('/api/upload', exigirAdmin, (req, res) => {
+  try {
+    const nomeOriginal = String(req.body?.nome || 'foto.jpg');
+    const dataUrl = String(req.body?.base64 || '');
+    const match = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+
+    if (!match) {
+      return res.status(400).json({ error: 'Formato inválido. Use JPG, PNG ou WEBP.' });
+    }
+
+    const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+    const buffer = Buffer.from(match[2], 'base64');
+    const maxBytes = 4 * 1024 * 1024;
+
+    if (!buffer.length || buffer.length > maxBytes) {
+      return res.status(400).json({ error: 'Imagem vazia ou maior que 4 MB.' });
+    }
+
+    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+    const baseLimpo = path
+      .basename(nomeOriginal, path.extname(nomeOriginal))
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]/g, '-')
+      .slice(0, 32) || 'item';
+
+    const arquivo = `${baseLimpo}-${Date.now()}.${ext}`;
+    const destino = path.join(UPLOAD_DIR, arquivo);
+    fs.writeFileSync(destino, buffer);
+
+    return res.status(201).json({
+      ok: true,
+      imagem: `uploads/${arquivo}`
+    });
+  } catch (err) {
+    console.error('[upload]', err?.message || err);
+    return res.status(500).json({ error: 'Falha ao salvar a imagem.' });
+  }
+});
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -421,7 +462,12 @@ app.post('/api/cardapio', exigirAdmin, (req, res) => {
     estado.loja.horariosFuncionamento = normalizarHorariosFuncionamento(req.body.horariosFuncionamento);
   }
   if (Array.isArray(req.body?.produtos)) {
-    estado.produtos = req.body.produtos;
+    estado.produtos = req.body.produtos
+      .filter((p) => p && String(p.nome || '').trim())
+      .map((p, i) => {
+        const ativo = p.ativo !== undefined ? Boolean(p.ativo) : (p.disponivel !== undefined ? Boolean(p.disponivel) : true);
+        return { ...p, id: String(p.id || `prod-${Date.now()}-${i}`), ativo, disponivel: ativo };
+      });
   }
   if (Array.isArray(req.body?.adicionais)) {
     estado.adicionais = req.body.adicionais;
