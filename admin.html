@@ -88,6 +88,12 @@
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
     .pausa-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
     .link-del { background: none; border: none; color: var(--brand); font-weight: 700; font-size: 13px; cursor: pointer; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .kpi-card { background: #fff; border-radius: 12px; padding: 12px; }
+    .kpi-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 15px; font-weight: 700; margin-top: 4px; }
+    .kpi-val.ok { color: var(--ok); }
+    .kpi-val.err { color: var(--brand); }
   </style>
 </head>
 <body>
@@ -124,6 +130,7 @@
         <button type="button" class="pill" data-tab="horarios" onclick="setTab('horarios')">Horários</button>
         <button type="button" class="pill" data-tab="loja" onclick="setTab('loja')">Loja e entrega</button>
         <button type="button" class="pill" data-tab="pedidos" onclick="setTab('pedidos')">Pedidos</button>
+        <button type="button" class="pill" data-tab="caixa" onclick="setTab('caixa')">Caixa</button>
       </div>
 
       <div class="msg-ok hidden" id="toast"></div>
@@ -187,6 +194,15 @@
 
       <div id="tab-pedidos" class="hidden">
         <div class="list-card" id="pedidos-list"></div>
+      </div>
+
+      <div id="tab-caixa" class="hidden">
+        <div class="toolbar-card">
+          <input id="caixa-data" type="date" style="flex:1;margin:0;" onchange="loadCaixa()">
+          <button type="button" class="btn-add" onclick="openCaixaSheet()">+ Lançamento</button>
+        </div>
+        <div class="kpi-grid" id="caixa-kpis"></div>
+        <div class="list-card" id="caixa-list"></div>
       </div>
     </section>
   </main>
@@ -337,20 +353,97 @@
     function setTab(tab) {
       tabAtual = tab;
       document.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p.dataset.tab === tab));
-      ['produtos', 'adicionais', 'horarios', 'loja', 'pedidos'].forEach(t => {
+      ['produtos', 'adicionais', 'horarios', 'loja', 'pedidos', 'caixa'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
       });
       const fBtn = document.getElementById('footer-btn');
       if (tab === 'horarios') { fBtn.textContent = 'Editar todos os horários'; fBtn.className = 'btn-primary'; }
       else if (tab === 'pedidos') { fBtn.textContent = 'Atualizar pedidos'; fBtn.className = 'btn-primary'; }
+      else if (tab === 'caixa') { fBtn.textContent = 'Atualizar caixa'; fBtn.className = 'btn-primary'; }
       else { fBtn.textContent = 'Salvar alterações no servidor'; fBtn.className = 'btn-primary ok'; }
       if (tab === 'pedidos') loadPedidos();
+      if (tab === 'caixa') loadCaixa();
     }
 
     function footerAction() {
       if (tabAtual === 'horarios') openAllDaysSheet();
       else if (tabAtual === 'pedidos') loadPedidos();
+      else if (tabAtual === 'caixa') loadCaixa();
       else saveCardapio();
+    }
+
+    async function loadCaixa() {
+      const dataInput = document.getElementById('caixa-data');
+      const data = dataInput?.value || '';
+      const qs = data ? `?data=${encodeURIComponent(data)}` : '';
+      const res = await apiFetch(`/api/fluxo-caixa${qs}`);
+      const r = res.resumo || { entradas: 0, saidas: 0, saldo: 0 };
+      const lancamentos = Array.isArray(res.lancamentos) ? res.lancamentos : [];
+
+      document.getElementById('caixa-kpis').innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Entradas</div><div class="kpi-val ok">R$ ${Number(r.entradas || 0).toFixed(2)}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Saídas</div><div class="kpi-val err">R$ ${Number(r.saidas || 0).toFixed(2)}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Saldo</div><div class="kpi-val">R$ ${Number(r.saldo || 0).toFixed(2)}</div></div>
+      `;
+
+      document.getElementById('caixa-list').innerHTML = lancamentos.map(l => `
+        <div class="row-line">
+          <div class="row-main">
+            <div class="row-title">${l.descricao}</div>
+            <div class="row-sub">${l.data} • ${l.categoria} • ${l.pagamento}</div>
+          </div>
+          <div class="row-right">
+            <span class="badge ${l.tipo === 'entrada' ? 'ok' : ''}">${l.tipo === 'entrada' ? '+' : '-'} R$ ${Number(l.valor || 0).toFixed(2)}</span>
+            ${l.origem === 'manual' ? `<button type="button" class="btn-mini del" onclick="deleteCaixaLancamento('${l.id}')">Excluir</button>` : ''}
+          </div>
+        </div>
+      `).join('') || '<div class="row-line"><span class="row-sub">Sem movimentações no período.</span></div>';
+    }
+
+    function openCaixaSheet() {
+      const hoje = document.getElementById('caixa-data')?.value || new Date().toISOString().slice(0, 10);
+      openSheet(`
+        <div class="sheet-head"><span>Novo lançamento</span><button class="sheet-close" onclick="closeSheet()">×</button></div>
+        <label for="cx-tipo">Tipo</label>
+        <select id="cx-tipo"><option value="entrada">Entrada</option><option value="saida" selected>Saída</option></select>
+        <label for="cx-cat">Categoria</label>
+        <input id="cx-cat" type="text" value="Insumos" placeholder="Ex: Óleo, Embalagens, Sangria">
+        <label for="cx-desc">Descrição</label>
+        <input id="cx-desc" type="text" placeholder="Ex: Compra de óleo de soja">
+        <label for="cx-pg">Pagamento</label>
+        <select id="cx-pg"><option>Dinheiro</option><option>Pix</option><option>Débito</option><option>Crédito</option></select>
+        <div class="times-grid">
+          <div><label for="cx-val">Valor (R$)</label><input id="cx-val" type="number" step="0.01" min="0.01"></div>
+          <div><label for="cx-data">Data</label><input id="cx-data" type="date" value="${hoje}"></div>
+        </div>
+        <button type="button" class="btn-primary ok" onclick="saveCaixaLancamento()">Salvar lançamento</button>
+      `);
+    }
+
+    async function saveCaixaLancamento() {
+      const payload = {
+        tipo: document.getElementById('cx-tipo').value,
+        categoria: document.getElementById('cx-cat').value.trim(),
+        descricao: document.getElementById('cx-desc').value.trim(),
+        pagamento: document.getElementById('cx-pg').value,
+        valor: Number(document.getElementById('cx-val').value),
+        data: document.getElementById('cx-data').value
+      };
+      await apiFetch('/api/fluxo-caixa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      closeSheet();
+      showToast('Lançamento salvo no caixa.');
+      await loadCaixa();
+    }
+
+    async function deleteCaixaLancamento(id) {
+      if (!confirm('Excluir este lançamento manual?')) return;
+      await apiFetch(`/api/fluxo-caixa/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      showToast('Lançamento removido.');
+      await loadCaixa();
     }
 
     function formatPrecoProduto(p) {
