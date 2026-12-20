@@ -215,7 +215,7 @@ function criarEstadoInicial() {
       tempoEntrega: 'de 45 minutos a 70 minutos',
       entregaAtiva: true,
       lojaAberta: true,
-      raioMaximoKm: 10,
+      raioMaximoKm: 30,
       valorPorKm: 6,
       taxaMinima: 6,
       faixasEntrega: [],
@@ -497,7 +497,7 @@ app.post('/api/entrega/calcular', async (req, res) => {
     });
   }
 
-  const raioMaximoKm = Math.max(1, Math.min(50, Number(estado.loja.raioMaximoKm || 10)));
+  const raioMaximoKm = Math.max(1, Math.min(30, Number(estado.loja.raioMaximoKm || 30)));
   const valorPorKm = Number(estado.loja.valorPorKm ?? 6);
   const taxaMinima = Number(estado.loja.taxaMinima ?? valorPorKm);
 
@@ -527,12 +527,36 @@ app.post('/api/entrega/calcular', async (req, res) => {
       enderecoFormatado = resultados[0].display_name;
     }
 
-    const distanciaKm = Number(distanciaHaversineKm(LOJA_ORIGEM.lat, LOJA_ORIGEM.lon, lat, lon).toFixed(2));
+    const linhaRetaKm = Number(distanciaHaversineKm(LOJA_ORIGEM.lat, LOJA_ORIGEM.lon, lat, lon).toFixed(2));
+
+    let distanciaKm = linhaRetaKm;
+    let origemRota = 'haversine-fallback';
+    let duracaoMin = null;
+
+    try {
+      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${LOJA_ORIGEM.lon},${LOJA_ORIGEM.lat};${lon},${lat}?overview=false`;
+      const osrmResp = await fetch(osrmUrl, {
+        headers: { 'User-Agent': 'PastelDoGloria/1.0 (contato@pasteldogloria.local)' },
+        signal: AbortSignal.timeout(6000)
+      });
+      if (osrmResp.ok) {
+        const osrmJson = await osrmResp.json();
+        const rota = osrmJson?.routes?.[0];
+        if (rota && Number.isFinite(Number(rota.distance))) {
+          distanciaKm = Number((Number(rota.distance) / 1000).toFixed(2));
+          duracaoMin = Number.isFinite(Number(rota.duration)) ? Math.round(Number(rota.duration) / 60) : null;
+          origemRota = 'osrm';
+        }
+      }
+    } catch {
+      // Fallback para distância em linha reta caso o OSRM falhe ou demore
+    }
 
     if (distanciaKm > raioMaximoKm) {
       return res.json({
         disponivel: false,
         distanciaKm,
+        linhaRetaKm,
         raioMaximoKm,
         mensagem: `Fora do raio de ${raioMaximoKm} km (${distanciaKm.toFixed(1)} km).`
       });
@@ -546,7 +570,10 @@ app.post('/api/entrega/calcular', async (req, res) => {
       lat,
       lon,
       origem: temGps ? 'gps' : 'mapa',
+      origemRota,
       distanciaKm,
+      linhaRetaKm,
+      duracaoMin,
       raioMaximoKm,
       valorPorKm,
       taxa,
