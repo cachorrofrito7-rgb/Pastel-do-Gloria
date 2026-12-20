@@ -223,7 +223,8 @@ function criarEstadoInicial() {
     },
     produtos: JSON.parse(JSON.stringify(PRODUTOS_PADRAO)),
     adicionais: JSON.parse(JSON.stringify(ADICIONAIS_PADRAO)),
-    pedidos: []
+    pedidos: [],
+    fluxoCaixa: []
   };
 }
 
@@ -275,7 +276,8 @@ function carregarEstado() {
       },
       produtos: produtosSalvos,
       adicionais: adicionaisSalvos,
-      pedidos: Array.isArray(raw.pedidos) ? raw.pedidos : []
+      pedidos: Array.isArray(raw.pedidos) ? raw.pedidos : [],
+      fluxoCaixa: Array.isArray(raw.fluxoCaixa) ? raw.fluxoCaixa : []
     };
 
     if (!Array.isArray(raw.produtos) || raw.produtos.length === 0 || !Array.isArray(raw.adicionais) || raw.adicionais.length === 0) {
@@ -564,6 +566,103 @@ app.post('/api/entrega/calcular', async (req, res) => {
   }
 });
 
+function dataIsoBrasil(isoOrDate = new Date()) {
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return '';
+  const br = new Date(d.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+  const y = br.getFullYear();
+  const m = String(br.getMonth() + 1).padStart(2, '0');
+  const day = String(br.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function resumirFluxoCaixa(lancamentos) {
+  let entradas = 0;
+  let saidas = 0;
+  let pedidosCount = 0;
+  const totaisPorPagamento = {};
+
+  for (const item of lancamentos) {
+    const valor = Number(item.valor || 0);
+    const pg = String(item.pagamento || 'Outros');
+    if (item.tipo === 'saida') {
+      saidas += valor;
+    } else {
+      entradas += valor;
+      if (item.origem === 'pedido') pedidosCount += 1;
+      totaisPorPagamento[pg] = Number(((totaisPorPagamento[pg] || 0) + valor).toFixed(2));
+    }
+  }
+
+  return {
+    entradas: Number(entradas.toFixed(2)),
+    saidas: Number(saidas.toFixed(2)),
+    saldo: Number((entradas - saidas).toFixed(2)),
+    pedidosCount,
+    totaisPorPagamento
+  };
+}
+
+app.get('/api/fluxo-caixa', exigirAdmin, (req, res) => {
+  const filtroData = String(req.query?.data || '').trim();
+  const todos = Array.isArray(estado.fluxoCaixa) ? estado.fluxoCaixa : [];
+  const lancamentos = /^\d{4}-\d{2}-\d{2}$/.test(filtroData)
+    ? todos.filter((l) => l.data === filtroData)
+    : todos;
+
+  res.json({
+    data: filtroData || null,
+    resumo: resumirFluxoCaixa(lancamentos),
+    resumoGeral: resumirFluxoCaixa(todos),
+    lancamentos
+  });
+});
+
+app.post('/api/fluxo-caixa', exigirAdmin, (req, res) => {
+  const tipo = req.body?.tipo === 'saida' ? 'saida' : 'entrada';
+  const valor = Number(req.body?.valor);
+  if (!Number.isFinite(valor) || valor <= 0) {
+    return res.status(400).json({ error: 'Informe um valor maior que zero.' });
+  }
+
+  const criadoEm = new Date().toISOString();
+  const data = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.data || '').trim())
+    ? String(req.body.data).trim()
+    : dataIsoBrasil(criadoEm);
+
+  const lancamento = {
+    id: `cx-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+    origem: 'manual',
+    tipo,
+    categoria: String(req.body?.categoria || (tipo === 'saida' ? 'Insumos' : 'Caixa')).trim(),
+    descricao: String(req.body?.descricao || (tipo === 'saida' ? 'Saída manual' : 'Entrada manual')).trim(),
+    pagamento: String(req.body?.pagamento || 'Dinheiro').trim(),
+    valor: Number(valor.toFixed(2)),
+    data,
+    criadoEm
+  };
+
+  estado.fluxoCaixa = [lancamento, ...(estado.fluxoCaixa || [])].slice(0, 2000);
+  salvarEstado(estado);
+
+  return res.status(201).json({
+    ok: true,
+    lancamento,
+    resumoGeral: resumirFluxoCaixa(estado.fluxoCaixa)
+  });
+});
+
+app.delete('/api/fluxo-caixa/:id', exigirAdmin, (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const atual = Array.isArray(estado.fluxoCaixa) ? estado.fluxoCaixa : [];
+  const alvo = atual.find((l) => l.id === id);
+  if (!alvo) return res.status(404).json({ error: 'Lançamento não encontrado.' });
+
+  estado.fluxoCaixa = atual.filter((l) => l.id !== id);
+  salvarEstado(estado);
+  return res.json({ ok: true, id });
+});
+
 app.post('/api/pedidos', (req, res) => {
   const pedido = {
     id: String(req.body?.id || `PED-${Date.now()}`),
@@ -584,6 +683,23 @@ app.post('/api/pedidos', (req, res) => {
 
   estado.pedidos.unshift(pedido);
   estado.pedidos = estado.pedidos.slice(0, 500);
+  estado.fluxoCaixa = Array.isArray(estado.fluxoCaixa) ? estado.fluxoCaixa : [];
+  const jaRegistrado = estado.fluxoCaixa.some((l) => l.origem === 'pedido' && l.pedidoId === pedido.id);
+  if (!jaRegistrado && pedido.total > 0) {
+    estado.fluxoCaixa.unshift({
+      id: `cx-ped-${pedido.id}`,
+      origem: 'pedido',
+      pedidoId: pedido.id,
+      tipo: 'entrada',
+      categoria: 'Venda',
+      descricao: `Pedido ${pedido.id} • ${pedido.clienteNome}`,
+      pagamento: pedido.pagamento || 'Pix',
+      valor: Number(pedido.total.toFixed(2)),
+      data: dataIsoBrasil(pedido.criadoEm) || dataIsoBrasil(),
+      criadoEm: pedido.criadoEm
+    });
+    estado.fluxoCaixa = estado.fluxoCaixa.slice(0, 2000);
+  }
   salvarEstado(estado);
   res.status(201).json({ ok: true, id: pedido.id });
 });
