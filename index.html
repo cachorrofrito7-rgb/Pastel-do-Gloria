@@ -560,6 +560,11 @@
     let verificandoAtualizacao = false;
     let calculandoFrete = false;
 
+    function limparPrefixoIdNome(nome = "") {
+      const limpo = String(nome || "").trim().replace(/^\d+\s*[-–—:]+\s*/, "").trim();
+      return limpo || String(nome || "").trim();
+    }
+
     function extrairNumeroInicial(nome = "") {
       const match = String(nome).trim().match(/^0*(\d+)/);
       return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
@@ -663,23 +668,27 @@
     function normalizarProduto(p) {
       const disponivel = p.disponivel !== undefined ? Boolean(p.disponivel) : (p.ativo !== undefined ? Boolean(p.ativo) : true);
       const padraoLocal = PRODUTOS_PADRAO_INICIAL.find(item => String(item.id) === String(p.id));
-      const imagemFinal = (p.imagem && String(p.imagem).trim()) ? String(p.imagem).trim() : (padraoLocal?.imagem || "");
+      const imagemFinal = (p.imagem !== undefined && String(p.imagem).trim()) ? String(p.imagem).trim() : (padraoLocal?.imagem || "");
+      const precoUnicoBackend = (p.precoUnico !== undefined && p.precoUnico !== null && p.precoUnico !== "")
+        ? Number(p.precoUnico)
+        : (p.preco !== undefined && p.preco !== null && p.preco !== "" ? Number(p.preco) : null);
+      const tamBackend = (p.tamanhos && typeof p.tamanhos === "object") ? {
+        pequeno: (p.tamanhos.pequeno !== undefined && p.tamanhos.pequeno !== null && p.tamanhos.pequeno !== "") ? Number(p.tamanhos.pequeno) : null,
+        medio: (p.tamanhos.medio !== undefined && p.tamanhos.medio !== null && p.tamanhos.medio !== "") ? Number(p.tamanhos.medio) : null,
+        big: (p.tamanhos.big !== undefined && p.tamanhos.big !== null && p.tamanhos.big !== "") ? Number(p.tamanhos.big) : null
+      } : null;
       return {
         id: String(p.id),
         categoria: normalizarCategoria(p.categoria),
-        nome: p.nome || padraoLocal?.nome || "Item",
-        descricao: p.descricao || padraoLocal?.descricao || "",
+        nome: (p.nome !== undefined && String(p.nome).trim()) ? String(p.nome).trim() : (padraoLocal?.nome || "Item"),
+        descricao: p.descricao !== undefined ? String(p.descricao) : (padraoLocal?.descricao || ""),
         imagem: imagemFinal,
         ativo: disponivel,
         ordem: typeof p.ordem === "number" ? p.ordem : padraoLocal?.ordem,
         pertoDeNumero: typeof p.pertoDeNumero === "number" ? p.pertoDeNumero : padraoLocal?.pertoDeNumero,
         posicaoRelativa: typeof p.posicaoRelativa === "number" ? p.posicaoRelativa : padraoLocal?.posicaoRelativa,
-        precoUnico: p.precoUnico !== undefined ? Number(p.precoUnico) : (padraoLocal?.precoUnico ?? null),
-        tamanhos: p.tamanhos ? {
-          pequeno: p.tamanhos.pequeno !== undefined ? Number(p.tamanhos.pequeno) : null,
-          medio: p.tamanhos.medio !== undefined ? Number(p.tamanhos.medio) : null,
-          big: p.tamanhos.big !== undefined ? Number(p.tamanhos.big) : null
-        } : (padraoLocal?.tamanhos || null)
+        precoUnico: precoUnicoBackend !== null ? precoUnicoBackend : (tamBackend ? null : (padraoLocal?.precoUnico ?? null)),
+        tamanhos: tamBackend || (precoUnicoBackend !== null ? null : (padraoLocal?.tamanhos || null))
       };
     }
 
@@ -852,7 +861,7 @@
             }
           }
         }
-        const proximosProdutos = Array.isArray(data.produtos) && data.produtos.length > 0
+        const proximosProdutos = Array.isArray(data.produtos)
           ? (todosProdutosCatalogo = data.produtos.map(normalizarProduto)).filter(p => p.ativo !== false)
           : produtos;
         const listaAdicApi = normalizarAdicionaisLista(data.adicionais);
@@ -942,7 +951,7 @@
       const tamOpcoes = obterOpcoesTamanho(p);
       estadoModal = { aberto: true, produto: p, tamanhoEscolhido: tamOpcoes.length === 1 ? tamOpcoes[0].chave : null, qtd: 1, adicionaisQtd: {}, bebidasQtd: {}, obsItem: "" };
       document.getElementById("modal-hero-img").src = resolverImagem(p.imagem, catInfo.emoji);
-      document.getElementById("modal-titulo").textContent = p.nome;
+      document.getElementById("modal-titulo").textContent = limparPrefixoIdNome(p.nome);
       document.getElementById("modal-desc").textContent = p.descricao || "";
       document.getElementById("modal-preco-base").textContent = formatarPrecoResumo(p);
       document.getElementById("modal-qtd-val").textContent = "1";
@@ -1197,7 +1206,7 @@
         doces.slice(0, 2).forEach(s => {
           const op = obterOpcoesTamanho(s)[0];
           const preco = Number(op ? op.preco : (s.precoUnico || 0));
-          cards.push(`<div class="upsell-card"><div><strong>🍫 ${s.nome}</strong><br><span>${formatarMoeda(preco)}</span></div><button type="button" class="upsell-btn" onclick="adicionarRapidoUpsell('${s.id}')">+ Adicionar doce</button></div>`);
+          cards.push(`<div class="upsell-card"><div><strong>🍫 ${limparPrefixoIdNome(s.nome)}</strong><br><span>${formatarMoeda(preco)}</span></div><button type="button" class="upsell-btn" onclick="adicionarRapidoUpsell('${s.id}')">+ Adicionar doce</button></div>`);
         });
       }
       if (filtroUpsellAtivo === "todos" || filtroUpsellAtivo === "adicionais") {
@@ -1209,7 +1218,7 @@
         bebidas.slice(0, 2).forEach(b => {
           const op = obterOpcoesTamanho(b)[0];
           const preco = Number(op ? op.preco : (b.precoUnico || 0));
-          cards.push(`<div class="upsell-card"><div><strong>🥤 ${b.nome}</strong><br><span>${formatarMoeda(preco)}</span></div><button type="button" class="upsell-btn" onclick="adicionarRapidoUpsell('${b.id}')">+ Adicionar bebida</button></div>`);
+          cards.push(`<div class="upsell-card"><div><strong>🥤 ${limparPrefixoIdNome(b.nome)}</strong><br><span>${formatarMoeda(preco)}</span></div><button type="button" class="upsell-btn" onclick="adicionarRapidoUpsell('${b.id}')">+ Adicionar bebida</button></div>`);
         });
       }
 
@@ -1248,7 +1257,7 @@
         return `
           <div class="item-card" onclick="abrirModalItem('${p.id}')">
             <img class="item-thumb" src="${resolverImagem(p.imagem, cat.emoji)}" alt="${p.nome}" onerror="this.onerror=null;this.src='${padrao}';">
-            <div class="item-info"><h3>${p.nome}</h3><p>${p.descricao}</p><div class="price-line">${formatarPrecoResumo(p)}</div></div>
+            <div class="item-info"><h3>${limparPrefixoIdNome(p.nome)}</h3><p>${p.descricao}</p><div class="price-line">${formatarPrecoResumo(p)}</div></div>
             ${qtd > 0 ? `<span class="card-badge-qtd">${qtd}x</span>` : ""}
           </div>
         `;
@@ -1478,6 +1487,17 @@
     window.addEventListener("focus", () => carregarCardapioBackend({ forcarRender: true }));
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") carregarCardapioBackend({ forcarRender: true }); });
     setInterval(() => { if (document.visibilityState === "visible") carregarCardapioBackend(); atualizarStatusLoja(); }, 5000);
+
+    try {
+      const bc = new BroadcastChannel("pastel_gloria_sync");
+      bc.addEventListener("message", (ev) => {
+        if (ev?.data?.type === "cardapio_atualizado") carregarCardapioBackend({ forcarRender: true });
+      });
+    } catch {}
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === "pg_api" || ev.key === "pg_cardapio_sync") carregarCardapioBackend({ forcarRender: true });
+    });
+
   </script>
 </body>
 </html>
