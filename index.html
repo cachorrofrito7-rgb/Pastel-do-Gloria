@@ -765,12 +765,22 @@
 
     function aplicarDadosLoja() {
       document.title = `${LOJA.nome} | Cardápio Digital`;
-      document.getElementById("loja-badge").textContent = LOJA.badge;
+      document.getElementById("loja-badge").textContent = LOJA.badge || `⭐ ${LOJA.nome} • Delivery`;
       document.getElementById("loja-nome").textContent = LOJA.nome;
       document.getElementById("loja-slogan").textContent = LOJA.slogan;
       document.getElementById("loja-endereco").textContent = LOJA.enderecoCurto;
       document.getElementById("loja-horario").textContent = LOJA.horario;
       document.getElementById("opcao-retirada").textContent = `Retirada no Local (${LOJA.enderecoCompleto})`;
+      const rodapeEl = document.getElementById("loja-rodape");
+      if (rodapeEl) {
+        rodapeEl.innerHTML = `
+          <strong>Cardápio Digital Oficial</strong><br>
+          <strong>${LOJA.nome}</strong><br>
+          ${LOJA.enderecoCompleto}<br>
+          <strong>Desenvolvido por @bendito_sou</strong><br>
+          <strong>Deus seja Louvado!</strong>
+        `;
+      }
       const logoEl = document.getElementById("loja-logo");
       if (LOJA.logoArquivo) {
         const alvoSrc = resolverImagem(LOJA.logoArquivo, "");
@@ -814,19 +824,29 @@
         const res = await fetch(`${LOJA.apiUrl}/api/cardapio`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
         if (!res.ok) return;
         const data = await res.json();
-        if (data.loja) {
-          if (data.loja.nome) LOJA.nome = data.loja.nome;
-          if (data.loja.raioMaximoKm !== undefined) LOJA.raioMaximoKm = limitarRaioKm(data.loja.raioMaximoKm);
-          const vKmApi = parsearMoeda(data.loja.valorPorKm);
+        if (data.loja && typeof data.loja === "object") {
+          const l = data.loja;
+          if (l.nome !== undefined && String(l.nome).trim()) LOJA.nome = String(l.nome).trim();
+          if (l.badge !== undefined && String(l.badge).trim()) LOJA.badge = String(l.badge).trim();
+          if (l.slogan !== undefined) LOJA.slogan = String(l.slogan || "").trim();
+          if (l.whatsapp !== undefined && String(l.whatsapp).trim()) LOJA.whatsapp = String(l.whatsapp).replace(/\D/g, "");
+          if (l.enderecoCurto !== undefined && String(l.enderecoCurto).trim()) LOJA.enderecoCurto = String(l.enderecoCurto).trim();
+          if (l.enderecoCompleto !== undefined && String(l.enderecoCompleto).trim()) LOJA.enderecoCompleto = String(l.enderecoCompleto).trim();
+          if (l.horario !== undefined && String(l.horario).trim()) LOJA.horario = String(l.horario).trim();
+          if (l.logoArquivo !== undefined) LOJA.logoArquivo = String(l.logoArquivo || "").trim();
+          if (l.raioMaximoKm !== undefined) LOJA.raioMaximoKm = limitarRaioKm(l.raioMaximoKm);
+          const vKmApi = parsearMoeda(l.valorPorKm);
           if (Number.isFinite(vKmApi) && vKmApi >= 0) LOJA.valorPorKm = vKmApi;
-          if (data.loja.tempoEntrega) LOJA.tempoEntrega = data.loja.tempoEntrega;
-          if (data.loja.entregaAtiva !== undefined) LOJA.entregaAtiva = Boolean(data.loja.entregaAtiva);
-          if (data.loja.lojaAberta !== undefined) LOJA.lojaAberta = Boolean(data.loja.lojaAberta);
-          if (data.loja.horariosFuncionamento) LOJA.horariosFuncionamento = data.loja.horariosFuncionamento;
-          if (data.loja.banner) LOJA.banner = data.loja.banner;
-          if (data.loja.upsell && typeof data.loja.upsell === "object") {
+          if (l.faixaBaseKm !== undefined && Number.isFinite(Number(l.faixaBaseKm))) LOJA.faixaBaseKm = Number(l.faixaBaseKm);
+          if (l.taxaMinima !== undefined && Number.isFinite(Number(l.taxaMinima))) LOJA.taxaMinima = Number(l.taxaMinima);
+          if (l.tempoEntrega) LOJA.tempoEntrega = l.tempoEntrega;
+          if (l.entregaAtiva !== undefined) LOJA.entregaAtiva = Boolean(l.entregaAtiva);
+          if (l.lojaAberta !== undefined) LOJA.lojaAberta = Boolean(l.lojaAberta);
+          if (l.horariosFuncionamento) LOJA.horariosFuncionamento = l.horariosFuncionamento;
+          if (l.banner) LOJA.banner = l.banner;
+          if (l.upsell && typeof l.upsell === "object") {
             const anteriorFiltro = LOJA.upsell?.filtroPadrao;
-            LOJA.upsell = { ...LOJA.upsell, ...data.loja.upsell };
+            LOJA.upsell = { ...LOJA.upsell, ...l.upsell };
             if (filtroUpsellAtivo === "todos" && LOJA.upsell.filtroPadrao && LOJA.upsell.filtroPadrao !== anteriorFiltro) {
               filtroUpsellAtivo = LOJA.upsell.filtroPadrao;
             }
@@ -837,7 +857,30 @@
           : produtos;
         const listaAdicApi = normalizarAdicionaisLista(data.adicionais);
         const proximosAdicionais = listaAdicApi && listaAdicApi.length > 0 ? listaAdicApi.filter(a => a.ativo !== false) : adicionais;
-        const novaAssinatura = JSON.stringify({ proximosProdutos, proximosAdicionais, hf: LOJA.horariosFuncionamento, vKm: LOJA.valorPorKm, banner: LOJA.banner, upsell: LOJA.upsell });
+        const novaAssinatura = JSON.stringify({
+          loja: {
+            nome: LOJA.nome,
+            badge: LOJA.badge,
+            slogan: LOJA.slogan,
+            whatsapp: LOJA.whatsapp,
+            enderecoCurto: LOJA.enderecoCurto,
+            enderecoCompleto: LOJA.enderecoCompleto,
+            horario: LOJA.horario,
+            logoArquivo: LOJA.logoArquivo,
+            raioMaximoKm: LOJA.raioMaximoKm,
+            faixaBaseKm: LOJA.faixaBaseKm,
+            valorPorKm: LOJA.valorPorKm,
+            taxaMinima: LOJA.taxaMinima,
+            tempoEntrega: LOJA.tempoEntrega,
+            entregaAtiva: LOJA.entregaAtiva,
+            lojaAberta: LOJA.lojaAberta,
+            horariosFuncionamento: LOJA.horariosFuncionamento,
+            banner: LOJA.banner,
+            upsell: LOJA.upsell
+          },
+          proximosProdutos,
+          proximosAdicionais
+        });
         if (novaAssinatura !== ultimaAssinaturaCardapio || forcarRender) {
           produtos = proximosProdutos;
           adicionais = proximosAdicionais;
