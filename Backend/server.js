@@ -216,9 +216,19 @@ function criarEstadoInicial() {
       entregaAtiva: true,
       lojaAberta: true,
       raioMaximoKm: 30,
-      valorPorKm: 6,
-      taxaMinima: 6,
+      faixaBaseKm: 2,
+      valorPorKm: 7,
+      taxaMinima: 7,
       faixasEntrega: [],
+      banner: { ativo: false, imagem: '', texto: '' },
+      upsell: {
+        ativo: true,
+        filtroPadrao: 'todos',
+        fraseDoces: 'Que tal adicionar um pastel doce para fechar com chave de ouro?',
+        fraseAdicionais: 'Que tal adicionar {adicional} extra no seu pastel?',
+        fraseBebidas: 'Que tal adicionar um refrigerante bem gelado para acompanhar?',
+        maxCards: 4
+      },
       horariosFuncionamento: normalizarHorariosFuncionamento({ dias: DIAS_PADRAO, pausas: [] })
     },
     produtos: JSON.parse(JSON.stringify(PRODUTOS_PADRAO)),
@@ -231,6 +241,7 @@ function criarEstadoInicial() {
 let persistenciaEmMemoria = false;
 
 function salvarEstado(estadoAtual) {
+  if (pgPool) { void salvarEstadoPg(estadoAtual); }
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const conteudo = JSON.stringify(estadoAtual, null, 2);
@@ -270,8 +281,8 @@ function carregarEstado() {
       loja: {
         ...inicial.loja,
         ...(raw.loja || {}),
-        valorPorKm: Number(raw.loja?.valorPorKm ?? 6),
-        taxaMinima: Number(raw.loja?.taxaMinima ?? raw.loja?.valorPorKm ?? 6),
+        valorPorKm: Number(raw.loja?.valorPorKm ?? 7),
+        taxaMinima: Number(raw.loja?.taxaMinima ?? raw.loja?.valorPorKm ?? 7),
         horariosFuncionamento: normalizarHorariosFuncionamento(raw.loja?.horariosFuncionamento)
       },
       produtos: produtosSalvos,
@@ -292,6 +303,75 @@ function carregarEstado() {
 }
 
 let estado = carregarEstado();
+
+const { Pool } = require('pg');
+const DATABASE_URL = String(process.env.DATABASE_URL || '').trim();
+const pgPool = DATABASE_URL
+  ? new Pool({
+      connectionString: DATABASE_URL,
+      ssl: process.env.PGSSL === 'false' ? false : { rejectUnauthorized: false }
+    })
+  : null;
+let pgReady = false;
+
+async function garantirTabelaPg() {
+  if (!pgPool || pgReady) return;
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS loja_estado (
+      id TEXT PRIMARY KEY,
+      payload JSONB NOT NULL,
+      atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  pgReady = true;
+}
+
+async function sincronizarEstadoPg() {
+  if (!pgPool) return;
+  try {
+    await garantirTabelaPg();
+    const res = await pgPool.query('SELECT payload FROM loja_estado WHERE id = $1', ['principal']);
+    if (res.rows.length > 0 && res.rows[0].payload && typeof res.rows[0].payload === 'object') {
+      const raw = res.rows[0].payload;
+      const inicial = criarEstadoInicial();
+      estado = {
+        loja: {
+          ...inicial.loja,
+          ...(raw.loja || {}),
+          faixaBaseKm: Number(raw.loja?.faixaBaseKm ?? 2),
+          valorPorKm: Number(raw.loja?.valorPorKm ?? 7),
+          taxaMinima: Number(raw.loja?.taxaMinima ?? raw.loja?.valorPorKm ?? 7),
+          horariosFuncionamento: normalizarHorariosFuncionamento(raw.loja?.horariosFuncionamento)
+        },
+        produtos: Array.isArray(raw.produtos) && raw.produtos.length ? raw.produtos : inicial.produtos,
+        adicionais: Array.isArray(raw.adicionais) && raw.adicionais.length ? raw.adicionais : inicial.adicionais,
+        pedidos: Array.isArray(raw.pedidos) ? raw.pedidos : [],
+        fluxoCaixa: Array.isArray(raw.fluxoCaixa) ? raw.fluxoCaixa : []
+      };
+      salvarEstado(estado);
+    } else {
+      await salvarEstadoPg(estado);
+    }
+  } catch (err) {
+    console.warn('[pg] Falha ao carregar estado do PostgreSQL (usando disco/memória):', err?.message || err);
+  }
+}
+
+async function salvarEstadoPg(estadoAtual) {
+  if (!pgPool) return;
+  try {
+    await garantirTabelaPg();
+    await pgPool.query(
+      `INSERT INTO loja_estado (id, payload, atualizado_em)
+       VALUES ($1, $2::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, atualizado_em = NOW()`,
+      ['principal', JSON.stringify(estadoAtual)]
+    );
+  } catch (err) {
+    console.warn('[pg] Falha ao salvar estado no PostgreSQL:', err?.message || err);
+  }
+}
+
 
 function assinarToken(payloadObj) {
   const payload = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
@@ -454,9 +534,58 @@ app.post('/api/cardapio', exigirAdmin, (req, res) => {
     const hf = req.body.loja.horariosFuncionamento
       ? normalizarHorariosFuncionamento(req.body.loja.horariosFuncionamento)
       : estado.loja.horariosFuncionamento;
+    const bannerAtual = estado.loja.banner || { ativo: false, imagem: '', texto: '' };
+    const bannerNovo = req.body.loja.banner && typeof req.body.loja.banner === 'object'
+      ? {
+          ativo: req.body.loja.banner.ativo !== undefined ? Boolean(req.body.loja.banner.ativo) : Boolean(bannerAtual.ativo),
+          imagem: req.body.loja.banner.imagem !== undefined ? String(req.body.banner.imagem || '').trim() : (bannerAtual.imagem || ''),
+          texto: req.body.loja.banner.texto !== undefined ? String(req.body.banner.texto || '').trim() : (bannerAtual.texto || '')
+        }
+      : bannerAtual;
+
+    const upsellAtual = estado.loja.upsell || {
+      ativo: true,
+      filtroPadrao: 'todos',
+      fraseDoces: 'Que tal adicionar um pastel doce para fechar com chave de ouro?',
+      fraseAdicionais: 'Que tal adicionar {adicional} extra no seu pastel?',
+      fraseBebidas: 'Que tal adicionar um refrigerante bem gelado para acompanhar?',
+      maxCards: 4
+    };
+    const upsellNovo = req.body.loja.upsell && typeof req.body.loja.upsell === 'object'
+      ? {
+          ativo: req.body.loja.upsell.ativo !== undefined ? Boolean(req.body.loja.upsell.ativo) : Boolean(upsellAtual.ativo),
+          filtroPadrao: ['todos', 'doces', 'adicionais', 'bebidas'].includes(req.body.loja.upsell.filtroPadrao)
+            ? req.body.loja.upsell.filtroPadrao
+            : (upsellAtual.filtroPadrao || 'todos'),
+          fraseDoces: String(req.body.loja.upsell.fraseDoces ?? upsellAtual.fraseDoces ?? '').trim() || upsellAtual.fraseDoces,
+          fraseAdicionais: String(req.body.loja.upsell.fraseAdicionais ?? upsellAtual.fraseAdicionais ?? '').trim() || upsellAtual.fraseAdicionais,
+          fraseBebidas: String(req.body.loja.upsell.fraseBebidas ?? upsellAtual.fraseBebidas ?? '').trim() || upsellAtual.fraseBebidas,
+          maxCards: Math.max(1, Math.min(8, Number(req.body.loja.upsell.maxCards ?? upsellAtual.maxCards ?? 4) || 4))
+        }
+      : upsellAtual;
+
+    const raioMaximoKmNovo = Number.isFinite(Number(req.body.loja.raioMaximoKm))
+      ? Math.max(1, Math.min(50, Number(req.body.loja.raioMaximoKm)))
+      : Number(estado.loja.raioMaximoKm ?? 30);
+    const faixaBaseKmNovo = Number.isFinite(Number(req.body.loja.faixaBaseKm))
+      ? Math.max(0, Math.min(20, Number(req.body.loja.faixaBaseKm)))
+      : Number(estado.loja.faixaBaseKm ?? 2);
+    const valorPorKmNovo = Number.isFinite(Number(req.body.loja.valorPorKm))
+      ? Math.max(0, Number(req.body.loja.valorPorKm))
+      : Number(estado.loja.valorPorKm ?? 7);
+    const taxaMinimaNovo = Number.isFinite(Number(req.body.loja.taxaMinima))
+      ? Math.max(0, Number(req.body.loja.taxaMinima))
+      : Number(estado.loja.taxaMinima ?? 7);
+
     estado.loja = {
       ...estado.loja,
       ...req.body.loja,
+      raioMaximoKm: raioMaximoKmNovo,
+      faixaBaseKm: faixaBaseKmNovo,
+      valorPorKm: valorPorKmNovo,
+      taxaMinima: taxaMinimaNovo,
+      banner: bannerNovo,
+      upsell: upsellNovo,
       horariosFuncionamento: hf
     };
   }
@@ -497,9 +626,10 @@ app.post('/api/entrega/calcular', async (req, res) => {
     });
   }
 
-  const raioMaximoKm = Math.max(1, Math.min(30, Number(estado.loja.raioMaximoKm || 30)));
-  const valorPorKm = Number(estado.loja.valorPorKm ?? 6);
-  const taxaMinima = Number(estado.loja.taxaMinima ?? valorPorKm);
+  const raioMaximoKm = Math.max(1, Math.min(50, Number(estado.loja.raioMaximoKm || 30)));
+  const faixaBaseKm = Math.max(0, Math.min(20, Number(estado.loja.faixaBaseKm ?? 2)));
+  const valorPorKm = Math.max(0, Number(estado.loja.valorPorKm ?? 7));
+  const taxaMinima = Math.max(0, Number(estado.loja.taxaMinima ?? 7));
 
   try {
     let lat = latInformada;
@@ -562,11 +692,12 @@ app.post('/api/entrega/calcular', async (req, res) => {
       });
     }
 
-    const faixaBaseKm = 2;
-    const taxaBaseAte2Km = 7;
-    const taxa = distanciaKm <= faixaBaseKm
-      ? Number(taxaBaseAte2Km.toFixed(2))
-      : Number((taxaBaseAte2Km + (distanciaKm - faixaBaseKm) * valorPorKm).toFixed(2));
+    const mesmoEnderecoOuProximo = linhaRetaKm <= 0.15;
+    const distanciaEfetivaKm = mesmoEnderecoOuProximo ? 0 : distanciaKm;
+    const taxaBaseAteFaixa = taxaMinima;
+    const taxa = distanciaEfetivaKm <= faixaBaseKm
+      ? Number(taxaBaseAteFaixa.toFixed(2))
+      : Number((taxaBaseAteFaixa + (distanciaEfetivaKm - faixaBaseKm) * valorPorKm).toFixed(2));
 
     return res.json({
       disponivel: true,
@@ -575,12 +706,12 @@ app.post('/api/entrega/calcular', async (req, res) => {
       lon,
       origem: temGps ? 'gps' : 'mapa',
       origemRota,
-      distanciaKm,
+      distanciaKm: distanciaEfetivaKm,
       linhaRetaKm,
       duracaoMin,
       raioMaximoKm,
       faixaBaseKm,
-      taxaBaseAte2Km,
+      taxaBaseAte2Km: taxaBaseAteFaixa,
       valorPorKm,
       taxa,
       loja: {
@@ -754,6 +885,9 @@ process.on('unhandledRejection', (err) => {
   console.error('[unhandledRejection]', err);
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Servidor rodando na porta ${PORT}`);
-});
+(async () => {
+  await sincronizarEstadoPg();
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Servidor rodando na porta ${PORT}`);
+  });
+})();
