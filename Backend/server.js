@@ -14,7 +14,6 @@ const UPLOAD_DIR = path.join(DATA_DIR.endsWith('data') ? __dirname : DATA_DIR, '
 const ADMIN_USER = String(process.env.ADMIN_USER || 'gloria').trim();
 const ADMIN_PASS = String(process.env.ADMIN_PASS || '1234');
 
-const crypto = require('crypto');
 
 const ADMIN_AUTH_FILE = path.join(DATA_DIR, 'admin-auth.json');
 
