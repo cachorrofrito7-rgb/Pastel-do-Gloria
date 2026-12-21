@@ -562,7 +562,11 @@ app.post('/api/entrega/calcular', async (req, res) => {
       });
     }
 
-    const taxa = Number(Math.max(taxaMinima, distanciaKm * valorPorKm).toFixed(2));
+    const faixaBaseKm = 2;
+    const taxaBaseAte2Km = 7;
+    const taxa = distanciaKm <= faixaBaseKm
+      ? Number(taxaBaseAte2Km.toFixed(2))
+      : Number((taxaBaseAte2Km + (distanciaKm - faixaBaseKm) * valorPorKm).toFixed(2));
 
     return res.json({
       disponivel: true,
@@ -575,6 +579,8 @@ app.post('/api/entrega/calcular', async (req, res) => {
       linhaRetaKm,
       duracaoMin,
       raioMaximoKm,
+      faixaBaseKm,
+      taxaBaseAte2Km,
       valorPorKm,
       taxa,
       loja: {
