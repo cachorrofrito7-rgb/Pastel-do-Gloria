@@ -184,11 +184,56 @@
               <input id="cfg-vkm" type="number" step="0.5">
             </div>
           </div>
+          <div class="times-grid">
+            <div>
+              <label for="cfg-faixa-base">Faixa fixa até (km)</label>
+              <input id="cfg-faixa-base" type="number" min="0" step="0.5">
+            </div>
+            <div>
+              <label for="cfg-taxa-base">Taxa fixa até a faixa (R$)</label>
+              <input id="cfg-taxa-base" type="number" min="0" step="0.5">
+            </div>
+          </div>
           <label for="cfg-entrega">Entrega ativa</label>
           <select id="cfg-entrega">
             <option value="true">Sim</option>
             <option value="false">Não</option>
           </select>
+
+          <hr style="margin: 16px 0; border: 0; border-top: 1px solid #e5e7eb;">
+          <h3 style="margin: 0 0 8px; font-size: 15px;">🖼️ Capa / Banner da Loja</h3>
+          <label for="cfg-banner-ativo">Banner ativo</label>
+          <select id="cfg-banner-ativo">
+            <option value="true">Sim</option>
+            <option value="false">Não</option>
+          </select>
+          <label for="cfg-banner-img">Imagem da capa (URL ou arquivo)</label>
+          <input id="cfg-banner-img" type="text" placeholder="Ex: capa-loja.jpg">
+          <label for="cfg-banner-texto">Texto / Legenda da capa</label>
+          <input id="cfg-banner-texto" type="text" placeholder="Ex: Massa fresquinha todos os dias!">
+
+          <hr style="margin: 16px 0; border: 0; border-top: 1px solid #e5e7eb;">
+          <h3 style="margin: 0 0 8px; font-size: 15px;">💬 Balão de Sugestão (Aumentar Ticket / Upsell)</h3>
+          <label for="cfg-upsell-ativo">Balão de sugestão ativo</label>
+          <select id="cfg-upsell-ativo">
+            <option value="true">Sim</option>
+            <option value="false">Não</option>
+          </select>
+          <label for="cfg-upsell-filtro">Filtro padrão</label>
+          <select id="cfg-upsell-filtro">
+            <option value="todos">Todos</option>
+            <option value="doces">Pastel doce</option>
+            <option value="adicionais">Catupiry / Adicionais</option>
+            <option value="bebidas">Refrigerante gelado</option>
+          </select>
+          <label for="cfg-upsell-frase-doces">Frase — Pastel doce</label>
+          <input id="cfg-upsell-frase-doces" type="text" placeholder="Que tal adicionar um pastel doce para fechar com chave de ouro?">
+          <label for="cfg-upsell-frase-adicionais">Frase — Catupiry / Adicionais</label>
+          <input id="cfg-upsell-frase-adicionais" type="text" placeholder="Que tal adicionar {adicional} extra no seu pastel?">
+          <label for="cfg-upsell-frase-bebidas">Frase — Refrigerante gelado</label>
+          <input id="cfg-upsell-frase-bebidas" type="text" placeholder="Que tal adicionar um refrigerante bem gelado para acompanhar?">
+          <label for="cfg-upsell-max-cards">Máximo de cartões no balão</label>
+          <input id="cfg-upsell-max-cards" type="number" min="1" max="8" step="1">
         </div>
       </div>
 
@@ -792,9 +837,22 @@
       document.getElementById('cfg-nome').value = l.nome || 'Pastel do Glória';
       document.getElementById('cfg-whats').value = l.whatsapp || '5551933002005';
       document.getElementById('cfg-tempo').value = l.tempoEntrega || 'de 45 minutos a 70 minutos';
-      document.getElementById('cfg-raio').value = l.raioMaximoKm ?? 10;
+      document.getElementById('cfg-raio').value = l.raioMaximoKm ?? 30;
+      document.getElementById('cfg-faixa-base').value = l.faixaBaseKm ?? 2;
+      document.getElementById('cfg-taxa-base').value = l.taxaBaseAte2Km ?? l.taxaMinima ?? 7;
       document.getElementById('cfg-vkm').value = l.valorPorKm ?? 6;
       document.getElementById('cfg-entrega').value = String(l.entregaAtiva !== false);
+      const b = l.banner || {};
+      document.getElementById('cfg-banner-ativo').value = String(b.ativo !== false);
+      document.getElementById('cfg-banner-img').value = b.imagem || '';
+      document.getElementById('cfg-banner-texto').value = b.texto || '';
+      const u = l.upsell || {};
+      document.getElementById('cfg-upsell-ativo').value = String(u.ativo !== false);
+      document.getElementById('cfg-upsell-filtro').value = u.filtroPadrao || 'todos';
+      document.getElementById('cfg-upsell-frase-doces').value = u.fraseDoces || 'Que tal adicionar um pastel doce para fechar com chave de ouro?';
+      document.getElementById('cfg-upsell-frase-adicionais').value = u.fraseAdicionais || 'Que tal adicionar {adicional} extra no seu pastel?';
+      document.getElementById('cfg-upsell-frase-bebidas').value = u.fraseBebidas || 'Que tal adicionar um refrigerante bem gelado para acompanhar?';
+      document.getElementById('cfg-upsell-max-cards').value = Number(u.maxCards || 4);
     }
 
     async function saveCardapio() {
@@ -803,9 +861,25 @@
         nome: document.getElementById('cfg-nome').value.trim() || state.loja.nome || 'Pastel do Glória',
         whatsapp: document.getElementById('cfg-whats').value.trim() || state.loja.whatsapp || '5551933002005',
         tempoEntrega: document.getElementById('cfg-tempo').value.trim() || state.loja.tempoEntrega || 'de 45 minutos a 70 minutos',
-        raioMaximoKm: Number(document.getElementById('cfg-raio').value || state.loja.raioMaximoKm || 10),
+        raioMaximoKm: Number(document.getElementById('cfg-raio').value || state.loja.raioMaximoKm || 30),
+        faixaBaseKm: Number(document.getElementById('cfg-faixa-base').value || state.loja.faixaBaseKm || 2),
+        taxaBaseAte2Km: Number(document.getElementById('cfg-taxa-base').value || state.loja.taxaBaseAte2Km || state.loja.taxaMinima || 7),
+        taxaMinima: Number(document.getElementById('cfg-taxa-base').value || state.loja.taxaMinima || state.loja.taxaBaseAte2Km || 7),
         valorPorKm: Number(document.getElementById('cfg-vkm').value || state.loja.valorPorKm || 6),
         entregaAtiva: document.getElementById('cfg-entrega').value === 'true',
+        banner: {
+          ativo: document.getElementById('cfg-banner-ativo').value === 'true',
+          imagem: document.getElementById('cfg-banner-img').value.trim(),
+          texto: document.getElementById('cfg-banner-texto').value.trim()
+        },
+        upsell: {
+          ativo: document.getElementById('cfg-upsell-ativo').value === 'true',
+          filtroPadrao: document.getElementById('cfg-upsell-filtro').value || 'todos',
+          fraseDoces: document.getElementById('cfg-upsell-frase-doces').value.trim() || 'Que tal adicionar um pastel doce para fechar com chave de ouro?',
+          fraseAdicionais: document.getElementById('cfg-upsell-frase-adicionais').value.trim() || 'Que tal adicionar {adicional} extra no seu pastel?',
+          fraseBebidas: document.getElementById('cfg-upsell-frase-bebidas').value.trim() || 'Que tal adicionar um refrigerante bem gelado para acompanhar?',
+          maxCards: Math.max(1, Math.min(8, Number(document.getElementById('cfg-upsell-max-cards').value || 4)))
+        },
         horariosFuncionamento: state.horarios
       };
       await apiFetch('/api/cardapio', {

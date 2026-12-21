@@ -29,10 +29,60 @@
       padding: 26px 16px 24px;
       text-align: center;
       color: #fff;
+      overflow: hidden;
       background:
         radial-gradient(circle at 50% -25%, rgba(244,185,66,.22), transparent 55%),
         linear-gradient(145deg, #21140e 0%, #452316 58%, #2d170f 100%);
       box-shadow: 0 8px 28px rgba(30, 17, 10, .18);
+    }
+    .header-capa-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 0;
+      transition: opacity .25s ease;
+    }
+    header.tem-capa .header-capa-bg {
+      opacity: 0.42;
+    }
+    .header-capa-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(20,12,8,.56) 0%, rgba(33,18,12,.76) 100%);
+      pointer-events: none;
+      z-index: 1;
+    }
+    header > :not(.header-capa-bg):not(.header-capa-overlay) {
+      position: relative;
+      z-index: 2;
+    }
+    .header-brand {
+      position: relative;
+      z-index: 3;
+    }
+    .loja-logo {
+      position: relative;
+      z-index: 4;
+    }
+    .header-capa-legenda {
+      display: none;
+      margin: 10px auto 0;
+      max-width: 560px;
+      background: rgba(0, 0, 0, .42);
+      border: 1px solid rgba(244,185,66,.35);
+      color: #ffe7a8;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      backdrop-filter: blur(6px);
+    }
+    .header-capa-legenda.ativo {
+      display: inline-block;
     }
     .badge-top {
       display: inline-block;
@@ -183,6 +233,58 @@
     .frete-status { margin-top: 8px; font-size: 12px; font-weight: 700; color: #16a34a; overflow-wrap: anywhere; }
     .frete-erro { color: #dc2626; }
 
+
+    .upsell-box { margin: 14px 0 12px; background: #fff; border: 1px solid var(--line); border-radius: 19px; padding: 16px; box-shadow: var(--shadow-soft); }
+    .upsell-bubble {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(135deg, #fff6e5, #ffe8c2);
+      border: 1.5px solid #f4b942;
+      color: #3d2212;
+      padding: 12px 16px;
+      border-radius: 20px 20px 20px 6px;
+      font-size: 14px;
+      font-weight: 800;
+      box-shadow: 0 6px 18px rgba(200, 59, 34, .12);
+      margin-bottom: 12px;
+      max-width: 100%;
+    }
+    .upsell-bubble::before {
+      content: "💬";
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .upsell-bubble-acoes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .upsell-chip {
+      background: #fdfbf8;
+      border: 1px solid #e5d8c8;
+      color: #2a211c;
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: .15s ease;
+    }
+    .upsell-chip:hover, .upsell-chip.ativo {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .upsell-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; margin-top: 8px; }
+    .upsell-card { border: 1px solid #ece5dc; border-radius: 13px; padding: 10px; background: #fdfbf8; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+    .upsell-card strong { font-size: 13px; color: #2a211c; }
+    .upsell-card span { font-size: 12px; color: var(--primary); font-weight: 800; }
+    .upsell-btn { background: var(--primary); color: #fff; border: none; border-radius: 9px; padding: 7px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .btn-ver-carrinho { background: #2b211b; color: #fff; border: none; padding: 12px 14px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; min-height: 40px; }
+
     .store-footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 24px; line-height: 1.6; padding: 18px 10px 8px; }
 
     .bottom-bar {
@@ -211,7 +313,9 @@
 </head>
 <body>
 
-  <header>
+  <header id="loja-header">
+    <img id="loja-capa-bg" class="header-capa-bg" src="" alt="" aria-hidden="true">
+    <div class="header-capa-overlay" aria-hidden="true"></div>
     <div class="badge-top" id="loja-badge">⭐ Pastel do Glória • Delivery</div>
     <div class="status-wrap">
       <div class="status-pill fechada" id="status-loja" role="status" aria-live="polite">
@@ -230,11 +334,13 @@
       <span class="pill" id="loja-endereco">📍 R. Manduca Nunes, 160 - Glória, POA</span>
       <span class="pill" id="loja-horario">🕒 Ter a Dom: 18h às 23:30</span>
     </div>
+    <div class="header-capa-legenda" id="loja-capa-legenda"></div>
   </header>
 
   <div class="container">
     <div class="tabs-bar" id="tabs-bar"></div>
     <div id="menu-container"></div>
+    <div id="upsell-container"></div>
     <div id="carrinho-container"></div>
 
     <div class="checkout-box" id="checkout-panel">
@@ -315,6 +421,7 @@
       <strong id="total-valor">R$ 0,00</strong>
     </div>
     <div class="bottom-actions">
+      <button type="button" class="btn-ver-carrinho" id="btn-ver-carrinho" onclick="trocarAba('pedido')">🛒 Carrinho (<span id="bar-qtd">0</span>)</button>
       <button type="button" class="btn-limpar-pedido" id="btn-limpar-pedido" onclick="limparCarrinhoCompleto()" style="display: none;">Remover tudo</button>
       <button class="btn-whats" id="btn-enviar" onclick="enviarWhatsApp()" style="display: none;" disabled>Fazer o pedido</button>
     </div>
@@ -333,11 +440,19 @@
       horario: "🕒 Ter a Dom: 18h às 23:30",
       tempoEntrega: "de 45 minutos a 70 minutos",
       entregaAtiva: true,
-      raioMaximoKm: 10,
-      valorPorKm: 6,
+      raioMaximoKm: 30,
+      valorPorKm: 7,
       faixasEntrega: [],
       maxAdicionaisPorItem: 3,
       maxBebidasPorItem: 3,
+      upsell: {
+        ativo: true,
+        filtroPadrao: "todos",
+        fraseDoces: "Que tal adicionar um pastel doce para fechar com chave de ouro?",
+        fraseAdicionais: "Que tal adicionar {adicional} extra no seu pastel?",
+        fraseBebidas: "Que tal adicionar um refrigerante bem gelado para acompanhar?",
+        maxCards: 4
+      },
       horariosFuncionamento: null,
       statusLojaBackend: null,
       agenda: {
@@ -663,6 +778,31 @@
         logoEl.onload = function () { this.style.display = "block"; };
         if (logoEl.getAttribute("src") !== alvoSrc) logoEl.src = alvoSrc;
       }
+      const banner = LOJA.banner || {};
+      const headerEl = document.getElementById("loja-header");
+      const capaImg = document.getElementById("loja-capa-bg");
+      const capaLeg = document.getElementById("loja-capa-legenda");
+      const temImg = Boolean(banner.imagem && String(banner.imagem).trim());
+      const temTxt = Boolean(banner.texto && String(banner.texto).trim());
+      const bannerAtivo = banner.ativo !== false && (temImg || temTxt);
+      if (bannerAtivo && temImg) {
+        const srcCapa = resolverImagem(banner.imagem, "");
+        capaImg.onerror = function () { this.style.display = "none"; headerEl.classList.remove("tem-capa"); };
+        capaImg.onload = function () { this.style.display = "block"; headerEl.classList.add("tem-capa"); };
+        if (capaImg.getAttribute("src") !== srcCapa) capaImg.src = srcCapa;
+        capaImg.style.display = "block";
+        headerEl.classList.add("tem-capa");
+      } else {
+        capaImg.style.display = "none";
+        headerEl.classList.remove("tem-capa");
+      }
+      if (bannerAtivo && temTxt) {
+        capaLeg.textContent = banner.texto;
+        capaLeg.classList.add("ativo");
+      } else {
+        capaLeg.textContent = "";
+        capaLeg.classList.remove("ativo");
+      }
       atualizarStatusLoja();
     }
 
@@ -683,13 +823,21 @@
           if (data.loja.entregaAtiva !== undefined) LOJA.entregaAtiva = Boolean(data.loja.entregaAtiva);
           if (data.loja.lojaAberta !== undefined) LOJA.lojaAberta = Boolean(data.loja.lojaAberta);
           if (data.loja.horariosFuncionamento) LOJA.horariosFuncionamento = data.loja.horariosFuncionamento;
+          if (data.loja.banner) LOJA.banner = data.loja.banner;
+          if (data.loja.upsell && typeof data.loja.upsell === "object") {
+            const anteriorFiltro = LOJA.upsell?.filtroPadrao;
+            LOJA.upsell = { ...LOJA.upsell, ...data.loja.upsell };
+            if (filtroUpsellAtivo === "todos" && LOJA.upsell.filtroPadrao && LOJA.upsell.filtroPadrao !== anteriorFiltro) {
+              filtroUpsellAtivo = LOJA.upsell.filtroPadrao;
+            }
+          }
         }
         const proximosProdutos = Array.isArray(data.produtos) && data.produtos.length > 0
           ? (todosProdutosCatalogo = data.produtos.map(normalizarProduto)).filter(p => p.ativo !== false)
           : produtos;
         const listaAdicApi = normalizarAdicionaisLista(data.adicionais);
         const proximosAdicionais = listaAdicApi && listaAdicApi.length > 0 ? listaAdicApi.filter(a => a.ativo !== false) : adicionais;
-        const novaAssinatura = JSON.stringify({ proximosProdutos, proximosAdicionais, hf: LOJA.horariosFuncionamento, vKm: LOJA.valorPorKm });
+        const novaAssinatura = JSON.stringify({ proximosProdutos, proximosAdicionais, hf: LOJA.horariosFuncionamento, vKm: LOJA.valorPorKm, banner: LOJA.banner, upsell: LOJA.upsell });
         if (novaAssinatura !== ultimaAssinaturaCardapio || forcarRender) {
           produtos = proximosProdutos;
           adicionais = proximosAdicionais;
@@ -940,6 +1088,104 @@
       return pedidoItens.filter(item => item.id === produtoId).reduce((acc, item) => acc + Number(item.qtd || 1), 0);
     }
 
+
+    let filtroUpsellAtivo = "todos";
+
+    function adicionarAdicionalRapidoUpsell(adicId) {
+      const ad = adicionais.find(item => item.id === adicId);
+      if (!ad) return;
+      const preco = Number(ad.preco || 0);
+      pedidoItens.push({
+        uid: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        id: `adic-${ad.id}`, categoria: "adicionais", nome: `Adicional ${ad.nome}`,
+        tamanho: "EXTRA", qtd: 1, precoUnitario: preco, precoItem: preco,
+        obsItem: "", adicionais: [], total: preco
+      });
+      salvarPedidoLocal();
+      renderizarAbas();
+      renderizarMenu();
+    }
+
+    function adicionarRapidoUpsell(produtoId) {
+      const p = produtos.find(item => item.id === produtoId);
+      if (!p) return;
+      const op = obterOpcoesTamanho(p)[0];
+      const preco = Number(op ? op.preco : (p.precoUnico || 0));
+      pedidoItens.push({
+        uid: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        id: p.id, categoria: p.categoria, nome: p.nome,
+        tamanho: (op ? op.rotulo : "Padrão").toUpperCase(),
+        qtd: 1, precoUnitario: preco, precoItem: preco,
+        obsItem: "", adicionais: [], total: preco
+      });
+      salvarPedidoLocal();
+      renderizarAbas();
+      renderizarMenu();
+    }
+
+    function selecionarFiltroUpsell(tipo) {
+      filtroUpsellAtivo = tipo;
+      renderizarUpsell();
+    }
+
+    function renderizarUpsell() {
+      const el = document.getElementById("upsell-container");
+      if (!el) return;
+      const cfgUpsell = LOJA.upsell || {};
+      if (cfgUpsell.ativo === false) { el.innerHTML = ""; return; }
+
+      const doces = produtos.filter(p => p.ativo !== false && p.categoria === "doces");
+      const bebidas = produtos.filter(p => p.ativo !== false && p.categoria === "bebidas");
+      const adics = adicionais.filter(a => a.ativo !== false);
+      const catupiry = adics.find(a => a.nome.toLowerCase().includes("catupiry")) || adics[0];
+      const nomeAdic = catupiry ? catupiry.nome : "um extra";
+
+      const fraseDoces = cfgUpsell.fraseDoces || "Que tal adicionar um pastel doce para fechar com chave de ouro?";
+      const fraseAdicionais = (cfgUpsell.fraseAdicionais || "Que tal adicionar {adicional} extra no seu pastel?").replace(/\{adicional\}/gi, nomeAdic);
+      const fraseBebidas = cfgUpsell.fraseBebidas || "Que tal adicionar um refrigerante bem gelado para acompanhar?";
+      const maxCards = Math.max(1, Math.min(8, Number(cfgUpsell.maxCards || 4)));
+
+      const fraseAtual = filtroUpsellAtivo === "adicionais"
+        ? fraseAdicionais
+        : (filtroUpsellAtivo === "bebidas" ? fraseBebidas : fraseDoces);
+
+      const cards = [];
+      if (filtroUpsellAtivo === "todos" || filtroUpsellAtivo === "doces") {
+        doces.slice(0, 2).forEach(s => {
+          const op = obterOpcoesTamanho(s)[0];
+          const preco = Number(op ? op.preco : (s.precoUnico || 0));
+          cards.push(`<div class="upsell-card"><div><strong>🍫 ${s.nome}</strong><br><span>${formatarMoeda(preco)}</span></div><button type="button" class="upsell-btn" onclick="adicionarRapidoUpsell('${s.id}')">+ Adicionar doce</button></div>`);
+        });
+      }
+      if (filtroUpsellAtivo === "todos" || filtroUpsellAtivo === "adicionais") {
+        adics.slice(0, 2).forEach(a => {
+          cards.push(`<div class="upsell-card"><div><strong>🧀 Adicional ${a.nome}</strong><br><span>${formatarMoeda(a.preco)}</span></div><button type="button" class="upsell-btn" onclick="adicionarAdicionalRapidoUpsell('${a.id}')">+ Adicionar extra</button></div>`);
+        });
+      }
+      if (filtroUpsellAtivo === "todos" || filtroUpsellAtivo === "bebidas") {
+        bebidas.slice(0, 2).forEach(b => {
+          const op = obterOpcoesTamanho(b)[0];
+          const preco = Number(op ? op.preco : (b.precoUnico || 0));
+          cards.push(`<div class="upsell-card"><div><strong>🥤 ${b.nome}</strong><br><span>${formatarMoeda(preco)}</span></div><button type="button" class="upsell-btn" onclick="adicionarRapidoUpsell('${b.id}')">+ Adicionar bebida</button></div>`);
+        });
+      }
+
+      if (!cards.length) { el.innerHTML = ""; return; }
+
+      el.innerHTML = `
+        <div class="upsell-box">
+          <div class="upsell-bubble">${fraseAtual}</div>
+          <div class="upsell-bubble-acoes">
+            <button type="button" class="upsell-chip ${filtroUpsellAtivo === "todos" ? "ativo" : ""}" onclick="selecionarFiltroUpsell('todos')">Tudo</button>
+            <button type="button" class="upsell-chip ${filtroUpsellAtivo === "doces" ? "ativo" : ""}" onclick="selecionarFiltroUpsell('doces')">🍫 Pastel doce</button>
+            <button type="button" class="upsell-chip ${filtroUpsellAtivo === "adicionais" ? "ativo" : ""}" onclick="selecionarFiltroUpsell('adicionais')">🧀 Catupiry / Adicionais</button>
+            <button type="button" class="upsell-chip ${filtroUpsellAtivo === "bebidas" ? "ativo" : ""}" onclick="selecionarFiltroUpsell('bebidas')">🥤 Refri gelado</button>
+          </div>
+          <div class="upsell-grid">${cards.slice(0, maxCards).join("")}</div>
+        </div>
+      `;
+    }
+
     function renderizarMenu() {
       const container = document.getElementById("menu-container");
       const carrinho = document.getElementById("carrinho-container");
@@ -964,6 +1210,7 @@
           </div>
         `;
       }).join("");
+      renderizarUpsell();
       renderizarCarrinho();
       atualizarTotal();
     }
@@ -978,8 +1225,9 @@
       const taxa = ehEntrega && freteCalculado.calculado && freteCalculado.disponivel ? freteCalculado.taxa : 0;
       document.getElementById("total-valor").innerText = formatarMoeda(subtotal + taxa);
       const btnEnviar = document.getElementById("btn-enviar");
+      const barQtd = document.getElementById("bar-qtd"); if (barQtd) barQtd.textContent = String(totalItens);
       btnEnviar.disabled = totalItens === 0;
-      btnEnviar.style.display = totalItens > 0 ? "inline-flex" : "none";
+      btnEnviar.style.display = "inline-flex";
       document.getElementById("btn-limpar-pedido").style.display = totalItens > 0 ? "inline-flex" : "none";
       const distFmt = formatarDistanciaKm(freteCalculado.distanciaKm);
       document.getElementById("resumo-frete-bar").textContent = !ehEntrega
@@ -1013,7 +1261,7 @@
       if (calculandoFrete) return;
       calculandoFrete = true;
       statusEl.className = "frete-status";
-      statusEl.textContent = "Calculando distância e taxa (R$ 6,00/km)...";
+      const _faixa = Number(LOJA.faixaBaseKm ?? 2); const _base = Number(LOJA.taxaMinima ?? LOJA.valorPorKm ?? 7).toFixed(2); const _km = Number(LOJA.valorPorKm ?? 7).toFixed(2); statusEl.textContent = `Calculando distância e taxa (até ${_faixa} km: R$ ${_base} • acima: R$ ${_km}/km)...`;
       try {
         const res = await fetch(`${LOJA.apiUrl}/api/entrega/calcular`, {
           method: "POST",
