@@ -611,12 +611,14 @@ app.post('/api/cardapio', exigirAdmin, (req, res) => {
 
 app.post('/api/entrega/calcular', async (req, res) => {
   const endereco = String(req.body?.endereco || '').trim();
+  const cepInformado = String(req.body?.cep || '').replace(/\D/g, '');
   const latInformada = Number(req.body?.lat);
   const lonInformada = Number(req.body?.lon);
+  const accuracyInformada = Number(req.body?.accuracy);
   const temGps = Number.isFinite(latInformada) && Number.isFinite(lonInformada);
 
-  if (!endereco && !temGps) {
-    return res.status(400).json({ error: 'Informe o endereço de entrega ou as coordenadas GPS.' });
+  if (!endereco && !temGps && cepInformado.length !== 8) {
+    return res.status(400).json({ error: 'Informe o endereço de entrega, CEP ou as coordenadas GPS.' });
   }
 
   if (estado.loja.entregaAtiva === false) {
@@ -627,23 +629,104 @@ app.post('/api/entrega/calcular', async (req, res) => {
   }
 
   const raioMaximoKm = Math.max(1, Math.min(50, Number(estado.loja.raioMaximoKm || 30)));
-  const faixaBaseKm = Math.max(0, Math.min(20, Number(estado.loja.faixaBaseKm ?? 2)));
+  const faixaBaseKm = 2;
+  const taxaBaseAte2Km = 7;
   const valorPorKm = Math.max(0, Number(estado.loja.valorPorKm ?? 7));
-  const taxaMinima = Math.max(0, Number(estado.loja.taxaMinima ?? 7));
+  const taxaMinima = taxaBaseAte2Km;
+
+  const normalizarTexto = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const extrairCep = (s) => {
+    const m = String(s || '').match(/\b(\d{5})-?(\d{3})\b/);
+    return m ? `${m[1]}${m[2]}` : '';
+  };
+
+  const cepEfetivo = cepInformado.length === 8 ? cepInformado : extrairCep(endereco);
+
+  if (!global.__entregaCache) global.__entregaCache = new Map();
+  const chaveCache = temGps
+    ? `gps:${latInformada.toFixed(4)},${lonInformada.toFixed(4)}:${raioMaximoKm}:${faixaBaseKm}:${taxaBaseAte2Km}:${valorPorKm}`
+    : `addr:${normalizarTexto(endereco)}:${cepEfetivo}:${raioMaximoKm}:${faixaBaseKm}:${taxaBaseAte2Km}:${valorPorKm}`;
+
+  const cached = global.__entregaCache.get(chaveCache);
+  if (cached && Date.now() - cached.ts < 30 * 60 * 1000) {
+    return res.json({ ...cached.payload, cacheHit: true });
+  }
 
   try {
     let lat = latInformada;
     let lon = lonInformada;
     let enderecoFormatado = endereco || `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+    let fonteGeo = temGps ? 'gps' : 'nominatim';
+    let cepEncontrado = cepEfetivo;
+    const headersGeo = { 'User-Agent': 'PastelDoGloria/1.0 (contato@pasteldogloria.local)' };
 
+    // 1. Se houver CEP de 8 dígitos e não for GPS, consulta ViaCEP para enriquecer logradouro/bairro
+    let enderecoConsulta = endereco;
+    if (!temGps && cepEfetivo.length === 8) {
+      try {
+        const vcResp = await fetch(`https://viacep.com.br/ws/${cepEfetivo}/json/`, {
+          signal: AbortSignal.timeout(4000)
+        });
+        if (vcResp.ok) {
+          const vc = await vcResp.json();
+          if (vc && !vc.erro && vc.logradouro) {
+            const numMatch = endereco.match(/\b\d{1,5}[a-zA-Z]?\b/);
+            const numParte = numMatch ? `, ${numMatch[0]}` : '';
+            const bairroParte = vc.bairro ? `, ${vc.bairro}` : '';
+            enderecoConsulta = `${vc.logradouro}${numParte}${bairroParte}, ${vc.localidade || 'Porto Alegre'}, ${vc.uf || 'RS'}, Brasil`;
+            if (!endereco) enderecoFormatado = enderecoConsulta;
+          }
+        }
+      } catch {}
+    }
+
+    // 2. Se for GPS, faz reverse geocoding para entregar um endereço legível ao frontend
+    if (temGps) {
+      try {
+        const revUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&addressdetails=1`;
+        const revResp = await fetch(revUrl, { headers: headersGeo, signal: AbortSignal.timeout(5000) });
+        if (revResp.ok) {
+          const rev = await revResp.json();
+          const a = rev?.address || {};
+          const rua = a.road || a.pedestrian || a.residential || '';
+          const num = a.house_number ? `, ${a.house_number}` : '';
+          const bairro = a.suburb || a.neighbourhood || a.quarter || '';
+          const cidade = a.city || a.town || a.village || '';
+          const montado = [rua + num, bairro, cidade].filter(Boolean).join(' - ');
+          enderecoFormatado = montado || rev?.display_name || endereco || `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+          cepEncontrado = cepEfetivo || String(a.postcode || '').replace(/\D/g, '');
+        }
+      } catch {}
+    }
+
+    // 3. Geocodificação estruturada (com fallback para busca livre) quando não há GPS
     if (!temGps) {
-      const consulta = encodeURIComponent(`${endereco}, Porto Alegre, RS, Brasil`);
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${consulta}`;
-      const resp = await fetch(url, {
-        headers: { 'User-Agent': 'PastelDoGloria/1.0 (contato@pasteldogloria.local)' },
-        signal: AbortSignal.timeout(8000)
-      });
-      const resultados = await resp.json();
+      const ruaMatch = enderecoConsulta.match(/^([^,]+)/);
+      const ruaLimpa = ruaMatch ? ruaMatch[1].trim() : enderecoConsulta;
+      const structUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=br&limit=3&street=${encodeURIComponent(ruaLimpa)}&city=${encodeURIComponent('Porto Alegre')}&state=${encodeURIComponent('Rio Grande do Sul')}`;
+      let resultados = [];
+
+      try {
+        const r1 = await fetch(structUrl, { headers: headersGeo, signal: AbortSignal.timeout(7000) });
+        if (r1.ok) resultados = await r1.json();
+      } catch {}
+
+      if (!Array.isArray(resultados) || resultados.length === 0) {
+        const q = encodeURIComponent(`${enderecoConsulta}, Porto Alegre, RS, Brasil`);
+        const r2 = await fetch(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=br&limit=3&q=${q}`, {
+          headers: headersGeo,
+          signal: AbortSignal.timeout(7000)
+        });
+        resultados = await r2.json();
+      }
 
       if (!Array.isArray(resultados) || resultados.length === 0) {
         return res.status(404).json({
@@ -652,9 +735,23 @@ app.post('/api/entrega/calcular', async (req, res) => {
         });
       }
 
-      lat = Number(resultados[0].lat);
-      lon = Number(resultados[0].lon);
-      enderecoFormatado = resultados[0].display_name;
+      let melhor = resultados[0];
+      let menorDist = Infinity;
+      for (const cand of resultados) {
+        const cLat = Number(cand.lat);
+        const cLon = Number(cand.lon);
+        if (!Number.isFinite(cLat) || !Number.isFinite(cLon)) continue;
+        const d = distanciaHaversineKm(LOJA_ORIGEM.lat, LOJA_ORIGEM.lon, cLat, cLon);
+        if (d < menorDist) {
+          menorDist = d;
+          melhor = cand;
+        }
+      }
+
+      lat = Number(melhor.lat);
+      lon = Number(melhor.lon);
+      enderecoFormatado = melhor.display_name || enderecoConsulta;
+      cepEncontrado = cepEfetivo || String(melhor.address?.postcode || '').replace(/\D/g, '');
     }
 
     const linhaRetaKm = Number(distanciaHaversineKm(LOJA_ORIGEM.lat, LOJA_ORIGEM.lon, lat, lon).toFixed(2));
@@ -662,25 +759,31 @@ app.post('/api/entrega/calcular', async (req, res) => {
     let distanciaKm = linhaRetaKm;
     let origemRota = 'haversine-fallback';
     let duracaoMin = null;
+    let rotaSuspeita = false;
 
     try {
       const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${LOJA_ORIGEM.lon},${LOJA_ORIGEM.lat};${lon},${lat}?overview=false`;
       const osrmResp = await fetch(osrmUrl, {
-        headers: { 'User-Agent': 'PastelDoGloria/1.0 (contato@pasteldogloria.local)' },
+        headers: headersGeo,
         signal: AbortSignal.timeout(6000)
       });
       if (osrmResp.ok) {
         const osrmJson = await osrmResp.json();
         const rota = osrmJson?.routes?.[0];
         if (rota && Number.isFinite(Number(rota.distance))) {
-          distanciaKm = Number((Number(rota.distance) / 1000).toFixed(2));
+          const rotaKm = Number((Number(rota.distance) / 1000).toFixed(2));
+          if (linhaRetaKm < 2.5 && rotaKm > Math.max(4.5, linhaRetaKm * 3)) {
+            rotaSuspeita = true;
+            distanciaKm = Number((linhaRetaKm * 1.25).toFixed(2));
+            origemRota = 'haversine-sanitized';
+          } else {
+            distanciaKm = rotaKm;
+            origemRota = 'osrm';
+          }
           duracaoMin = Number.isFinite(Number(rota.duration)) ? Math.round(Number(rota.duration) / 60) : null;
-          origemRota = 'osrm';
         }
       }
-    } catch {
-      // Fallback para distância em linha reta caso o OSRM falhe ou demore
-    }
+    } catch {}
 
     if (distanciaKm > raioMaximoKm) {
       return res.json({
@@ -692,26 +795,46 @@ app.post('/api/entrega/calcular', async (req, res) => {
       });
     }
 
-    const mesmoEnderecoOuProximo = linhaRetaKm <= 0.15;
-    const distanciaEfetivaKm = mesmoEnderecoOuProximo ? 0 : distanciaKm;
-    const taxaBaseAteFaixa = taxaMinima;
+    const distanciaEfetivaKm = Number(distanciaKm.toFixed(2));
+    // Regra fixa solicitada: até 2 km = R$ 7,00; acima de 2 km = R$ 7,00 + (km - 2) * valorPorKm
     const taxa = distanciaEfetivaKm <= faixaBaseKm
-      ? Number(taxaBaseAteFaixa.toFixed(2))
-      : Number((taxaBaseAteFaixa + (distanciaEfetivaKm - faixaBaseKm) * valorPorKm).toFixed(2));
+      ? taxaBaseAte2Km
+      : Number((taxaBaseAte2Km + (distanciaEfetivaKm - faixaBaseKm) * valorPorKm).toFixed(2));
 
-    return res.json({
-      disponivel: true,
-      endereco: enderecoFormatado,
+    const gpsAproximado = temGps && Number.isFinite(accuracyInformada) && accuracyInformada > 150;
+
+    console.log('[entrega/calcular]', JSON.stringify({
+      endereco,
+      cep: cepEncontrado || null,
+      fonteGeo,
       lat,
       lon,
-      origem: temGps ? 'gps' : 'mapa',
+      linhaRetaKm,
+      distanciaKm,
+      distanciaEfetivaKm,
       origemRota,
+      rotaSuspeita,
+      gpsAproximado,
+      taxa
+    }));
+
+    const payload = {
+      disponivel: true,
+      endereco: enderecoFormatado,
+      cep: cepEncontrado || null,
+      lat,
+      lon,
+      origem: fonteGeo,
+      origemRota,
+      rotaSuspeita,
+      gpsAproximado,
+      accuracy: Number.isFinite(accuracyInformada) ? accuracyInformada : null,
       distanciaKm: distanciaEfetivaKm,
       linhaRetaKm,
       duracaoMin,
       raioMaximoKm,
       faixaBaseKm,
-      taxaBaseAte2Km: taxaBaseAteFaixa,
+      taxaBaseAte2Km,
       valorPorKm,
       taxa,
       loja: {
@@ -721,7 +844,10 @@ app.post('/api/entrega/calcular', async (req, res) => {
         tempoEntrega: estado.loja.tempoEntrega,
         entregaAtiva: estado.loja.entregaAtiva
       }
-    });
+    };
+
+    global.__entregaCache.set(chaveCache, { ts: Date.now(), payload });
+    return res.json(payload);
   } catch {
     return res.status(502).json({
       disponivel: false,
