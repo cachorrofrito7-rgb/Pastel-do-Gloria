@@ -362,7 +362,7 @@
         <label for="cliente-endereco">Endereço completo (rua, número e bairro)</label>
         <input type="text" id="cliente-endereco" placeholder="Ex: Rua Manduca Nunes, 160, Glória" oninput="invalidarFreteAoEditarEndereco()" onblur="calcularEntregaAutomatica()">
         <div class="frete-acoes">
-          <button type="button" class="btn-frete" onclick="calcularEntregaAutomatica()">Calcular Tele</button>
+          
           <button type="button" class="btn-gps" onclick="calcularEntregaPorGPS()">📍 Usar GPS</button>
         </div>
         <div id="frete-resultado" class="frete-status"></div>
@@ -1261,7 +1261,7 @@
       if (calculandoFrete) return;
       calculandoFrete = true;
       statusEl.className = "frete-status";
-      const _faixa = Number(LOJA.faixaBaseKm ?? 2); const _base = Number(LOJA.taxaMinima ?? LOJA.valorPorKm ?? 7).toFixed(2); const _km = Number(LOJA.valorPorKm ?? 7).toFixed(2); statusEl.textContent = `Calculando distância e taxa (até ${_faixa} km: R$ ${_base} • acima: R$ ${_km}/km)...`;
+      const _km = Number(LOJA.valorPorKm ?? 7).toFixed(2); statusEl.textContent = `Calculando distância e taxa (até 2 km: R$ 7,00 • acima de 2 km: +R$ ${_km}/km)...`;
       try {
         const res = await fetch(`${LOJA.apiUrl}/api/entrega/calcular`, {
           method: "POST",
@@ -1342,6 +1342,8 @@
             document.getElementById("cliente-endereco").value = enderecoLegivel;
           }
           const rotulo = enderecoLegivel || document.getElementById("cliente-endereco").value.trim() || `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+          freteCalculado.coords = { lat, lon };
+          freteCalculado.accuracy = accuracy;
           await enviarCalculoEntrega({ lat, lon, accuracy, endereco: rotulo }, rotulo);
         },
         () => {
@@ -1362,12 +1364,16 @@
       const obs = document.getElementById("cliente-obs").value.trim();
       const ehEntrega = tipo.includes("Entrega");
 
-      if (ehEntrega && !endereco && !freteCalculado.coords) return alert("Informe o endereço completo ou use o GPS.");
+      if (ehEntrega && !freteCalculado.coords && !endereco) return alert("Toque em Usar GPS para calcular a entrega.");
       if (ehEntrega && (!freteCalculado.calculado || !freteCalculado.disponivel)) {
-        if (endereco) await calcularEntregaAutomatica();
+        if (freteCalculado.coords) {
+          await enviarCalculoEntrega({ lat: freteCalculado.coords.lat, lon: freteCalculado.coords.lon, accuracy: freteCalculado.accuracy, endereco }, endereco || `${freteCalculado.coords.lat.toFixed(6)}, ${freteCalculado.coords.lon.toFixed(6)}`);
+        } else if (endereco) {
+          await calcularEntregaAutomatica();
+        }
       }
       if (ehEntrega && (!freteCalculado.calculado || !freteCalculado.disponivel)) {
-        return alert("Calcule a taxa de entrega antes de enviar o pedido.");
+        return alert("Use o botão 📍 Usar GPS para calcular a taxa de entrega sem erro.");
       }
 
       btnEnviar.disabled = true;
