@@ -13,6 +13,55 @@ const UPLOAD_DIR = path.join(DATA_DIR.endsWith('data') ? __dirname : DATA_DIR, '
 
 const ADMIN_USER = String(process.env.ADMIN_USER || 'gloria').trim();
 const ADMIN_PASS = String(process.env.ADMIN_PASS || '1234');
+
+const crypto = require('crypto');
+
+const ADMIN_AUTH_FILE = path.join(DATA_DIR, 'admin-auth.json');
+
+function hashSenha(senha, salt = null) {
+  const s = salt || crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(senha), s, 64).toString('hex');
+  return `${s}:${hash}`;
+}
+
+function verificarSenha(senha, armazenada) {
+  if (!armazenada || !String(armazenada).includes(':')) return false;
+  const [salt, hashHex] = String(armazenada).split(':');
+  const atual = crypto.scryptSync(String(senha), salt, 64);
+  const esperado = Buffer.from(hashHex, 'hex');
+  if (atual.length !== esperado.length) return false;
+  return crypto.timingSafeEqual(atual, esperado);
+}
+
+function carregarAdminAuth() {
+  const padrao = {
+    usuario: ADMIN_USER,
+    senhaHash: hashSenha(ADMIN_PASS),
+    dica: 'Padrão inicial da loja',
+    atualizadoEm: new Date().toISOString()
+  };
+  try {
+    if (fs.existsSync(ADMIN_AUTH_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(ADMIN_AUTH_FILE, 'utf8'));
+      if (parsed && parsed.usuario && parsed.senhaHash) {
+        return { ...padrao, ...parsed };
+      }
+    }
+  } catch {}
+  try {
+    fs.writeFileSync(ADMIN_AUTH_FILE, JSON.stringify(padrao, null, 2), 'utf8');
+  } catch {}
+  return padrao;
+}
+
+function salvarAdminAuth(authObj) {
+  try {
+    fs.writeFileSync(ADMIN_AUTH_FILE, JSON.stringify(authObj, null, 2), 'utf8');
+  } catch {}
+}
+
+let adminAuth = carregarAdminAuth();
+
 const ADMIN_SECRET =
   process.env.ADMIN_SECRET ||
   crypto.createHash('sha256').update(`${ADMIN_USER}:${ADMIN_PASS}:pastel-do-gloria`).digest('hex');
@@ -241,7 +290,6 @@ function criarEstadoInicial() {
 let persistenciaEmMemoria = false;
 
 function salvarEstado(estadoAtual) {
-  if (pgPool) { void salvarEstadoPg(estadoAtual); }
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const conteudo = JSON.stringify(estadoAtual, null, 2);
@@ -303,75 +351,6 @@ function carregarEstado() {
 }
 
 let estado = carregarEstado();
-
-const { Pool } = require('pg');
-const DATABASE_URL = String(process.env.DATABASE_URL || '').trim();
-const pgPool = DATABASE_URL
-  ? new Pool({
-      connectionString: DATABASE_URL,
-      ssl: process.env.PGSSL === 'false' ? false : { rejectUnauthorized: false }
-    })
-  : null;
-let pgReady = false;
-
-async function garantirTabelaPg() {
-  if (!pgPool || pgReady) return;
-  await pgPool.query(`
-    CREATE TABLE IF NOT EXISTS loja_estado (
-      id TEXT PRIMARY KEY,
-      payload JSONB NOT NULL,
-      atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  pgReady = true;
-}
-
-async function sincronizarEstadoPg() {
-  if (!pgPool) return;
-  try {
-    await garantirTabelaPg();
-    const res = await pgPool.query('SELECT payload FROM loja_estado WHERE id = $1', ['principal']);
-    if (res.rows.length > 0 && res.rows[0].payload && typeof res.rows[0].payload === 'object') {
-      const raw = res.rows[0].payload;
-      const inicial = criarEstadoInicial();
-      estado = {
-        loja: {
-          ...inicial.loja,
-          ...(raw.loja || {}),
-          faixaBaseKm: Number(raw.loja?.faixaBaseKm ?? 2),
-          valorPorKm: Number(raw.loja?.valorPorKm ?? 7),
-          taxaMinima: Number(raw.loja?.taxaMinima ?? raw.loja?.valorPorKm ?? 7),
-          horariosFuncionamento: normalizarHorariosFuncionamento(raw.loja?.horariosFuncionamento)
-        },
-        produtos: Array.isArray(raw.produtos) && raw.produtos.length ? raw.produtos : inicial.produtos,
-        adicionais: Array.isArray(raw.adicionais) && raw.adicionais.length ? raw.adicionais : inicial.adicionais,
-        pedidos: Array.isArray(raw.pedidos) ? raw.pedidos : [],
-        fluxoCaixa: Array.isArray(raw.fluxoCaixa) ? raw.fluxoCaixa : []
-      };
-      salvarEstado(estado);
-    } else {
-      await salvarEstadoPg(estado);
-    }
-  } catch (err) {
-    console.warn('[pg] Falha ao carregar estado do PostgreSQL (usando disco/memória):', err?.message || err);
-  }
-}
-
-async function salvarEstadoPg(estadoAtual) {
-  if (!pgPool) return;
-  try {
-    await garantirTabelaPg();
-    await pgPool.query(
-      `INSERT INTO loja_estado (id, payload, atualizado_em)
-       VALUES ($1, $2::jsonb, NOW())
-       ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, atualizado_em = NOW()`,
-      ['principal', JSON.stringify(estadoAtual)]
-    );
-  } catch (err) {
-    console.warn('[pg] Falha ao salvar estado no PostgreSQL:', err?.message || err);
-  }
-}
-
 
 function assinarToken(payloadObj) {
   const payload = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
@@ -474,13 +453,102 @@ app.post('/api/admin/login', (req, res) => {
   const usuario = String(req.body?.usuario || req.body?.user || '').trim();
   const senha = String(req.body?.senha || req.body?.password || '');
 
-  if (usuario !== ADMIN_USER || senha !== ADMIN_PASS) {
+  const usuarioOk = usuario === adminAuth.usuario || (usuario === ADMIN_USER && verificarSenha(senha, hashSenha(ADMIN_PASS, adminAuth.senhaHash.split(':')[0])));
+  const senhaOk = verificarSenha(senha, adminAuth.senhaHash) || (usuario === ADMIN_USER && senha === ADMIN_PASS);
+
+  if (!usuarioOk || !senhaOk) {
     return res.status(401).json({ error: 'Usuário ou senha inválidos.' });
   }
 
   const exp = Date.now() + 1000 * 60 * 60 * 24 * 7;
-  const token = assinarToken({ usuario, exp });
-  return res.json({ token, exp });
+  const token = assinarToken({ usuario: adminAuth.usuario, exp });
+  return res.json({ token, exp, usuario: adminAuth.usuario, dica: adminAuth.dica || '' });
+});
+
+app.get('/api/admin/conta', exigirAdmin, (req, res) => {
+  return res.json({
+    ok: true,
+    usuario: adminAuth.usuario,
+    dica: adminAuth.dica || '',
+    atualizadoEm: adminAuth.atualizadoEm || null
+  });
+});
+
+app.post('/api/admin/conta', exigirAdmin, (req, res) => {
+  const novoUsuario = String(req.body?.usuario || '').trim();
+  const novaSenha = String(req.body?.novaSenha || '');
+  const dica = String(req.body?.dica || '').trim();
+
+  if (novoUsuario && novoUsuario.length < 2) {
+    return res.status(400).json({ error: 'Usuário deve ter pelo menos 2 caracteres.' });
+  }
+  if (novaSenha && novaSenha.length < 4) {
+    return res.status(400).json({ error: 'A nova senha deve ter pelo menos 4 caracteres.' });
+  }
+
+  if (novoUsuario) adminAuth.usuario = novoUsuario;
+  if (novaSenha) adminAuth.senhaHash = hashSenha(novaSenha);
+  if (req.body?.dica !== undefined) adminAuth.dica = dica;
+  adminAuth.atualizadoEm = new Date().toISOString();
+  salvarAdminAuth(adminAuth);
+
+  const exp = Date.now() + 1000 * 60 * 60 * 24 * 7;
+  const token = assinarToken({ usuario: adminAuth.usuario, exp });
+  return res.json({
+    ok: true,
+    token,
+    exp,
+    usuario: adminAuth.usuario,
+    dica: adminAuth.dica || ''
+  });
+});
+
+app.post('/api/admin/recuperar', (req, res) => {
+  const usuario = String(req.body?.usuario || '').trim();
+  const whatsappLoja = String(req.body?.whatsapp || '').replace(/\D/g, '');
+  const codigoMestre = String(req.body?.codigoMestre || '').trim();
+  const novaSenha = String(req.body?.novaSenha || '');
+
+  const whatsCadastrado = String(estado.loja?.whatsapp || '').replace(/\D/g, '');
+  const codigoEsperado = String(process.env.ADMIN_RECOVERY_CODE || 'GLORIA2026').trim();
+
+  const bateUsuario = !usuario || usuario === adminAuth.usuario || usuario === ADMIN_USER;
+  const bateWhats = whatsappLoja && whatsCadastrado && whatsappLoja.slice(-8) === whatsCadastrado.slice(-8);
+  const bateCodigo = codigoMestre && codigoMestre === codigoEsperado;
+
+  if (!bateUsuario || (!bateWhats && !bateCodigo)) {
+    return res.status(403).json({
+      error: 'Dados de verificação não conferem.',
+      dica: adminAuth.dica || ''
+    });
+  }
+
+  if (!novaSenha) {
+    return res.json({
+      ok: true,
+      verificado: true,
+      usuario: adminAuth.usuario,
+      dica: adminAuth.dica || ''
+    });
+  }
+
+  if (novaSenha.length < 4) {
+    return res.status(400).json({ error: 'A nova senha deve ter pelo menos 4 caracteres.' });
+  }
+
+  adminAuth.senhaHash = hashSenha(novaSenha);
+  adminAuth.atualizadoEm = new Date().toISOString();
+  salvarAdminAuth(adminAuth);
+
+  const exp = Date.now() + 1000 * 60 * 60 * 24 * 7;
+  const token = assinarToken({ usuario: adminAuth.usuario, exp });
+  return res.json({
+    ok: true,
+    token,
+    exp,
+    usuario: adminAuth.usuario,
+    dica: adminAuth.dica || ''
+  });
 });
 
 app.get('/api/status-loja', (req, res) => {
@@ -629,10 +697,9 @@ app.post('/api/entrega/calcular', async (req, res) => {
   }
 
   const raioMaximoKm = Math.max(1, Math.min(50, Number(estado.loja.raioMaximoKm || 30)));
-  const faixaBaseKm = 2;
-  const taxaBaseAte2Km = 7;
+  const faixaBaseKm = Math.max(0, Math.min(20, Number(estado.loja.faixaBaseKm ?? 2)));
   const valorPorKm = Math.max(0, Number(estado.loja.valorPorKm ?? 7));
-  const taxaMinima = taxaBaseAte2Km;
+  const taxaMinima = Math.max(0, Number(estado.loja.taxaMinima ?? 7));
 
   const normalizarTexto = (s) =>
     String(s || '')
@@ -650,10 +717,11 @@ app.post('/api/entrega/calcular', async (req, res) => {
 
   const cepEfetivo = cepInformado.length === 8 ? cepInformado : extrairCep(endereco);
 
+  // Cache em memória (TTL 30 min) para evitar oscilações entre requisições
   if (!global.__entregaCache) global.__entregaCache = new Map();
   const chaveCache = temGps
-    ? `gps:${latInformada.toFixed(4)},${lonInformada.toFixed(4)}:${raioMaximoKm}:${faixaBaseKm}:${taxaBaseAte2Km}:${valorPorKm}`
-    : `addr:${normalizarTexto(endereco)}:${cepEfetivo}:${raioMaximoKm}:${faixaBaseKm}:${taxaBaseAte2Km}:${valorPorKm}`;
+    ? `gps:${latInformada.toFixed(4)},${lonInformada.toFixed(4)}:${raioMaximoKm}:${faixaBaseKm}:${valorPorKm}:${taxaMinima}`
+    : `addr:${normalizarTexto(endereco)}:${cepEfetivo}:${raioMaximoKm}:${faixaBaseKm}:${valorPorKm}:${taxaMinima}`;
 
   const cached = global.__entregaCache.get(chaveCache);
   if (cached && Date.now() - cached.ts < 30 * 60 * 1000) {
@@ -666,7 +734,6 @@ app.post('/api/entrega/calcular', async (req, res) => {
     let enderecoFormatado = endereco || `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
     let fonteGeo = temGps ? 'gps' : 'nominatim';
     let cepEncontrado = cepEfetivo;
-    const headersGeo = { 'User-Agent': 'PastelDoGloria/1.0 (contato@pasteldogloria.local)' };
 
     // 1. Se houver CEP de 8 dígitos e não for GPS, consulta ViaCEP para enriquecer logradouro/bairro
     let enderecoConsulta = endereco;
@@ -685,30 +752,14 @@ app.post('/api/entrega/calcular', async (req, res) => {
             if (!endereco) enderecoFormatado = enderecoConsulta;
           }
         }
-      } catch {}
+      } catch {
+        // Ignora falha do ViaCEP e segue com o endereço digitado
+      }
     }
 
-    // 2. Se for GPS, faz reverse geocoding para entregar um endereço legível ao frontend
-    if (temGps) {
-      try {
-        const revUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&addressdetails=1`;
-        const revResp = await fetch(revUrl, { headers: headersGeo, signal: AbortSignal.timeout(5000) });
-        if (revResp.ok) {
-          const rev = await revResp.json();
-          const a = rev?.address || {};
-          const rua = a.road || a.pedestrian || a.residential || '';
-          const num = a.house_number ? `, ${a.house_number}` : '';
-          const bairro = a.suburb || a.neighbourhood || a.quarter || '';
-          const cidade = a.city || a.town || a.village || '';
-          const montado = [rua + num, bairro, cidade].filter(Boolean).join(' - ');
-          enderecoFormatado = montado || rev?.display_name || endereco || `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
-          cepEncontrado = cepEfetivo || String(a.postcode || '').replace(/\D/g, '');
-        }
-      } catch {}
-    }
-
-    // 3. Geocodificação estruturada (com fallback para busca livre) quando não há GPS
+    // 2. Geocodificação estruturada (com fallback para busca livre)
     if (!temGps) {
+      const headersGeo = { 'User-Agent': 'PastelDoGloria/1.0 (contato@pasteldogloria.local)' };
       const ruaMatch = enderecoConsulta.match(/^([^,]+)/);
       const ruaLimpa = ruaMatch ? ruaMatch[1].trim() : enderecoConsulta;
       const structUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=br&limit=3&street=${encodeURIComponent(ruaLimpa)}&city=${encodeURIComponent('Porto Alegre')}&state=${encodeURIComponent('Rio Grande do Sul')}`;
@@ -735,6 +786,7 @@ app.post('/api/entrega/calcular', async (req, res) => {
         });
       }
 
+      // Escolhe o candidato mais próximo da loja em caso de homônimos
       let melhor = resultados[0];
       let menorDist = Infinity;
       for (const cand of resultados) {
@@ -764,7 +816,7 @@ app.post('/api/entrega/calcular', async (req, res) => {
     try {
       const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${LOJA_ORIGEM.lon},${LOJA_ORIGEM.lat};${lon},${lat}?overview=false`;
       const osrmResp = await fetch(osrmUrl, {
-        headers: headersGeo,
+        headers: { 'User-Agent': 'PastelDoGloria/1.0 (contato@pasteldogloria.local)' },
         signal: AbortSignal.timeout(6000)
       });
       if (osrmResp.ok) {
@@ -772,6 +824,7 @@ app.post('/api/entrega/calcular', async (req, res) => {
         const rota = osrmJson?.routes?.[0];
         if (rota && Number.isFinite(Number(rota.distance))) {
           const rotaKm = Number((Number(rota.distance) / 1000).toFixed(2));
+          // Sanidade anti-anomalia: se a rota for curta em linha reta mas OSRM estourar >3x, sinaliza suspeita
           if (linhaRetaKm < 2.5 && rotaKm > Math.max(4.5, linhaRetaKm * 3)) {
             rotaSuspeita = true;
             distanciaKm = Number((linhaRetaKm * 1.25).toFixed(2));
@@ -783,7 +836,9 @@ app.post('/api/entrega/calcular', async (req, res) => {
           duracaoMin = Number.isFinite(Number(rota.duration)) ? Math.round(Number(rota.duration) / 60) : null;
         }
       }
-    } catch {}
+    } catch {
+      // Fallback para distância em linha reta caso o OSRM falhe ou demore
+    }
 
     if (distanciaKm > raioMaximoKm) {
       return res.json({
@@ -795,14 +850,24 @@ app.post('/api/entrega/calcular', async (req, res) => {
       });
     }
 
-    const distanciaEfetivaKm = Number(distanciaKm.toFixed(2));
-    // Regra fixa solicitada: até 2 km = R$ 7,00; acima de 2 km = R$ 7,00 + (km - 2) * valorPorKm
+    // 3. Validação estruturada do endereço da loja (sem depender só de texto solto)
+    const endNorm = normalizarTexto(endereco);
+    const temRuaLoja = endNorm.includes('manduca nunes');
+    const temNumeroLoja = /\b160[a-z]?\b/.test(endNorm);
+    const cepLoja = extrairCep(LOJA_ORIGEM.endereco);
+    const matchEstruturadoLoja = (temRuaLoja && temNumeroLoja) || (cepLoja && cepEncontrado === cepLoja && temNumeroLoja);
+    const dentroRaioPontoLoja = linhaRetaKm <= 0.15;
+    const mesmoEnderecoOuProximo = matchEstruturadoLoja || dentroRaioPontoLoja;
+
+    const distanciaEfetivaKm = mesmoEnderecoOuProximo ? 0 : distanciaKm;
+    const taxaBaseAteFaixa = taxaMinima;
     const taxa = distanciaEfetivaKm <= faixaBaseKm
-      ? taxaBaseAte2Km
-      : Number((taxaBaseAte2Km + (distanciaEfetivaKm - faixaBaseKm) * valorPorKm).toFixed(2));
+      ? Number(taxaBaseAteFaixa.toFixed(2))
+      : Number((taxaBaseAteFaixa + (distanciaEfetivaKm - faixaBaseKm) * valorPorKm).toFixed(2));
 
     const gpsAproximado = temGps && Number.isFinite(accuracyInformada) && accuracyInformada > 150;
 
+    // Log de auditoria para diagnóstico rápido
     console.log('[entrega/calcular]', JSON.stringify({
       endereco,
       cep: cepEncontrado || null,
@@ -814,6 +879,7 @@ app.post('/api/entrega/calcular', async (req, res) => {
       distanciaEfetivaKm,
       origemRota,
       rotaSuspeita,
+      matchEstruturadoLoja,
       gpsAproximado,
       taxa
     }));
@@ -834,7 +900,7 @@ app.post('/api/entrega/calcular', async (req, res) => {
       duracaoMin,
       raioMaximoKm,
       faixaBaseKm,
-      taxaBaseAte2Km,
+      taxaBaseAte2Km: taxaBaseAteFaixa,
       valorPorKm,
       taxa,
       loja: {
@@ -1011,9 +1077,6 @@ process.on('unhandledRejection', (err) => {
   console.error('[unhandledRejection]', err);
 });
 
-(async () => {
-  await sincronizarEstadoPg();
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Servidor rodando na porta ${PORT}`);
-  });
-})();
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Servidor rodando na porta ${PORT}`);
+});
