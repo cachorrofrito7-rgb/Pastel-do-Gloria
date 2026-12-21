@@ -429,7 +429,7 @@
 
   <script>
     const LOJA = {
-      apiUrl: (function () { try { return (localStorage.getItem("pg_api") || window.location.origin || "https://www-pasteldogloria.onrender.com").replace(/\/+$/, ""); } catch { return "https://www-pasteldogloria.onrender.com"; } })(),
+      apiUrl: (function () { try { const saved = (localStorage.getItem("pg_api") || "").trim(); if (saved) return saved.replace(/\/+$/, ""); if (window.location.protocol === "http:" || window.location.protocol === "https:") { if (window.location.hostname.includes("onrender.com")) return window.location.origin.replace(/\/+$/, ""); } return "https://www-pasteldogloria.onrender.com"; } catch { return "https://www-pasteldogloria.onrender.com"; } })(),
       nome: "Pastel do Glória",
       logoArquivo: "loja-logo.jpg",
       badge: "⭐ Pastel do Glória • Delivery",
@@ -821,7 +821,7 @@
       if (!LOJA.apiUrl || verificandoAtualizacao) return;
       verificandoAtualizacao = true;
       try {
-        const res = await fetch(`${LOJA.apiUrl}/api/cardapio`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+        const res = await fetch(`${LOJA.apiUrl}/api/cardapio?_t=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
         if (!res.ok) return;
         const data = await res.json();
         if (data.loja && typeof data.loja === "object") {
@@ -1475,7 +1475,9 @@
     renderizarMenu();
     ajustarEspacoRodape();
     carregarCardapioBackend({ forcarRender: true });
-    setInterval(() => { if (document.visibilityState === "visible") carregarCardapioBackend(); atualizarStatusLoja(); }, 15000);
+    window.addEventListener("focus", () => carregarCardapioBackend({ forcarRender: true }));
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") carregarCardapioBackend({ forcarRender: true }); });
+    setInterval(() => { if (document.visibilityState === "visible") carregarCardapioBackend(); atualizarStatusLoja(); }, 5000);
   </script>
 </body>
 </html>
