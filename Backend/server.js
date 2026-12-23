@@ -351,6 +351,284 @@ function carregarEstado() {
 
 let estado = carregarEstado();
 
+// === BANCO DE DADOS ATIVO (SQLite nativo node:sqlite + espelho JSON atômico) ===
+let DatabaseSync = null;
+try {
+  ({ DatabaseSync } = require('node:sqlite'));
+} catch (_) {
+  DatabaseSync = null;
+}
+
+const DB_FILE = path.join(DATA_DIR, 'pastel_gloria.db');
+let dbAtivo = null;
+let dbModo = 'json-only';
+
+function inicializarBancoAtivo() {
+  if (!DatabaseSync) return;
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    dbAtivo = new DatabaseSync(DB_FILE);
+    dbAtivo.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA synchronous = NORMAL;
+      CREATE TABLE IF NOT EXISTS meta_estado (
+        chave TEXT PRIMARY KEY,
+        valor TEXT NOT NULL,
+        atualizado_em TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS pedidos (
+        id TEXT PRIMARY KEY,
+        cliente_nome TEXT,
+        telefone TEXT,
+        tipo_entrega TEXT,
+        total REAL DEFAULT 0,
+        status TEXT DEFAULT 'novo',
+        payload TEXT NOT NULL,
+        criado_em TEXT NOT NULL,
+        atualizado_em TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS fluxo_caixa (
+        id TEXT PRIMARY KEY,
+        tipo TEXT,
+        valor REAL DEFAULT 0,
+        payload TEXT NOT NULL,
+        criado_em TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS audit_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        origem TEXT NOT NULL,
+        acao TEXT NOT NULL,
+        entidade_id TEXT,
+        criado_em TEXT NOT NULL
+      );
+    `);
+    dbModo = 'sqlite+json';
+  } catch (err) {
+    dbAtivo = null;
+    dbModo = 'json-only';
+    console.warn('[db] SQLite indisponível, mantendo JSON atômico:', err?.message || err);
+  }
+}
+
+function registrarAudit(origem, acao, entidadeId = '') {
+  if (!dbAtivo) return;
+  try {
+    const stmt = dbAtivo.prepare(
+      'INSERT INTO audit_log (origem, acao, entidade_id, criado_em) VALUES (?, ?, ?, ?)'
+    );
+    stmt.run(String(origem || 'sistema'), String(acao || 'update'), String(entidadeId || ''), new Date().toISOString());
+  } catch (_) {}
+}
+
+function sincronizarBancoAtivo(estadoAtual, origem = 'sistema', acao = 'salvar_estado', entidadeId = '') {
+  if (!dbAtivo) return;
+  try {
+    const agora = new Date().toISOString();
+    const upsertMeta = dbAtivo.prepare(`
+      INSERT INTO meta_estado (chave, valor, atualizado_em)
+      VALUES (?, ?, ?)
+      ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em
+    `);
+    upsertMeta.run('loja', JSON.stringify(estadoAtual.loja || {}), agora);
+    upsertMeta.run('produtos', JSON.stringify(estadoAtual.produtos || []), agora);
+    upsertMeta.run('adicionais', JSON.stringify(estadoAtual.adicionais || []), agora);
+
+    const upsertPedido = dbAtivo.prepare(`
+      INSERT INTO pedidos (id, cliente_nome, telefone, tipo_entrega, total, status, payload, criado_em, atualizado_em)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        cliente_nome = excluded.cliente_nome,
+        telefone = excluded.telefone,
+        tipo_entrega = excluded.tipo_entrega,
+        total = excluded.total,
+        status = excluded.status,
+        payload = excluded.payload,
+        atualizado_em = excluded.atualizado_em
+    `);
+    for (const p of (Array.isArray(estadoAtual.pedidos) ? estadoAtual.pedidos : [])) {
+      if (!p || !p.id) continue;
+      upsertPedido.run(
+        String(p.id),
+        String(p.clienteNome || p.cliente || ''),
+        String(p.telefone || ''),
+        String(p.tipoEntrega || ''),
+        Number(p.total || 0),
+        String(p.status || 'novo'),
+        JSON.stringify(p),
+        String(p.criadoEm || agora),
+        agora
+      );
+    }
+
+    const upsertCaixa = dbAtivo.prepare(`
+      INSERT INTO fluxo_caixa (id, tipo, valor, payload, criado_em)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        tipo = excluded.tipo,
+        valor = excluded.valor,
+        payload = excluded.payload
+    `);
+    for (const c of (Array.isArray(estadoAtual.fluxoCaixa) ? estadoAtual.fluxoCaixa : [])) {
+      if (!c || !c.id) continue;
+      upsertCaixa.run(
+        String(c.id),
+        String(c.tipo || ''),
+        Number(c.valor || 0),
+        JSON.stringify(c),
+        String(c.criadoEm || c.data || agora)
+      );
+    }
+
+    registrarAudit(origem, acao, entidadeId);
+  } catch (err) {
+    console.warn('[db] Falha ao sincronizar SQLite:', err?.message || err);
+  }
+}
+
+inicializarBancoAtivo();
+
+sincronizarBancoAtivo(estado, 'boot', 'carregar_estado');
+
+// === BANCO POSTGRESQL ATIVO (DATABASE_URL) + fallback SQLite/JSON ===
+let PgPool = null;
+try {
+  ({ Pool: PgPool } = require('pg'));
+} catch (_) {
+  PgPool = null;
+}
+
+const DATABASE_URL = String(process.env.DATABASE_URL || '').trim();
+let pgPool = null;
+let pgConectado = false;
+
+async function inicializarPostgres() {
+  if (!DATABASE_URL || !PgPool) return;
+  try {
+    const useSsl = process.env.PGSSL === 'false'
+      ? false
+      : (DATABASE_URL.includes('render.com') || DATABASE_URL.includes('neon.tech') || DATABASE_URL.includes('supabase') || process.env.PGSSL === 'true'
+          ? { rejectUnauthorized: false }
+          : false);
+    pgPool = new PgPool({ connectionString: DATABASE_URL, ssl: useSsl });
+    await pgPool.query(`
+      CREATE TABLE IF NOT EXISTS pg_store_snapshot (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        estado_json JSONB NOT NULL,
+        versao BIGINT NOT NULL DEFAULT 1,
+        atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE TABLE IF NOT EXISTS pg_pedidos (
+        id TEXT PRIMARY KEY,
+        cliente_nome TEXT,
+        telefone TEXT,
+        tipo_entrega TEXT,
+        total NUMERIC(12,2) DEFAULT 0,
+        payload JSONB NOT NULL,
+        criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE TABLE IF NOT EXISTS pg_fluxo_caixa (
+        id TEXT PRIMARY KEY,
+        tipo TEXT,
+        valor NUMERIC(12,2) DEFAULT 0,
+        data_ref TEXT,
+        payload JSONB NOT NULL,
+        criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+
+    const res = await pgPool.query('SELECT estado_json, versao FROM pg_store_snapshot WHERE id = 1');
+    if (res.rows.length > 0 && res.rows[0].estado_json) {
+      const remoto = res.rows[0].estado_json;
+      estado = {
+        ...estado,
+        loja: { ...estado.loja, ...(remoto.loja || {}) },
+        produtos: Array.isArray(remoto.produtos) && remoto.produtos.length ? remoto.produtos : estado.produtos,
+        adicionais: Array.isArray(remoto.adicionais) && remoto.adicionais.length ? remoto.adicionais : estado.adicionais,
+        pedidos: Array.isArray(remoto.pedidos) ? remoto.pedidos : estado.pedidos,
+        fluxoCaixa: Array.isArray(remoto.fluxoCaixa) ? remoto.fluxoCaixa : estado.fluxoCaixa
+      };
+      estadoVersao = Number(res.rows[0].versao || Date.now());
+      salvarEstado(estado, { skipPg: true });
+    } else {
+      await persistirPostgres(estado);
+    }
+    pgConectado = true;
+    console.log('[pg] Conectado ao PostgreSQL ativo.');
+  } catch (err) {
+    pgConectado = false;
+    console.warn('[pg] Falha ao conectar no PostgreSQL, mantendo fallback local:', err?.message || err);
+  }
+}
+
+let estadoVersao = Date.now();
+
+async function persistirPostgres(estadoAtual) {
+  if (!pgPool) return;
+  estadoVersao = Date.now();
+  const client = await pgPool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO pg_store_snapshot (id, estado_json, versao, atualizado_em)
+       VALUES (1, $1::jsonb, $2, NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         estado_json = EXCLUDED.estado_json,
+         versao = EXCLUDED.versao,
+         atualizado_em = NOW()`,
+      [JSON.stringify(estadoAtual), estadoVersao]
+    );
+
+    for (const p of (Array.isArray(estadoAtual.pedidos) ? estadoAtual.pedidos.slice(0, 200) : [])) {
+      if (!p || !p.id) continue;
+      await client.query(
+        `INSERT INTO pg_pedidos (id, cliente_nome, telefone, tipo_entrega, total, payload, criado_em)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz)
+         ON CONFLICT (id) DO UPDATE SET
+           cliente_nome = EXCLUDED.cliente_nome,
+           total = EXCLUDED.total,
+           payload = EXCLUDED.payload`,
+        [
+          String(p.id),
+          String(p.clienteNome || ''),
+          String(p.telefone || ''),
+          String(p.tipoEntrega || ''),
+          Number(p.total || 0),
+          JSON.stringify(p),
+          p.criadoEm || new Date().toISOString()
+        ]
+      );
+    }
+
+    for (const c of (Array.isArray(estadoAtual.fluxoCaixa) ? estadoAtual.fluxoCaixa.slice(0, 500) : [])) {
+      if (!c || !c.id) continue;
+      await client.query(
+        `INSERT INTO pg_fluxo_caixa (id, tipo, valor, data_ref, payload, criado_em)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6::timestamptz)
+         ON CONFLICT (id) DO UPDATE SET
+           tipo = EXCLUDED.tipo,
+           valor = EXCLUDED.valor,
+           payload = EXCLUDED.payload`,
+        [
+          String(c.id),
+          String(c.tipo || ''),
+          Number(c.valor || 0),
+          String(c.data || ''),
+          JSON.stringify(c),
+          c.criadoEm || new Date().toISOString()
+        ]
+      );
+    }
+    await client.query('COMMIT');
+    pgConectado = true;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.warn('[pg] Falha ao gravar no PostgreSQL:', err?.message || err);
+  } finally {
+    client.release();
+  }
+}
+
+
 function assinarToken(payloadObj) {
   const payload = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
   const sig = crypto.createHmac('sha256', ADMIN_SECRET).update(payload).digest('base64url');
@@ -1076,6 +1354,33 @@ process.on('unhandledRejection', (err) => {
   console.error('[unhandledRejection]', err);
 });
 
+
+app.get('/api/db/status', exigirAdmin, (req, res) => {
+  let counts = { pedidos: 0, fluxoCaixa: 0, auditLog: 0 };
+  if (dbAtivo) {
+    try {
+      counts.pedidos = dbAtivo.prepare('SELECT COUNT(*) AS n FROM pedidos').get()?.n ?? 0;
+      counts.fluxoCaixa = dbAtivo.prepare('SELECT COUNT(*) AS n FROM fluxo_caixa').get()?.n ?? 0;
+      counts.auditLog = dbAtivo.prepare('SELECT COUNT(*) AS n FROM audit_log').get()?.n ?? 0;
+    } catch (_) {}
+  }
+  res.json({
+    ok: true,
+    modo: pgConectado ? `postgres+${dbModo}` : dbModo,
+    postgresConectado: pgConectado,
+    arquivoDb: DB_FILE,
+    arquivoJson: DATA_FILE,
+    persistenciaEmMemoria,
+    counts
+  });
+});
+
+
+app.get('/api/sync', (req, res) => {
+  res.json({ ok: true, versao: estadoVersao, postgres: pgConectado });
+});
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Servidor rodando na porta ${PORT}`);
+  inicializarPostgres().catch(() => {});
 });
