@@ -1576,7 +1576,7 @@
 
   async function puxarCardapioAdmin() {
     try {
-      const base = (window.LOJA && window.window.LOJA.apiUrl) ? window.window.LOJA.apiUrl : '';
+      const base = (window.LOJA && window.LOJA.apiUrl) ? window.LOJA.apiUrl : '';
       const r = await fetch(`${base}/api/cardapio?_t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) return;
       const data = await r.json();
@@ -1586,7 +1586,7 @@
 
   async function checarVersaoSync() {
     try {
-      const base = (window.LOJA && window.window.LOJA.apiUrl) ? window.window.LOJA.apiUrl : '';
+      const base = (window.LOJA && window.LOJA.apiUrl) ? window.LOJA.apiUrl : '';
       const r = await fetch(`${base}/api/sync?_t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) return;
       const data = await r.json();
