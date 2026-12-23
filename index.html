@@ -428,7 +428,7 @@
   </div>
 
   <script>
-    const LOJA = {
+    window.LOJA = {
       apiUrl: (function () { try { const saved = (localStorage.getItem("pg_api") || "").trim(); if (saved) return saved.replace(/\/+$/, ""); if (window.location.protocol === "http:" || window.location.protocol === "https:") { if (window.location.hostname.includes("onrender.com")) return window.location.origin.replace(/\/+$/, ""); } return "https://www-pasteldogloria.onrender.com"; } catch { return "https://www-pasteldogloria.onrender.com"; } })(),
       nome: "Pastel do Glória",
       logoArquivo: "loja-logo.jpg",
@@ -827,10 +827,10 @@
 
     async function carregarCardapioBackend(opcoes = {}) {
       const forcarRender = Boolean(opcoes.forcarRender);
-      if (!LOJA.apiUrl || verificandoAtualizacao) return;
+      if (!window.LOJA.apiUrl || verificandoAtualizacao) return;
       verificandoAtualizacao = true;
       try {
-        const res = await fetch(`${LOJA.apiUrl}/api/cardapio?_t=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+        const res = await fetch(`${window.LOJA.apiUrl}/api/cardapio?_t=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
         if (!res.ok) return;
         const data = await res.json();
         if (data.loja && typeof data.loja === "object") {
@@ -1315,7 +1315,7 @@
       statusEl.className = "frete-status";
       const _km = Number(LOJA.valorPorKm ?? 7).toFixed(2); statusEl.textContent = `Calculando distância e taxa (até 2 km: R$ 7,00 • acima de 2 km: +R$ ${_km}/km)...`;
       try {
-        const res = await fetch(`${LOJA.apiUrl}/api/entrega/calcular`, {
+        const res = await fetch(`${window.LOJA.apiUrl}/api/entrega/calcular`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -1457,7 +1457,7 @@
       msg += `*${nome}* (${telefone})\n${ehEntrega ? endereco : LOJA.enderecoCompleto}\n\n*Pagamento:* ${pagamento}`;
 
       try {
-        await fetch(`${LOJA.apiUrl}/api/pedidos`, {
+        await fetch(`${window.LOJA.apiUrl}/api/pedidos`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id: idPedido, clienteNome: nome, telefone, tipoEntrega: tipo, endereco: ehEntrega ? endereco : LOJA.enderecoCompleto, distanciaKm: ehEntrega ? freteCalculado.distanciaKm : null, pagamento, obs, subtotal, taxaEntrega: taxa, total: totalGeral, itens: itensResumo, criadoEm: agora.toISOString() }),
@@ -1532,13 +1532,29 @@
       logoEl.style.display = '';
     }
 
+    const headerEl = document.getElementById('loja-header');
     const capaBg = document.getElementById('loja-capa-bg');
-    if (capaBg && loja.banner && loja.banner.imagem) {
-      capaBg.style.backgroundImage = `url("${loja.banner.imagem}")`;
-    }
     const capaLeg = document.getElementById('loja-capa-legenda');
-    if (capaLeg && loja.banner && loja.banner.texto) {
-      capaLeg.textContent = loja.banner.texto;
+    const banner = loja.banner || {};
+    const temImg = Boolean(banner.imagem && String(banner.imagem).trim());
+    const temTxt = Boolean(banner.texto && String(banner.texto).trim());
+    const bannerAtivo = banner.ativo !== false && (temImg || temTxt);
+    if (capaBg && bannerAtivo && temImg) {
+      capaBg.src = String(banner.imagem).trim();
+      capaBg.style.display = 'block';
+      headerEl && headerEl.classList.add('tem-capa');
+    } else if (capaBg && !bannerAtivo) {
+      capaBg.style.display = 'none';
+      headerEl && headerEl.classList.remove('tem-capa');
+    }
+    if (capaLeg) {
+      if (bannerAtivo && temTxt) {
+        capaLeg.textContent = banner.texto;
+        capaLeg.classList.add('ativo');
+      } else {
+        capaLeg.textContent = '';
+        capaLeg.classList.remove('ativo');
+      }
     }
 
     const statusEl = document.getElementById('status-loja');
@@ -1558,7 +1574,8 @@
 
   async function puxarCardapioAdmin() {
     try {
-      const r = await fetch('/api/cardapio', { cache: 'no-store' });
+      const base = (window.LOJA && window.window.LOJA.apiUrl) ? window.window.LOJA.apiUrl : '';
+      const r = await fetch(`${base}/api/cardapio?_t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) return;
       const data = await r.json();
       aplicarDadosAdminNoIndex(data);
@@ -1567,7 +1584,8 @@
 
   async function checarVersaoSync() {
     try {
-      const r = await fetch('/api/sync', { cache: 'no-store' });
+      const base = (window.LOJA && window.window.LOJA.apiUrl) ? window.window.LOJA.apiUrl : '';
+      const r = await fetch(`${base}/api/sync?_t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) return;
       const data = await r.json();
       const novaVersao = data && data.versao !== undefined ? String(data.versao) : null;
