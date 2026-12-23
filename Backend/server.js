@@ -677,6 +677,9 @@ app.disable('x-powered-by');
 app.use(cors({ origin: true, credentials: false }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(__dirname));
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
 app.use('/uploads', express.static(UPLOAD_DIR));
 
 app.post('/api/upload', exigirAdmin, (req, res) => {
