@@ -743,6 +743,9 @@ app.post('/api/entrega/calcular', async (req, res) => {
   }
 });
 
+function handleLogin(req, res) {
+  // placeholder
+}
 app.post('/api/auth/login', (req, res) => {
   if (!ADMIN_USER || !ADMIN_PASS || !ADMIN_SECRET) {
     return res.status(503).json({
