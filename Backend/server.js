@@ -7,7 +7,11 @@ const path = require('path');
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const DATA_DIR = process.env.DATA_DIR || (
+  fs.existsSync(path.join(__dirname, 'backend', 'data'))
+    ? path.join(__dirname, 'backend', 'data')
+    : path.join(__dirname, 'data')
+);
 const DATA_FILE = path.join(DATA_DIR, 'store.json');
 const UPLOAD_DIR = path.join(DATA_DIR.endsWith('data') ? __dirname : DATA_DIR, 'uploads');
 
@@ -676,9 +680,40 @@ function distanciaHaversineKm(lat1, lon1, lat2, lon2) {
 app.disable('x-powered-by');
 app.use(cors({ origin: true, credentials: false }));
 app.use(express.json({ limit: '10mb' }));
-app.use(express.static(__dirname));
+const FRONTEND_DIR = fs.existsSync(path.join(__dirname, 'frontend', 'index.html'))
+  ? path.join(__dirname, 'frontend')
+  : (fs.existsSync(path.join(__dirname, 'Frontend', 'index.html'))
+      ? path.join(__dirname, 'Frontend')
+      : __dirname);
+
+app.use(express.static(FRONTEND_DIR));
+if (FRONTEND_DIR !== __dirname) {
+  app.use(express.static(__dirname));
+}
+
+function resolverArquivoFrontend(nomeArquivo) {
+  const candidatos = [
+    path.join(FRONTEND_DIR, nomeArquivo),
+    path.join(__dirname, nomeArquivo),
+    path.join(__dirname, 'frontend', nomeArquivo),
+    path.join(__dirname, 'Frontend', nomeArquivo)
+  ];
+  for (const c of candidatos) {
+    if (fs.existsSync(c)) return c;
+  }
+  return candidatos[0];
+}
+
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(resolverArquivoFrontend('index.html'));
+});
+
+app.get('/admin', (req, res) => {
+  res.sendFile(resolverArquivoFrontend('admin.html'));
+});
+
+app.get('/admin.html', (req, res) => {
+  res.sendFile(resolverArquivoFrontend('admin.html'));
 });
 app.use('/uploads', express.static(UPLOAD_DIR));
 
