@@ -1499,5 +1499,103 @@
     });
 
   </script>
+
+<script>
+(function () {
+  const SYNC_CHANNEL = 'pastel_gloria_sync';
+  const SYNC_KEY = 'pg_cardapio_sync';
+  let versaoConhecida = null;
+  let bc = null;
+  try { if ('BroadcastChannel' in window) bc = new BroadcastChannel(SYNC_CHANNEL); } catch (_) {}
+
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el && val !== undefined && val !== null && String(val).trim() !== '') {
+      el.textContent = String(val);
+    }
+  }
+
+  function aplicarDadosAdminNoIndex(data) {
+    if (!data || typeof data !== 'object') return;
+    if (data.versao !== undefined) versaoConhecida = String(data.versao);
+    const loja = data.loja || {};
+
+    setText('loja-nome', loja.nome);
+    setText('loja-badge', loja.badge);
+    setText('loja-slogan', loja.slogan);
+    setText('loja-endereco', loja.enderecoCurto || loja.enderecoCompleto);
+    setText('loja-horario', loja.horario);
+
+    const logoEl = document.getElementById('loja-logo');
+    if (logoEl && loja.logoArquivo) {
+      logoEl.src = loja.logoArquivo;
+      logoEl.style.display = '';
+    }
+
+    const capaBg = document.getElementById('loja-capa-bg');
+    if (capaBg && loja.banner && loja.banner.imagem) {
+      capaBg.style.backgroundImage = `url("${loja.banner.imagem}")`;
+    }
+    const capaLeg = document.getElementById('loja-capa-legenda');
+    if (capaLeg && loja.banner && loja.banner.texto) {
+      capaLeg.textContent = loja.banner.texto;
+    }
+
+    const statusEl = document.getElementById('status-loja');
+    const statusTxt = document.getElementById('status-loja-texto');
+    const aberta = Boolean(data.statusLoja ? data.statusLoja.aberta : loja.lojaAberta);
+    if (statusEl) {
+      statusEl.classList.toggle('fechada', !aberta);
+      statusEl.classList.toggle('aberta', aberta);
+    }
+    if (statusTxt) {
+      statusTxt.textContent = (data.statusLoja && data.statusLoja.texto) || (aberta ? 'Loja aberta' : 'Loja fechada');
+    }
+
+    window.__PG_ADMIN_STATE__ = data;
+    window.dispatchEvent(new CustomEvent('pg:admin-sync', { detail: data }));
+  }
+
+  async function puxarCardapioAdmin() {
+    try {
+      const r = await fetch('/api/cardapio', { cache: 'no-store' });
+      if (!r.ok) return;
+      const data = await r.json();
+      aplicarDadosAdminNoIndex(data);
+    } catch (_) {}
+  }
+
+  async function checarVersaoSync() {
+    try {
+      const r = await fetch('/api/sync', { cache: 'no-store' });
+      if (!r.ok) return;
+      const data = await r.json();
+      const novaVersao = data && data.versao !== undefined ? String(data.versao) : null;
+      if (novaVersao && novaVersao !== versaoConhecida) {
+        await puxarCardapioAdmin();
+      }
+    } catch (_) {}
+  }
+
+  if (bc) {
+    bc.addEventListener('message', (ev) => {
+      if (ev && ev.data && ev.data.type === 'cardapio_atualizado') {
+        puxarCardapioAdmin();
+      }
+    });
+  }
+  window.addEventListener('storage', (ev) => {
+    if (ev && ev.key === SYNC_KEY) puxarCardapioAdmin();
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', puxarCardapioAdmin);
+  } else {
+    puxarCardapioAdmin();
+  }
+  setInterval(checarVersaoSync, 4000);
+})();
+</script>
+
 </body>
 </html>

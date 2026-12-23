@@ -956,5 +956,17 @@
     if (getToken()) enterPanel().catch(() => logout());
     else document.getElementById('session-status').textContent = `API: ${new URL(getApiBase()).host}`;
   </script>
+
+<script>
+(function(){
+  const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('pastel_gloria_sync') : null;
+  window.notificarIndexAtualizado = function(){
+    const ts = String(Date.now());
+    try { localStorage.setItem('pg_cardapio_sync', ts); } catch(_){}
+    try { bc && bc.postMessage({ type: 'cardapio_atualizado', at: Number(ts) }); } catch(_){}
+  };
+})();
+</script>
+
 </body>
 </html>
