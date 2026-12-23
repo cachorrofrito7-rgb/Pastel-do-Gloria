@@ -666,6 +666,7 @@
     }
 
     function normalizarProduto(p) {
+      if (!p || typeof p !== 'object') return { id: '', nome: 'Item', categoria: 'salgados', ativo: true, precoUnico: 0 };
       const disponivel = p.disponivel !== undefined ? Boolean(p.disponivel) : (p.ativo !== undefined ? Boolean(p.ativo) : true);
       const padraoLocal = PRODUTOS_PADRAO_INICIAL.find(item => String(item.id) === String(p.id));
       const imagemFinal = (p.imagem !== undefined && String(p.imagem).trim()) ? String(p.imagem).trim() : (padraoLocal?.imagem || "");
@@ -861,9 +862,10 @@
             }
           }
         }
-        const proximosProdutos = Array.isArray(data.produtos)
-          ? (todosProdutosCatalogo = data.produtos.map(normalizarProduto)).filter(p => p.ativo !== false)
-          : produtos;
+        const apiProdutos = Array.isArray(data.produtos)
+          ? (todosProdutosCatalogo = data.produtos.filter(Boolean).map(normalizarProduto)).filter(p => p.ativo !== false)
+          : [];
+        const proximosProdutos = apiProdutos.length > 0 ? apiProdutos : produtos;
         const listaAdicApi = normalizarAdicionaisLista(data.adicionais);
         const proximosAdicionais = listaAdicApi && listaAdicApi.length > 0 ? listaAdicApi.filter(a => a.ativo !== false) : adicionais;
         const novaAssinatura = JSON.stringify({
