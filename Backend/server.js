@@ -7,64 +7,12 @@ const path = require('path');
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-const DATA_DIR = process.env.DATA_DIR || (
-  fs.existsSync(path.join(__dirname, 'backend', 'data'))
-    ? path.join(__dirname, 'backend', 'data')
-    : path.join(__dirname, 'data')
-);
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'store.json');
 const UPLOAD_DIR = path.join(DATA_DIR.endsWith('data') ? __dirname : DATA_DIR, 'uploads');
 
 const ADMIN_USER = String(process.env.ADMIN_USER || 'gloria').trim();
 const ADMIN_PASS = String(process.env.ADMIN_PASS || '1234');
-
-
-const ADMIN_AUTH_FILE = path.join(DATA_DIR, 'admin-auth.json');
-
-function hashSenha(senha, salt = null) {
-  const s = salt || crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(String(senha), s, 64).toString('hex');
-  return `${s}:${hash}`;
-}
-
-function verificarSenha(senha, armazenada) {
-  if (!armazenada || !String(armazenada).includes(':')) return false;
-  const [salt, hashHex] = String(armazenada).split(':');
-  const atual = crypto.scryptSync(String(senha), salt, 64);
-  const esperado = Buffer.from(hashHex, 'hex');
-  if (atual.length !== esperado.length) return false;
-  return crypto.timingSafeEqual(atual, esperado);
-}
-
-function carregarAdminAuth() {
-  const padrao = {
-    usuario: ADMIN_USER,
-    senhaHash: hashSenha(ADMIN_PASS),
-    dica: 'Padrão inicial da loja',
-    atualizadoEm: new Date().toISOString()
-  };
-  try {
-    if (fs.existsSync(ADMIN_AUTH_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(ADMIN_AUTH_FILE, 'utf8'));
-      if (parsed && parsed.usuario && parsed.senhaHash) {
-        return { ...padrao, ...parsed };
-      }
-    }
-  } catch {}
-  try {
-    fs.writeFileSync(ADMIN_AUTH_FILE, JSON.stringify(padrao, null, 2), 'utf8');
-  } catch {}
-  return padrao;
-}
-
-function salvarAdminAuth(authObj) {
-  try {
-    fs.writeFileSync(ADMIN_AUTH_FILE, JSON.stringify(authObj, null, 2), 'utf8');
-  } catch {}
-}
-
-let adminAuth = carregarAdminAuth();
-
 const ADMIN_SECRET =
   process.env.ADMIN_SECRET ||
   crypto.createHash('sha256').update(`${ADMIN_USER}:${ADMIN_PASS}:pastel-do-gloria`).digest('hex');
@@ -268,19 +216,9 @@ function criarEstadoInicial() {
       entregaAtiva: true,
       lojaAberta: true,
       raioMaximoKm: 30,
-      faixaBaseKm: 2,
-      valorPorKm: 7,
-      taxaMinima: 7,
+      valorPorKm: 6,
+      taxaMinima: 6,
       faixasEntrega: [],
-      banner: { ativo: false, imagem: '', texto: '' },
-      upsell: {
-        ativo: true,
-        filtroPadrao: 'todos',
-        fraseDoces: 'Que tal adicionar um pastel doce para fechar com chave de ouro?',
-        fraseAdicionais: 'Que tal adicionar {adicional} extra no seu pastel?',
-        fraseBebidas: 'Que tal adicionar um refrigerante bem gelado para acompanhar?',
-        maxCards: 4
-      },
       horariosFuncionamento: normalizarHorariosFuncionamento({ dias: DIAS_PADRAO, pausas: [] })
     },
     produtos: JSON.parse(JSON.stringify(PRODUTOS_PADRAO)),
@@ -292,7 +230,7 @@ function criarEstadoInicial() {
 
 let persistenciaEmMemoria = false;
 
-function salvarEstado(estadoAtual, opcoes = {}) {
+function salvarEstado(estadoAtual) {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const conteudo = JSON.stringify(estadoAtual, null, 2);
@@ -308,12 +246,6 @@ function salvarEstado(estadoAtual, opcoes = {}) {
       persistenciaEmMemoria = true;
       console.warn('[store] Falha ao gravar em disco, mantendo estado em memória:', err?.message || err);
     }
-  }
-  try {
-    sincronizarBancoAtivo(estadoAtual, 'salvarEstado', 'snapshot');
-  } catch (_) {}
-  if (!opcoes.skipPg && typeof persistirPostgres === 'function') {
-    persistirPostgres(estadoAtual).catch(() => {});
   }
 }
 
@@ -338,8 +270,8 @@ function carregarEstado() {
       loja: {
         ...inicial.loja,
         ...(raw.loja || {}),
-        valorPorKm: Number(raw.loja?.valorPorKm ?? 7),
-        taxaMinima: Number(raw.loja?.taxaMinima ?? raw.loja?.valorPorKm ?? 7),
+        valorPorKm: Number(raw.loja?.valorPorKm ?? 6),
+        taxaMinima: Number(raw.loja?.taxaMinima ?? raw.loja?.valorPorKm ?? 6),
         horariosFuncionamento: normalizarHorariosFuncionamento(raw.loja?.horariosFuncionamento)
       },
       produtos: produtosSalvos,
@@ -360,286 +292,6 @@ function carregarEstado() {
 }
 
 let estado = carregarEstado();
-
-// === BANCO DE DADOS ATIVO (SQLite nativo node:sqlite + espelho JSON atômico) ===
-let DatabaseSync = null;
-try {
-  ({ DatabaseSync } = require('node:sqlite'));
-} catch (_) {
-  DatabaseSync = null;
-}
-
-const DB_FILE = path.join(DATA_DIR, 'pastel_gloria.db');
-let dbAtivo = null;
-let dbModo = 'json-only';
-
-function inicializarBancoAtivo() {
-  if (!DatabaseSync) return;
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    dbAtivo = new DatabaseSync(DB_FILE);
-    dbAtivo.exec(`
-      PRAGMA journal_mode = WAL;
-      PRAGMA synchronous = NORMAL;
-      CREATE TABLE IF NOT EXISTS meta_estado (
-        chave TEXT PRIMARY KEY,
-        valor TEXT NOT NULL,
-        atualizado_em TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS pedidos (
-        id TEXT PRIMARY KEY,
-        cliente_nome TEXT,
-        telefone TEXT,
-        tipo_entrega TEXT,
-        total REAL DEFAULT 0,
-        status TEXT DEFAULT 'novo',
-        payload TEXT NOT NULL,
-        criado_em TEXT NOT NULL,
-        atualizado_em TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS fluxo_caixa (
-        id TEXT PRIMARY KEY,
-        tipo TEXT,
-        valor REAL DEFAULT 0,
-        payload TEXT NOT NULL,
-        criado_em TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS audit_log (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        origem TEXT NOT NULL,
-        acao TEXT NOT NULL,
-        entidade_id TEXT,
-        criado_em TEXT NOT NULL
-      );
-    `);
-    dbModo = 'sqlite+json';
-  } catch (err) {
-    dbAtivo = null;
-    dbModo = 'json-only';
-    console.warn('[db] SQLite indisponível, mantendo JSON atômico:', err?.message || err);
-  }
-}
-
-function registrarAudit(origem, acao, entidadeId = '') {
-  if (!dbAtivo) return;
-  try {
-    const stmt = dbAtivo.prepare(
-      'INSERT INTO audit_log (origem, acao, entidade_id, criado_em) VALUES (?, ?, ?, ?)'
-    );
-    stmt.run(String(origem || 'sistema'), String(acao || 'update'), String(entidadeId || ''), new Date().toISOString());
-  } catch (_) {}
-}
-
-function sincronizarBancoAtivo(estadoAtual, origem = 'sistema', acao = 'salvar_estado', entidadeId = '') {
-  if (!dbAtivo) return;
-  try {
-    const agora = new Date().toISOString();
-    const upsertMeta = dbAtivo.prepare(`
-      INSERT INTO meta_estado (chave, valor, atualizado_em)
-      VALUES (?, ?, ?)
-      ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em
-    `);
-    upsertMeta.run('loja', JSON.stringify(estadoAtual.loja || {}), agora);
-    upsertMeta.run('produtos', JSON.stringify(estadoAtual.produtos || []), agora);
-    upsertMeta.run('adicionais', JSON.stringify(estadoAtual.adicionais || []), agora);
-
-    const upsertPedido = dbAtivo.prepare(`
-      INSERT INTO pedidos (id, cliente_nome, telefone, tipo_entrega, total, status, payload, criado_em, atualizado_em)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        cliente_nome = excluded.cliente_nome,
-        telefone = excluded.telefone,
-        tipo_entrega = excluded.tipo_entrega,
-        total = excluded.total,
-        status = excluded.status,
-        payload = excluded.payload,
-        atualizado_em = excluded.atualizado_em
-    `);
-    for (const p of (Array.isArray(estadoAtual.pedidos) ? estadoAtual.pedidos : [])) {
-      if (!p || !p.id) continue;
-      upsertPedido.run(
-        String(p.id),
-        String(p.clienteNome || p.cliente || ''),
-        String(p.telefone || ''),
-        String(p.tipoEntrega || ''),
-        Number(p.total || 0),
-        String(p.status || 'novo'),
-        JSON.stringify(p),
-        String(p.criadoEm || agora),
-        agora
-      );
-    }
-
-    const upsertCaixa = dbAtivo.prepare(`
-      INSERT INTO fluxo_caixa (id, tipo, valor, payload, criado_em)
-      VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        tipo = excluded.tipo,
-        valor = excluded.valor,
-        payload = excluded.payload
-    `);
-    for (const c of (Array.isArray(estadoAtual.fluxoCaixa) ? estadoAtual.fluxoCaixa : [])) {
-      if (!c || !c.id) continue;
-      upsertCaixa.run(
-        String(c.id),
-        String(c.tipo || ''),
-        Number(c.valor || 0),
-        JSON.stringify(c),
-        String(c.criadoEm || c.data || agora)
-      );
-    }
-
-    registrarAudit(origem, acao, entidadeId);
-  } catch (err) {
-    console.warn('[db] Falha ao sincronizar SQLite:', err?.message || err);
-  }
-}
-
-inicializarBancoAtivo();
-
-sincronizarBancoAtivo(estado, 'boot', 'carregar_estado');
-
-// === BANCO POSTGRESQL ATIVO (DATABASE_URL) + fallback SQLite/JSON ===
-let PgPool = null;
-try {
-  ({ Pool: PgPool } = require('pg'));
-} catch (_) {
-  PgPool = null;
-}
-
-const DATABASE_URL = String(process.env.DATABASE_URL || '').trim();
-let pgPool = null;
-let pgConectado = false;
-
-async function inicializarPostgres() {
-  if (!DATABASE_URL || !PgPool) return;
-  try {
-    const useSsl = process.env.PGSSL === 'false'
-      ? false
-      : (DATABASE_URL.includes('render.com') || DATABASE_URL.includes('neon.tech') || DATABASE_URL.includes('supabase') || process.env.PGSSL === 'true'
-          ? { rejectUnauthorized: false }
-          : false);
-    pgPool = new PgPool({ connectionString: DATABASE_URL, ssl: useSsl });
-    await pgPool.query(`
-      CREATE TABLE IF NOT EXISTS pg_store_snapshot (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        estado_json JSONB NOT NULL,
-        versao BIGINT NOT NULL DEFAULT 1,
-        atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-      CREATE TABLE IF NOT EXISTS pg_pedidos (
-        id TEXT PRIMARY KEY,
-        cliente_nome TEXT,
-        telefone TEXT,
-        tipo_entrega TEXT,
-        total NUMERIC(12,2) DEFAULT 0,
-        payload JSONB NOT NULL,
-        criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-      CREATE TABLE IF NOT EXISTS pg_fluxo_caixa (
-        id TEXT PRIMARY KEY,
-        tipo TEXT,
-        valor NUMERIC(12,2) DEFAULT 0,
-        data_ref TEXT,
-        payload JSONB NOT NULL,
-        criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-    `);
-
-    const res = await pgPool.query('SELECT estado_json, versao FROM pg_store_snapshot WHERE id = 1');
-    if (res.rows.length > 0 && res.rows[0].estado_json) {
-      const remoto = res.rows[0].estado_json;
-      const remotoProdutos = Array.isArray(remoto.produtos) ? remoto.produtos.filter((p) => p && String(p.nome || '').trim()) : [];
-      const remotoAdicionais = Array.isArray(remoto.adicionais) ? remoto.adicionais.filter((a) => a && String(a.nome || '').trim()) : [];
-      estado = {
-        ...estado,
-        loja: { ...estado.loja, ...(remoto.loja || {}) },
-        produtos: remotoProdutos.length ? remotoProdutos : (estado.produtos.length ? estado.produtos : JSON.parse(JSON.stringify(PRODUTOS_PADRAO))),
-        adicionais: remotoAdicionais.length ? remotoAdicionais : (estado.adicionais.length ? estado.adicionais : JSON.parse(JSON.stringify(ADICIONAIS_PADRAO))),
-        pedidos: Array.isArray(remoto.pedidos) ? remoto.pedidos : estado.pedidos,
-        fluxoCaixa: Array.isArray(remoto.fluxoCaixa) ? remoto.fluxoCaixa : estado.fluxoCaixa
-      };
-      estadoVersao = Number(res.rows[0].versao || Date.now());
-      salvarEstado(estado, { skipPg: true });
-    } else {
-      await persistirPostgres(estado);
-    }
-    pgConectado = true;
-    console.log('[pg] Conectado ao PostgreSQL ativo.');
-  } catch (err) {
-    pgConectado = false;
-    console.warn('[pg] Falha ao conectar no PostgreSQL, mantendo fallback local:', err?.message || err);
-  }
-}
-
-let estadoVersao = Date.now();
-
-async function persistirPostgres(estadoAtual) {
-  if (!pgPool) return;
-  estadoVersao = Date.now();
-  const client = await pgPool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query(
-      `INSERT INTO pg_store_snapshot (id, estado_json, versao, atualizado_em)
-       VALUES (1, $1::jsonb, $2, NOW())
-       ON CONFLICT (id) DO UPDATE SET
-         estado_json = EXCLUDED.estado_json,
-         versao = EXCLUDED.versao,
-         atualizado_em = NOW()`,
-      [JSON.stringify(estadoAtual), estadoVersao]
-    );
-
-    for (const p of (Array.isArray(estadoAtual.pedidos) ? estadoAtual.pedidos.slice(0, 200) : [])) {
-      if (!p || !p.id) continue;
-      await client.query(
-        `INSERT INTO pg_pedidos (id, cliente_nome, telefone, tipo_entrega, total, payload, criado_em)
-         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz)
-         ON CONFLICT (id) DO UPDATE SET
-           cliente_nome = EXCLUDED.cliente_nome,
-           total = EXCLUDED.total,
-           payload = EXCLUDED.payload`,
-        [
-          String(p.id),
-          String(p.clienteNome || ''),
-          String(p.telefone || ''),
-          String(p.tipoEntrega || ''),
-          Number(p.total || 0),
-          JSON.stringify(p),
-          p.criadoEm || new Date().toISOString()
-        ]
-      );
-    }
-
-    for (const c of (Array.isArray(estadoAtual.fluxoCaixa) ? estadoAtual.fluxoCaixa.slice(0, 500) : [])) {
-      if (!c || !c.id) continue;
-      await client.query(
-        `INSERT INTO pg_fluxo_caixa (id, tipo, valor, data_ref, payload, criado_em)
-         VALUES ($1, $2, $3, $4, $5::jsonb, $6::timestamptz)
-         ON CONFLICT (id) DO UPDATE SET
-           tipo = EXCLUDED.tipo,
-           valor = EXCLUDED.valor,
-           payload = EXCLUDED.payload`,
-        [
-          String(c.id),
-          String(c.tipo || ''),
-          Number(c.valor || 0),
-          String(c.data || ''),
-          JSON.stringify(c),
-          c.criadoEm || new Date().toISOString()
-        ]
-      );
-    }
-    await client.query('COMMIT');
-    pgConectado = true;
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    console.warn('[pg] Falha ao gravar no PostgreSQL:', err?.message || err);
-  } finally {
-    client.release();
-  }
-}
-
 
 function assinarToken(payloadObj) {
   const payload = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
@@ -688,41 +340,7 @@ function distanciaHaversineKm(lat1, lon1, lat2, lon2) {
 app.disable('x-powered-by');
 app.use(cors({ origin: true, credentials: false }));
 app.use(express.json({ limit: '10mb' }));
-const FRONTEND_DIR = fs.existsSync(path.join(__dirname, 'frontend', 'index.html'))
-  ? path.join(__dirname, 'frontend')
-  : (fs.existsSync(path.join(__dirname, 'Frontend', 'index.html'))
-      ? path.join(__dirname, 'Frontend')
-      : __dirname);
-
-app.use(express.static(FRONTEND_DIR));
-if (FRONTEND_DIR !== __dirname) {
-  app.use(express.static(__dirname));
-}
-
-function resolverArquivoFrontend(nomeArquivo) {
-  const candidatos = [
-    path.join(FRONTEND_DIR, nomeArquivo),
-    path.join(__dirname, nomeArquivo),
-    path.join(__dirname, 'frontend', nomeArquivo),
-    path.join(__dirname, 'Frontend', nomeArquivo)
-  ];
-  for (const c of candidatos) {
-    if (fs.existsSync(c)) return c;
-  }
-  return candidatos[0];
-}
-
-app.get('/', (req, res) => {
-  res.sendFile(resolverArquivoFrontend('index.html'));
-});
-
-app.get('/admin', (req, res) => {
-  res.sendFile(resolverArquivoFrontend('admin.html'));
-});
-
-app.get('/admin.html', (req, res) => {
-  res.sendFile(resolverArquivoFrontend('admin.html'));
-});
+app.use(express.static(__dirname));
 app.use('/uploads', express.static(UPLOAD_DIR));
 
 app.post('/api/upload', exigirAdmin, (req, res) => {
@@ -776,102 +394,13 @@ app.post('/api/admin/login', (req, res) => {
   const usuario = String(req.body?.usuario || req.body?.user || '').trim();
   const senha = String(req.body?.senha || req.body?.password || '');
 
-  const usuarioOk = usuario === adminAuth.usuario || (usuario === ADMIN_USER && verificarSenha(senha, hashSenha(ADMIN_PASS, adminAuth.senhaHash.split(':')[0])));
-  const senhaOk = verificarSenha(senha, adminAuth.senhaHash) || (usuario === ADMIN_USER && senha === ADMIN_PASS);
-
-  if (!usuarioOk || !senhaOk) {
+  if (usuario !== ADMIN_USER || senha !== ADMIN_PASS) {
     return res.status(401).json({ error: 'Usuário ou senha inválidos.' });
   }
 
   const exp = Date.now() + 1000 * 60 * 60 * 24 * 7;
-  const token = assinarToken({ usuario: adminAuth.usuario, exp });
-  return res.json({ token, exp, usuario: adminAuth.usuario, dica: adminAuth.dica || '' });
-});
-
-app.get('/api/admin/conta', exigirAdmin, (req, res) => {
-  return res.json({
-    ok: true,
-    usuario: adminAuth.usuario,
-    dica: adminAuth.dica || '',
-    atualizadoEm: adminAuth.atualizadoEm || null
-  });
-});
-
-app.post('/api/admin/conta', exigirAdmin, (req, res) => {
-  const novoUsuario = String(req.body?.usuario || '').trim();
-  const novaSenha = String(req.body?.novaSenha || '');
-  const dica = String(req.body?.dica || '').trim();
-
-  if (novoUsuario && novoUsuario.length < 2) {
-    return res.status(400).json({ error: 'Usuário deve ter pelo menos 2 caracteres.' });
-  }
-  if (novaSenha && novaSenha.length < 4) {
-    return res.status(400).json({ error: 'A nova senha deve ter pelo menos 4 caracteres.' });
-  }
-
-  if (novoUsuario) adminAuth.usuario = novoUsuario;
-  if (novaSenha) adminAuth.senhaHash = hashSenha(novaSenha);
-  if (req.body?.dica !== undefined) adminAuth.dica = dica;
-  adminAuth.atualizadoEm = new Date().toISOString();
-  salvarAdminAuth(adminAuth);
-
-  const exp = Date.now() + 1000 * 60 * 60 * 24 * 7;
-  const token = assinarToken({ usuario: adminAuth.usuario, exp });
-  return res.json({
-    ok: true,
-    token,
-    exp,
-    usuario: adminAuth.usuario,
-    dica: adminAuth.dica || ''
-  });
-});
-
-app.post('/api/admin/recuperar', (req, res) => {
-  const usuario = String(req.body?.usuario || '').trim();
-  const whatsappLoja = String(req.body?.whatsapp || '').replace(/\D/g, '');
-  const codigoMestre = String(req.body?.codigoMestre || '').trim();
-  const novaSenha = String(req.body?.novaSenha || '');
-
-  const whatsCadastrado = String(estado.loja?.whatsapp || '').replace(/\D/g, '');
-  const codigoEsperado = String(process.env.ADMIN_RECOVERY_CODE || 'GLORIA2026').trim();
-
-  const bateUsuario = !usuario || usuario === adminAuth.usuario || usuario === ADMIN_USER;
-  const bateWhats = whatsappLoja && whatsCadastrado && whatsappLoja.slice(-8) === whatsCadastrado.slice(-8);
-  const bateCodigo = codigoMestre && codigoMestre === codigoEsperado;
-
-  if (!bateUsuario || (!bateWhats && !bateCodigo)) {
-    return res.status(403).json({
-      error: 'Dados de verificação não conferem.',
-      dica: adminAuth.dica || ''
-    });
-  }
-
-  if (!novaSenha) {
-    return res.json({
-      ok: true,
-      verificado: true,
-      usuario: adminAuth.usuario,
-      dica: adminAuth.dica || ''
-    });
-  }
-
-  if (novaSenha.length < 4) {
-    return res.status(400).json({ error: 'A nova senha deve ter pelo menos 4 caracteres.' });
-  }
-
-  adminAuth.senhaHash = hashSenha(novaSenha);
-  adminAuth.atualizadoEm = new Date().toISOString();
-  salvarAdminAuth(adminAuth);
-
-  const exp = Date.now() + 1000 * 60 * 60 * 24 * 7;
-  const token = assinarToken({ usuario: adminAuth.usuario, exp });
-  return res.json({
-    ok: true,
-    token,
-    exp,
-    usuario: adminAuth.usuario,
-    dica: adminAuth.dica || ''
-  });
+  const token = assinarToken({ usuario, exp });
+  return res.json({ token, exp });
 });
 
 app.get('/api/status-loja', (req, res) => {
@@ -920,63 +449,14 @@ app.get('/api/cardapio', (req, res) => {
   });
 });
 
-app.post('/api/cardapio', exigirAdmin, async (req, res) => {
+app.post('/api/cardapio', exigirAdmin, (req, res) => {
   if (req.body?.loja && typeof req.body.loja === 'object') {
     const hf = req.body.loja.horariosFuncionamento
       ? normalizarHorariosFuncionamento(req.body.loja.horariosFuncionamento)
       : estado.loja.horariosFuncionamento;
-    const bannerAtual = estado.loja.banner || { ativo: false, imagem: '', texto: '' };
-    const bannerNovo = req.body.loja.banner && typeof req.body.loja.banner === 'object'
-      ? {
-          ativo: req.body.loja.banner.ativo !== undefined ? Boolean(req.body.loja.banner.ativo) : Boolean(bannerAtual.ativo),
-          imagem: req.body.loja.banner.imagem !== undefined ? String(req.body.banner.imagem || '').trim() : (bannerAtual.imagem || ''),
-          texto: req.body.loja.banner.texto !== undefined ? String(req.body.banner.texto || '').trim() : (bannerAtual.texto || '')
-        }
-      : bannerAtual;
-
-    const upsellAtual = estado.loja.upsell || {
-      ativo: true,
-      filtroPadrao: 'todos',
-      fraseDoces: 'Que tal adicionar um pastel doce para fechar com chave de ouro?',
-      fraseAdicionais: 'Que tal adicionar {adicional} extra no seu pastel?',
-      fraseBebidas: 'Que tal adicionar um refrigerante bem gelado para acompanhar?',
-      maxCards: 4
-    };
-    const upsellNovo = req.body.loja.upsell && typeof req.body.loja.upsell === 'object'
-      ? {
-          ativo: req.body.loja.upsell.ativo !== undefined ? Boolean(req.body.loja.upsell.ativo) : Boolean(upsellAtual.ativo),
-          filtroPadrao: ['todos', 'doces', 'adicionais', 'bebidas'].includes(req.body.loja.upsell.filtroPadrao)
-            ? req.body.loja.upsell.filtroPadrao
-            : (upsellAtual.filtroPadrao || 'todos'),
-          fraseDoces: String(req.body.loja.upsell.fraseDoces ?? upsellAtual.fraseDoces ?? '').trim() || upsellAtual.fraseDoces,
-          fraseAdicionais: String(req.body.loja.upsell.fraseAdicionais ?? upsellAtual.fraseAdicionais ?? '').trim() || upsellAtual.fraseAdicionais,
-          fraseBebidas: String(req.body.loja.upsell.fraseBebidas ?? upsellAtual.fraseBebidas ?? '').trim() || upsellAtual.fraseBebidas,
-          maxCards: Math.max(1, Math.min(8, Number(req.body.loja.upsell.maxCards ?? upsellAtual.maxCards ?? 4) || 4))
-        }
-      : upsellAtual;
-
-    const raioMaximoKmNovo = Number.isFinite(Number(req.body.loja.raioMaximoKm))
-      ? Math.max(1, Math.min(50, Number(req.body.loja.raioMaximoKm)))
-      : Number(estado.loja.raioMaximoKm ?? 30);
-    const faixaBaseKmNovo = Number.isFinite(Number(req.body.loja.faixaBaseKm))
-      ? Math.max(0, Math.min(20, Number(req.body.loja.faixaBaseKm)))
-      : Number(estado.loja.faixaBaseKm ?? 2);
-    const valorPorKmNovo = Number.isFinite(Number(req.body.loja.valorPorKm))
-      ? Math.max(0, Number(req.body.loja.valorPorKm))
-      : Number(estado.loja.valorPorKm ?? 7);
-    const taxaMinimaNovo = Number.isFinite(Number(req.body.loja.taxaMinima))
-      ? Math.max(0, Number(req.body.loja.taxaMinima))
-      : Number(estado.loja.taxaMinima ?? 7);
-
     estado.loja = {
       ...estado.loja,
       ...req.body.loja,
-      raioMaximoKm: raioMaximoKmNovo,
-      faixaBaseKm: faixaBaseKmNovo,
-      valorPorKm: valorPorKmNovo,
-      taxaMinima: taxaMinimaNovo,
-      banner: bannerNovo,
-      upsell: upsellNovo,
       horariosFuncionamento: hf
     };
   }
@@ -997,20 +477,17 @@ app.post('/api/cardapio', exigirAdmin, async (req, res) => {
   const statusLoja = obterStatusLoja(estado.loja);
   estado.loja.lojaAberta = statusLoja.aberta;
   salvarEstado(estado);
-  await persistirPostgres(estado);
   res.json({ ok: true, statusLoja, cardapio: estado });
 });
 
 app.post('/api/entrega/calcular', async (req, res) => {
   const endereco = String(req.body?.endereco || '').trim();
-  const cepInformado = String(req.body?.cep || '').replace(/\D/g, '');
   const latInformada = Number(req.body?.lat);
   const lonInformada = Number(req.body?.lon);
-  const accuracyInformada = Number(req.body?.accuracy);
   const temGps = Number.isFinite(latInformada) && Number.isFinite(lonInformada);
 
-  if (!endereco && !temGps && cepInformado.length !== 8) {
-    return res.status(400).json({ error: 'Informe o endereço de entrega, CEP ou as coordenadas GPS.' });
+  if (!endereco && !temGps) {
+    return res.status(400).json({ error: 'Informe o endereço de entrega ou as coordenadas GPS.' });
   }
 
   if (estado.loja.entregaAtiva === false) {
@@ -1020,88 +497,23 @@ app.post('/api/entrega/calcular', async (req, res) => {
     });
   }
 
-  const raioMaximoKm = Math.max(1, Math.min(50, Number(estado.loja.raioMaximoKm || 30)));
-  const faixaBaseKm = Math.max(0, Math.min(20, Number(estado.loja.faixaBaseKm ?? 2)));
-  const valorPorKm = Math.max(0, Number(estado.loja.valorPorKm ?? 7));
-  const taxaMinima = Math.max(0, Number(estado.loja.taxaMinima ?? 7));
-
-  const normalizarTexto = (s) =>
-    String(s || '')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9\s]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-  const extrairCep = (s) => {
-    const m = String(s || '').match(/\b(\d{5})-?(\d{3})\b/);
-    return m ? `${m[1]}${m[2]}` : '';
-  };
-
-  const cepEfetivo = cepInformado.length === 8 ? cepInformado : extrairCep(endereco);
-
-  // Cache em memória (TTL 30 min) para evitar oscilações entre requisições
-  if (!global.__entregaCache) global.__entregaCache = new Map();
-  const chaveCache = temGps
-    ? `gps:${latInformada.toFixed(4)},${lonInformada.toFixed(4)}:${raioMaximoKm}:${faixaBaseKm}:${valorPorKm}:${taxaMinima}`
-    : `addr:${normalizarTexto(endereco)}:${cepEfetivo}:${raioMaximoKm}:${faixaBaseKm}:${valorPorKm}:${taxaMinima}`;
-
-  const cached = global.__entregaCache.get(chaveCache);
-  if (cached && Date.now() - cached.ts < 30 * 60 * 1000) {
-    return res.json({ ...cached.payload, cacheHit: true });
-  }
+  const raioMaximoKm = Math.max(1, Math.min(30, Number(estado.loja.raioMaximoKm || 30)));
+  const valorPorKm = Number(estado.loja.valorPorKm ?? 6);
+  const taxaMinima = Number(estado.loja.taxaMinima ?? valorPorKm);
 
   try {
     let lat = latInformada;
     let lon = lonInformada;
     let enderecoFormatado = endereco || `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
-    let fonteGeo = temGps ? 'gps' : 'nominatim';
-    let cepEncontrado = cepEfetivo;
 
-    // 1. Se houver CEP de 8 dígitos e não for GPS, consulta ViaCEP para enriquecer logradouro/bairro
-    let enderecoConsulta = endereco;
-    if (!temGps && cepEfetivo.length === 8) {
-      try {
-        const vcResp = await fetch(`https://viacep.com.br/ws/${cepEfetivo}/json/`, {
-          signal: AbortSignal.timeout(4000)
-        });
-        if (vcResp.ok) {
-          const vc = await vcResp.json();
-          if (vc && !vc.erro && vc.logradouro) {
-            const numMatch = endereco.match(/\b\d{1,5}[a-zA-Z]?\b/);
-            const numParte = numMatch ? `, ${numMatch[0]}` : '';
-            const bairroParte = vc.bairro ? `, ${vc.bairro}` : '';
-            enderecoConsulta = `${vc.logradouro}${numParte}${bairroParte}, ${vc.localidade || 'Porto Alegre'}, ${vc.uf || 'RS'}, Brasil`;
-            if (!endereco) enderecoFormatado = enderecoConsulta;
-          }
-        }
-      } catch {
-        // Ignora falha do ViaCEP e segue com o endereço digitado
-      }
-    }
-
-    // 2. Geocodificação estruturada (com fallback para busca livre)
     if (!temGps) {
-      const headersGeo = { 'User-Agent': 'PastelDoGloria/1.0 (contato@pasteldogloria.local)' };
-      const ruaMatch = enderecoConsulta.match(/^([^,]+)/);
-      const ruaLimpa = ruaMatch ? ruaMatch[1].trim() : enderecoConsulta;
-      const structUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=br&limit=3&street=${encodeURIComponent(ruaLimpa)}&city=${encodeURIComponent('Porto Alegre')}&state=${encodeURIComponent('Rio Grande do Sul')}`;
-      let resultados = [];
-
-      try {
-        const r1 = await fetch(structUrl, { headers: headersGeo, signal: AbortSignal.timeout(7000) });
-        if (r1.ok) resultados = await r1.json();
-      } catch {}
-
-      if (!Array.isArray(resultados) || resultados.length === 0) {
-        const q = encodeURIComponent(`${enderecoConsulta}, Porto Alegre, RS, Brasil`);
-        const r2 = await fetch(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=br&limit=3&q=${q}`, {
-          headers: headersGeo,
-          signal: AbortSignal.timeout(7000)
-        });
-        resultados = await r2.json();
-      }
+      const consulta = encodeURIComponent(`${endereco}, Porto Alegre, RS, Brasil`);
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${consulta}`;
+      const resp = await fetch(url, {
+        headers: { 'User-Agent': 'PastelDoGloria/1.0 (contato@pasteldogloria.local)' },
+        signal: AbortSignal.timeout(8000)
+      });
+      const resultados = await resp.json();
 
       if (!Array.isArray(resultados) || resultados.length === 0) {
         return res.status(404).json({
@@ -1110,24 +522,9 @@ app.post('/api/entrega/calcular', async (req, res) => {
         });
       }
 
-      // Escolhe o candidato mais próximo da loja em caso de homônimos
-      let melhor = resultados[0];
-      let menorDist = Infinity;
-      for (const cand of resultados) {
-        const cLat = Number(cand.lat);
-        const cLon = Number(cand.lon);
-        if (!Number.isFinite(cLat) || !Number.isFinite(cLon)) continue;
-        const d = distanciaHaversineKm(LOJA_ORIGEM.lat, LOJA_ORIGEM.lon, cLat, cLon);
-        if (d < menorDist) {
-          menorDist = d;
-          melhor = cand;
-        }
-      }
-
-      lat = Number(melhor.lat);
-      lon = Number(melhor.lon);
-      enderecoFormatado = melhor.display_name || enderecoConsulta;
-      cepEncontrado = cepEfetivo || String(melhor.address?.postcode || '').replace(/\D/g, '');
+      lat = Number(resultados[0].lat);
+      lon = Number(resultados[0].lon);
+      enderecoFormatado = resultados[0].display_name;
     }
 
     const linhaRetaKm = Number(distanciaHaversineKm(LOJA_ORIGEM.lat, LOJA_ORIGEM.lon, lat, lon).toFixed(2));
@@ -1135,7 +532,6 @@ app.post('/api/entrega/calcular', async (req, res) => {
     let distanciaKm = linhaRetaKm;
     let origemRota = 'haversine-fallback';
     let duracaoMin = null;
-    let rotaSuspeita = false;
 
     try {
       const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${LOJA_ORIGEM.lon},${LOJA_ORIGEM.lat};${lon},${lat}?overview=false`;
@@ -1147,17 +543,9 @@ app.post('/api/entrega/calcular', async (req, res) => {
         const osrmJson = await osrmResp.json();
         const rota = osrmJson?.routes?.[0];
         if (rota && Number.isFinite(Number(rota.distance))) {
-          const rotaKm = Number((Number(rota.distance) / 1000).toFixed(2));
-          // Sanidade anti-anomalia: se a rota for curta em linha reta mas OSRM estourar >3x, sinaliza suspeita
-          if (linhaRetaKm < 2.5 && rotaKm > Math.max(4.5, linhaRetaKm * 3)) {
-            rotaSuspeita = true;
-            distanciaKm = Number((linhaRetaKm * 1.25).toFixed(2));
-            origemRota = 'haversine-sanitized';
-          } else {
-            distanciaKm = rotaKm;
-            origemRota = 'osrm';
-          }
+          distanciaKm = Number((Number(rota.distance) / 1000).toFixed(2));
           duracaoMin = Number.isFinite(Number(rota.duration)) ? Math.round(Number(rota.duration) / 60) : null;
+          origemRota = 'osrm';
         }
       }
     } catch {
@@ -1174,57 +562,25 @@ app.post('/api/entrega/calcular', async (req, res) => {
       });
     }
 
-    // 3. Validação estruturada do endereço da loja (sem depender só de texto solto)
-    const endNorm = normalizarTexto(endereco);
-    const temRuaLoja = endNorm.includes('manduca nunes');
-    const temNumeroLoja = /\b160[a-z]?\b/.test(endNorm);
-    const cepLoja = extrairCep(LOJA_ORIGEM.endereco);
-    const matchEstruturadoLoja = (temRuaLoja && temNumeroLoja) || (cepLoja && cepEncontrado === cepLoja && temNumeroLoja);
-    const dentroRaioPontoLoja = linhaRetaKm <= 0.15;
-    const mesmoEnderecoOuProximo = matchEstruturadoLoja || dentroRaioPontoLoja;
+    const faixaBaseKm = 2;
+    const taxaBaseAte2Km = 7;
+    const taxa = distanciaKm <= faixaBaseKm
+      ? Number(taxaBaseAte2Km.toFixed(2))
+      : Number((taxaBaseAte2Km + (distanciaKm - faixaBaseKm) * valorPorKm).toFixed(2));
 
-    const distanciaEfetivaKm = mesmoEnderecoOuProximo ? 0 : distanciaKm;
-    const taxaBaseAteFaixa = taxaMinima;
-    const taxa = distanciaEfetivaKm <= faixaBaseKm
-      ? Number(taxaBaseAteFaixa.toFixed(2))
-      : Number((taxaBaseAteFaixa + (distanciaEfetivaKm - faixaBaseKm) * valorPorKm).toFixed(2));
-
-    const gpsAproximado = temGps && Number.isFinite(accuracyInformada) && accuracyInformada > 150;
-
-    // Log de auditoria para diagnóstico rápido
-    console.log('[entrega/calcular]', JSON.stringify({
-      endereco,
-      cep: cepEncontrado || null,
-      fonteGeo,
-      lat,
-      lon,
-      linhaRetaKm,
-      distanciaKm,
-      distanciaEfetivaKm,
-      origemRota,
-      rotaSuspeita,
-      matchEstruturadoLoja,
-      gpsAproximado,
-      taxa
-    }));
-
-    const payload = {
+    return res.json({
       disponivel: true,
       endereco: enderecoFormatado,
-      cep: cepEncontrado || null,
       lat,
       lon,
-      origem: fonteGeo,
+      origem: temGps ? 'gps' : 'mapa',
       origemRota,
-      rotaSuspeita,
-      gpsAproximado,
-      accuracy: Number.isFinite(accuracyInformada) ? accuracyInformada : null,
-      distanciaKm: distanciaEfetivaKm,
+      distanciaKm,
       linhaRetaKm,
       duracaoMin,
       raioMaximoKm,
       faixaBaseKm,
-      taxaBaseAte2Km: taxaBaseAteFaixa,
+      taxaBaseAte2Km,
       valorPorKm,
       taxa,
       loja: {
@@ -1234,10 +590,7 @@ app.post('/api/entrega/calcular', async (req, res) => {
         tempoEntrega: estado.loja.tempoEntrega,
         entregaAtiva: estado.loja.entregaAtiva
       }
-    };
-
-    global.__entregaCache.set(chaveCache, { ts: Date.now(), payload });
-    return res.json(payload);
+    });
   } catch {
     return res.status(502).json({
       disponivel: false,
@@ -1401,33 +754,6 @@ process.on('unhandledRejection', (err) => {
   console.error('[unhandledRejection]', err);
 });
 
-
-app.get('/api/db/status', exigirAdmin, (req, res) => {
-  let counts = { pedidos: 0, fluxoCaixa: 0, auditLog: 0 };
-  if (dbAtivo) {
-    try {
-      counts.pedidos = dbAtivo.prepare('SELECT COUNT(*) AS n FROM pedidos').get()?.n ?? 0;
-      counts.fluxoCaixa = dbAtivo.prepare('SELECT COUNT(*) AS n FROM fluxo_caixa').get()?.n ?? 0;
-      counts.auditLog = dbAtivo.prepare('SELECT COUNT(*) AS n FROM audit_log').get()?.n ?? 0;
-    } catch (_) {}
-  }
-  res.json({
-    ok: true,
-    modo: pgConectado ? `postgres+${dbModo}` : dbModo,
-    postgresConectado: pgConectado,
-    arquivoDb: DB_FILE,
-    arquivoJson: DATA_FILE,
-    persistenciaEmMemoria,
-    counts
-  });
-});
-
-
-app.get('/api/sync', (req, res) => {
-  res.json({ ok: true, versao: estadoVersao, postgres: pgConectado });
-});
-
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Servidor rodando na porta ${PORT}`);
-  inicializarPostgres().catch(() => {});
 });
