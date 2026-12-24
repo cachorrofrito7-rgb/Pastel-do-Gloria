@@ -250,6 +250,18 @@
     function setToken(t) { localStorage.setItem('pg_admin_token', t); }
     function clearTokens() { TOKEN_KEYS.forEach(k => localStorage.removeItem(k)); }
 
+
+    function notifyCardapioSync() {
+      try {
+        localStorage.setItem('pg_cardapio_sync', String(Date.now()));
+        if ('BroadcastChannel' in window) {
+          const bc = new BroadcastChannel('pastel_gloria_sync');
+          bc.postMessage({ type: 'cardapio_atualizado', ts: Date.now() });
+          bc.close();
+        }
+      } catch (_) {}
+    }
+
     function showToast(text) {
       const el = document.getElementById('toast');
       el.textContent = text;
@@ -339,11 +351,13 @@
     }
 
     async function loadAll() {
-      const [card, hor] = await Promise.all([apiFetch('/api/cardapio'), apiFetch('/api/horarios')]);
+      const card = await apiFetch('/api/cardapio');
+      let hor = null;
+      try { hor = await apiFetch('/api/horarios'); } catch (_) {}
       state.loja = card.loja || {};
       state.produtos = Array.isArray(card.produtos) ? card.produtos : [];
       state.adicionais = Array.isArray(card.adicionais) ? card.adicionais : [];
-      state.horarios = normalizeHorarios(hor.horariosFuncionamento || card.loja?.horariosFuncionamento);
+      state.horarios = normalizeHorarios((hor && hor.horariosFuncionamento) || card.loja?.horariosFuncionamento);
       fillLojaForm();
       renderProdutos();
       renderAdicionais();
@@ -458,7 +472,7 @@
 
     function renderProdutos() {
       const cat = document.getElementById('filter-cat').value;
-      const list = state.produtos.filter(p => cat === 'todas' || p.categoria === cat);
+      const list = state.produtos.filter(p => cat === 'todas' || String(p.categoria || '').toLowerCase() === cat);
       document.getElementById('produtos-list').innerHTML = list.map(p => {
         const idx = state.produtos.indexOf(p);
         const on = p.ativo !== false && p.disponivel !== false;
@@ -784,6 +798,7 @@
       const res = await apiFetch('/api/horarios', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ horariosFuncionamento: state.horarios }) });
       state.horarios = normalizeHorarios(res.horariosFuncionamento);
       renderDays();
+      notifyCardapioSync();
       showToast(`Horários salvos • ${res.statusLoja?.texto || 'OK'}`);
     }
 
@@ -814,6 +829,7 @@
         body: JSON.stringify({ loja, produtos: state.produtos, adicionais: state.adicionais })
       });
       state.loja = loja;
+      notifyCardapioSync();
       showToast('Cardápio salvo no servidor.');
     }
 
