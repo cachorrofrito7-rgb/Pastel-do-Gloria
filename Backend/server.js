@@ -1143,6 +1143,37 @@ app.post('/api/cardapio', requireAdmin, async (req, res) => {
   return res.json({ ok: true, versao: versaoCardapio, loja: state.loja, produtos: state.produtos, adicionais: state.adicionais });
 });
 
+
+app.get('/api/pedidos', requireAdmin, (req, res) => {
+  res.json({ pedidos: Array.isArray(state.pedidos) ? state.pedidos : [] });
+});
+
+app.get('/api/fluxo-caixa', requireAdmin, async (req, res) => {
+  const lancamentos = await listarFluxoCaixaBanco().catch(() => state.fluxoCaixa || []);
+  const dataFiltro = String(req.query.data || '').trim();
+  const filtrados = dataFiltro
+    ? lancamentos.filter((l) => String(l.timestamp || l.dataHoraLocal || '').startsWith(dataFiltro))
+    : lancamentos;
+  const entradas = filtrados.filter((l) => l.tipo === 'entrada').reduce((s, l) => s + Number(l.valor || 0), 0);
+  const saidas = filtrados.filter((l) => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor || 0), 0);
+  res.json({ lancamentos: filtrados, resumo: { entradas, saidas, saldo: entradas - saidas } });
+});
+
+app.post('/api/fluxo-caixa', requireAdmin, (req, res, next) => {
+  req.url = '/api/admin/fluxo-caixa';
+  app._router.handle(req, res, next);
+});
+
+app.delete('/api/fluxo-caixa/:id', requireAdmin, (req, res, next) => {
+  req.url = `/api/admin/fluxo-caixa/${req.params.id}`;
+  app._router.handle(req, res, next);
+});
+
+app.post('/api/upload', requireAdmin, (req, res, next) => {
+  req.url = '/api/admin/upload';
+  app._router.handle(req, res, next);
+});
+
 async function iniciarServidor() {
   if (NODE_ENV === 'production' && (!ADMIN_USER || !ADMIN_PASS || !ADMIN_SECRET)) {
     console.error('ERRO: Defina ADMIN_USER, ADMIN_PASS e ADMIN_SECRET nas variáveis de ambiente em produção.');
