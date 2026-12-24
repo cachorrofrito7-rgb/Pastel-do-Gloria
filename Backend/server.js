@@ -287,6 +287,7 @@ function saveDbLocal(data) {
 }
 
 let state = loadDbLocal();
+let versaoCardapio = Date.now();
 let filaEscrita = Promise.resolve();
 
 async function initPostgres() {
@@ -589,7 +590,8 @@ app.get('/api/cardapio', (req, res) => {
     loja: state.loja,
     faixasEntrega: state.faixasEntrega,
     adicionais: adicionaisAtivos,
-    produtos: produtosAtivos
+    produtos: produtosAtivos,
+    versao: versaoCardapio
   });
 });
 
@@ -743,9 +745,10 @@ app.post('/api/entrega/calcular', async (req, res) => {
   }
 });
 
-function handleLogin(req, res) {
-  // placeholder
-}
+app.post('/api/admin/login', (req, res) => {
+  req.url = '/api/auth/login';
+  app._router.handle(req, res, () => {});
+});
 app.post('/api/auth/login', (req, res) => {
   if (!ADMIN_USER || !ADMIN_PASS || !ADMIN_SECRET) {
     return res.status(503).json({
@@ -1089,6 +1092,55 @@ app.put('/api/admin/loja', requireAdmin, async (req, res) => {
   };
   await saveDb(state);
   return res.json({ loja: state.loja });
+});
+
+
+app.get('/api/sync', (req, res) => {
+  res.json({ ok: true, versao: versaoCardapio, atualizadoEm: new Date(versaoCardapio).toISOString() });
+});
+
+app.get('/api/horarios', (req, res) => {
+  const hf = (state.loja && state.loja.horariosFuncionamento) || {
+    dias: {
+      0: { nome: 'Domingo', aberta: true, abre: '18:00', fecha: '23:00' },
+      1: { nome: 'Segunda-Feira', aberta: false, abre: '18:00', fecha: '23:00' },
+      2: { nome: 'Terça-Feira', aberta: true, abre: '18:00', fecha: '23:00' },
+      3: { nome: 'Quarta-Feira', aberta: true, abre: '18:00', fecha: '23:00' },
+      4: { nome: 'Quinta-Feira', aberta: true, abre: '18:00', fecha: '23:15' },
+      5: { nome: 'Sexta-Feira', aberta: true, abre: '18:00', fecha: '23:00' },
+      6: { nome: 'Sábado', aberta: true, abre: '18:00', fecha: '23:20' }
+    },
+    pausas: []
+  };
+  res.json({ ok: true, horariosFuncionamento: hf, versao: versaoCardapio });
+});
+
+app.post('/api/horarios', requireAdmin, async (req, res) => {
+  const hf = req.body?.horariosFuncionamento || req.body || {};
+  state.loja = {
+    ...state.loja,
+    horariosFuncionamento: {
+      dias: hf.dias || (state.loja && state.loja.horariosFuncionamento && state.loja.horariosFuncionamento.dias) || {},
+      pausas: Array.isArray(hf.pausas) ? hf.pausas : []
+    }
+  };
+  await saveDb(state);
+  return res.json({ ok: true, horariosFuncionamento: state.loja.horariosFuncionamento, versao: versaoCardapio });
+});
+
+app.post('/api/cardapio', requireAdmin, async (req, res) => {
+  const body = req.body || {};
+  if (body.loja && typeof body.loja === 'object') {
+    state.loja = { ...state.loja, ...body.loja };
+  }
+  if (Array.isArray(body.produtos)) {
+    state.produtos = body.produtos;
+  }
+  if (Array.isArray(body.adicionais)) {
+    state.adicionais = normalizarAdicionais(body.adicionais);
+  }
+  await saveDb(state);
+  return res.json({ ok: true, versao: versaoCardapio, loja: state.loja, produtos: state.produtos, adicionais: state.adicionais });
 });
 
 async function iniciarServidor() {
