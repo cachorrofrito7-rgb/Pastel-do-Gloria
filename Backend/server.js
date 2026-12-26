@@ -9,8 +9,10 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 const DATABASE_URL = process.env.DATABASE_URL || '';
 const NODE_ENV = process.env.NODE_ENV || 'development';
-const DB_PATH = path.join(__dirname, 'db.json');
-const UPLOAD_DIR = path.join(__dirname, 'uploads');
+const DB_PATH = path.join(process.env.DATA_DIR || __dirname, 'db.json');
+const DATA_DIR = process.env.DATA_DIR || __dirname;
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const ADMIN_USER = process.env.ADMIN_USER || (NODE_ENV === 'production' ? '' : 'gloria');
@@ -37,6 +39,15 @@ app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use('/uploads', express.static(UPLOAD_DIR));
+app.get(['/painel.html', '/painel'], (req, res) => res.sendFile(path.join(__dirname, 'painel.html')));
+app.get(['/admin.html', '/admin'], (req, res) => res.sendFile(path.join(__dirname, 'admin.html')));
+app.get('/index.html', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get(/\.(?:png|jpe?g|webp|gif|svg)$/i, (req, res, next) => {
+  const nome = path.basename(req.path);
+  if (nome !== req.path.slice(1)) return next();
+  res.sendFile(path.join(__dirname, nome));
+});
+
 
 function parseValorDecimal(val) {
   if (typeof val === 'number') {
@@ -246,11 +257,7 @@ function sincronizarProdutosComIndex(listaProdutos) {
     });
   });
 
-  DEFAULT_DB.produtos.forEach((padrao) => {
-    if (!mapaExistentes.has(String(padrao.id))) {
-      mapaExistentes.set(String(padrao.id), { ...padrao });
-    }
-  });
+
 
   return Array.from(mapaExistentes.values());
 }
@@ -273,7 +280,7 @@ function normalizarAdicionais(lista) {
 
 function normalizarEstado(parsed) {
   const base = parsed && typeof parsed === 'object' ? parsed : {};
-  const produtosBase = Array.isArray(base.produtos) && base.produtos.length > 0 ? base.produtos : DEFAULT_DB.produtos;
+  const produtosBase = Array.isArray(base.produtos) ? base.produtos : DEFAULT_DB.produtos;
   const produtosSincronizados = sincronizarProdutosComIndex(produtosBase);
 
   const { faixasEntrega, tarifaKm } = normalizarFaixasETarifa(
@@ -324,6 +331,7 @@ function saveDbLocal(data) {
     fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), 'utf8');
   } catch (err) {
     console.error('Erro ao salvar db.json:', err.message);
+    throw err;
   }
 }
 
@@ -382,7 +390,7 @@ function saveDb(data) {
 
   if (!pool) return Promise.resolve();
 
-  filaEscrita = filaEscrita
+  filaEscrita = filaEscrita.catch(() => {})
     .then(() =>
       pool.query(
         `INSERT INTO estado_loja (id, dados, atualizado_em)
@@ -394,6 +402,7 @@ function saveDb(data) {
     )
     .catch((err) => {
       console.error('Erro ao salvar no PostgreSQL:', err.message);
+      throw err;
     });
 
   return filaEscrita;
@@ -628,6 +637,31 @@ app.get('/', (req, res) => {
   });
 });
 
+// Integração do painel existente com as rotas administrativas.
+app.post('/api/cardapio', requireAdmin, async (req, res) => {
+  try {
+    const { loja, produtos, adicionais } = req.body || {};
+    if (produtos !== undefined && !Array.isArray(produtos)) return res.status(400).json({error:'Produtos inválidos.'});
+    if (adicionais !== undefined && !Array.isArray(adicionais)) return res.status(400).json({error:'Adicionais inválidos.'});
+    if (loja && typeof loja === 'object') {
+      const permitidos = ['nome','whatsapp','tempoEntrega','raioMaximoKm','valorPorKm','entregaAtiva'];
+      for (const k of permitidos) if (loja[k] !== undefined) state.loja[k] = loja[k];
+    }
+    if (Array.isArray(produtos)) state.produtos = produtos.map(p => ({...p, id:String(p.id)}));
+    if (Array.isArray(adicionais)) state.adicionais = normalizarAdicionais(adicionais);
+    await saveDb(state);
+    res.json({ok:true, loja:state.loja, produtos:state.produtos, adicionais:state.adicionais});
+  } catch(e) { res.status(500).json({error:'Erro ao salvar cardápio.'}); }
+});
+app.get('/api/horarios', (req,res) => res.json(state.loja.horariosFuncionamento || {dias:{},pausas:[]}));
+app.post('/api/horarios', requireAdmin, async (req,res) => {
+  const horarios = req.body?.horariosFuncionamento || req.body;
+  if (!horarios || typeof horarios.dias !== 'object' || !Array.isArray(horarios.pausas)) return res.status(400).json({error:'Horários inválidos.'});
+  state.loja.horariosFuncionamento = horarios;
+  await saveDb(state);
+  res.json({ok:true, horariosFuncionamento:horarios});
+});
+app.get('/api/pedidos', requireAdmin, (req,res) => res.json({pedidos:state.pedidos}));
 app.get('/api/cardapio', (req, res) => {
   const produtosAtivos = state.produtos.filter((p) => Boolean(p.ativo));
   const adicionaisAtivos = (state.adicionais || []).filter((a) => Boolean(a.ativo));
