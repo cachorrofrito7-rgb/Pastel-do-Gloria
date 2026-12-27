@@ -22,8 +22,8 @@ const ADMIN_SECRET =
   (NODE_ENV === 'production' ? '' : 'dev-chave-secreta-local-nao-usar-em-producao');
 
 const DEFAULT_ORIGIN = {
-  lat: -30.0565,
-  lng: -51.2312,
+  lat: -30.07554,
+  lng: -51.19405,
   label: 'Glória, Porto Alegre - RS'
 };
 
@@ -123,21 +123,25 @@ const DEFAULT_DB = {
     whatsapp: '51933002005',
     origemLat: DEFAULT_ORIGIN.lat,
     origemLng: DEFAULT_ORIGIN.lng,
-    raioMaximoKm: 10,
+    raioMaximoKm: 30,
+    limite30Migrado: true,
     tempoEntrega: 'de 45 minutos a 70 minutos',
     mensagemAberta: 'Aberto para pedidos',
     entregaAtiva: true,
+    freteBase: 7,
+    kmBase: 2,
+    adicionalPorKm: 2,
     tarifaKm: {
-      '1': 0,
-      '2': null,
-      '3': null,
-      '4': null,
-      '5': null,
-      '6': null,
-      '7': null,
-      '8': null,
-      '9': null,
-      '10': null
+      '1': 7,
+      '2': 7,
+      '3': 9,
+      '4': 11,
+      '5': 13,
+      '6': 15,
+      '7': 17,
+      '8': 19,
+      '9': 21,
+      '10': 23
     },
     impressora: {
       autoImprimirNovoPedido: false,
@@ -146,18 +150,7 @@ const DEFAULT_DB = {
       mostrarObservacoes: true
     }
   },
-  faixasEntrega: [
-    { ateKm: 1, taxa: 0 },
-    { ateKm: 2, taxa: 9.0 },
-    { ateKm: 3, taxa: 12.0 },
-    { ateKm: 4, taxa: 15.0 },
-    { ateKm: 5, taxa: 18.0 },
-    { ateKm: 6, taxa: 21.0 },
-    { ateKm: 7, taxa: 24.0 },
-    { ateKm: 8, taxa: 27.0 },
-    { ateKm: 9, taxa: 30.0 },
-    { ateKm: 10, taxa: 33.0 }
-  ],
+  faixasEntrega: Array.from({length: 30}, (_, i) => ({ateKm: i + 1, taxa: 7 + Math.max(0, i - 1) * 2})),
   adicionais: DEFAULT_ADICIONAIS,
   pedidos: [],
   fluxoCaixa: [],
@@ -297,6 +290,8 @@ function normalizarEstado(parsed) {
     loja: {
       ...DEFAULT_DB.loja,
       ...(base.loja || {}),
+      raioMaximoKm: !base.loja?.limite30Migrado && Number(base.loja?.raioMaximoKm) === 10 ? 30 : Math.min(30, Number(base.loja?.raioMaximoKm ?? 30)),
+      limite30Migrado: true,
       tarifaKm: tarifaKmFinal,
       impressora: {
         ...DEFAULT_DB.loja.impressora,
@@ -535,82 +530,55 @@ function limparEnderecoBusca(raw) {
     .trim();
 }
 
-async function consultarNominatim(query) {
-  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(query)}`;
-  const response = await fetch(url, {
-    headers: {
-      'User-Agent': 'PastelDoGloriaApp/1.0 (contato@pasteldogloria.local)',
-      'Accept-Language': 'pt-BR'
-    },
-    signal: AbortSignal.timeout(8000)
-  });
-
-  if (!response.ok) return null;
-  const results = await response.json();
-  if (Array.isArray(results) && results.length > 0) {
-    return {
-      lat: parseFloat(results[0].lat),
-      lng: parseFloat(results[0].lon),
-      displayName: results[0].display_name
-    };
-  }
-  return null;
+function validarEnderecoDigitado(endereco) {
+  const texto = String(endereco || '').trim();
+  if (!texto) throw new Error('Informe rua, número e bairro para calcular a entrega.');
+  if (/\b(arraial do cabo|rio de janeiro|s[aã]o paulo|niter[oó]i|cabo frio|rj|sp)\b/i.test(texto) || /,\s*[A-Z]{2}\b/i.test(texto) && !/\bRS\b/i.test(texto)) throw new Error('Endereço fora de Porto Alegre. A entrega é somente na região da loja.');
+  if (!/\b\d+[A-Za-z]?\b/.test(texto)) throw new Error('Informe o número do imóvel para localizar o endereço corretamente.');
+  return texto;
 }
-
 async function geocodeEnderecoPortoAlegre(endereco) {
-  const limpo = limparEnderecoBusca(endereco);
-  if (!limpo) return null;
-  const semVirgula = limpo.replace(/,/g, ' ').replace(/\s+/g, ' ');
-  const partes = limpo.split(',').map((p) => p.trim()).filter(Boolean);
-  const semBairro = partes.length >= 2 ? `${partes[0]}, ${partes[1]}` : limpo;
-
-  const tentativas = [
-    `${limpo}, Porto Alegre, Rio Grande do Sul, Brasil`,
-    `${semVirgula}, Porto Alegre, RS, Brasil`,
-    `${semBairro}, Porto Alegre, RS, Brasil`
-  ];
-
-  for (const query of tentativas) {
-    try {
-      const geo = await consultarNominatim(query);
-      if (geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lng)) {
-        return geo;
-      }
-    } catch {
-      // Tenta próxima variação
-    }
-  }
-
-  return null;
+  const texto = validarEnderecoDigitado(endereco);
+  const numero = texto.match(/\b\d+[A-Za-z]?\b/)?.[0]?.toLowerCase();
+  const url = new URL('https://nominatim.openstreetmap.org/search');
+  url.search = new URLSearchParams({format:'jsonv2', addressdetails:'1', limit:'3', countrycodes:'br', q:`${texto}, Porto Alegre, RS, Brasil`});
+  const response = await fetch(url, {headers:{'User-Agent':process.env.GEOCODER_USER_AGENT || 'PastelDoGloria/1.0 (delivery app)', 'Accept-Language':'pt-BR'}, signal:AbortSignal.timeout(8000)});
+  if (!response.ok) throw new Error('Serviço de localização indisponível. Tente novamente.');
+  const results = await response.json();
+  const geo = results.find(r => {
+    const a = r.address || {}; const cidade = a.city || a.town || a.municipality || '';
+    return cidade.toLowerCase() === 'porto alegre' && a.country_code === 'br' && String(a.house_number || '').toLowerCase() === numero && /^(house|building)$/i.test(r.addresstype || r.type || '');
+  });
+  if (!geo) throw new Error('Não foi possível confirmar rua e número em Porto Alegre. Confira o endereço completo.');
+  return {lat:Number(geo.lat), lng:Number(geo.lon), displayName:geo.display_name};
 }
-
-function calcularTaxaPorDistancia(distanciaKm, faixas, raioMax = 10) {
-  const distancia = Number(distanciaKm);
-  const limite = Number(raioMax);
-  const limiteSeguro = Number.isFinite(limite) && limite > 0 ? limite : 10;
-  const ordenadas = (Array.isArray(faixas) ? faixas : [])
-    .map((f) => ({
-      ateKm: Number(f.ateKm),
-      taxa: (f.taxa === null || f.taxa === undefined || String(f.taxa).trim() === '') ? 0 : parseValorDecimal(f.taxa)
-    }))
-    .filter((f) => Number.isFinite(f.ateKm) && f.ateKm > 0 && Number.isFinite(f.taxa) && f.taxa >= 0)
-    .sort((a, b) => a.ateKm - b.ateKm);
-
-  if (!Number.isFinite(distancia) || distancia < 0) {
-    throw new Error('Distância inválida para cálculo da entrega.');
+let origemResolvida = null;
+async function obterOrigemEntrega() {
+  if (state.loja.origemConfirmada === true) {
+    const lat = Number(state.loja.origemLat), lng = Number(state.loja.origemLng);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) return {lat,lng};
   }
-  if (distancia > limiteSeguro) {
-    return { foraDoRaio: true, limiteKm: limiteSeguro, taxa: null };
+  if (!origemResolvida) {
+    const geo = await geocodeEnderecoPortoAlegre('Rua Manduca Nunes, 160, Glória');
+    origemResolvida = {lat:geo.lat, lng:geo.lng};
   }
-  if (!ordenadas.length) {
-    throw new Error('As faixas de entrega não estão configuradas.');
-  }
-
-  const faixa = ordenadas.find((f) => distancia <= f.ateKm);
-  if (!faixa) {
-    return { foraDoRaio: true, limiteKm: limiteSeguro, taxa: null };
-  }
-  return { foraDoRaio: false, limiteKm: limiteSeguro, taxa: Number(faixa.taxa.toFixed(2)), faixaAteKm: faixa.ateKm };
+  return origemResolvida;
+}
+async function distanciaPorRota(lat1, lng1, lat2, lng2) {
+  const base = (process.env.ROUTING_URL || 'https://router.project-osrm.org').replace(/\/$/, '');
+  const url = `${base}/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=false`;
+  const resp = await fetch(url, {headers:{'User-Agent':process.env.GEOCODER_USER_AGENT || 'PastelDoGloria/1.0 (delivery app)'}, signal:AbortSignal.timeout(10000)});
+  if (!resp.ok) throw new Error('Não foi possível calcular a rota de entrega. Tente novamente.');
+  const data = await resp.json();
+  if (data.code !== 'Ok' || !Number.isFinite(data.routes?.[0]?.distance)) throw new Error('Não foi possível calcular a rota de entrega.');
+  return data.routes[0].distance / 1000;
+}
+function calcularTaxaPorDistancia(distanciaKm, loja) {
+  const distancia = Number(distanciaKm), limite = Number(loja.raioMaximoKm ?? 30);
+  const base = Number(loja.freteBase ?? 7), kmBase = Number(loja.kmBase ?? 2), adicional = Number(loja.adicionalPorKm ?? 2);
+  if (![distancia, limite, base, kmBase, adicional].every(Number.isFinite) || distancia < 0 || limite <= 0 || kmBase <= 0 || base < 0 || adicional < 0) throw new Error('Configuração ou distância de entrega inválida.');
+  if (distancia > limite) return {foraDoRaio:true, limiteKm:limite, taxa:null};
+  return {foraDoRaio:false, limiteKm:limite, taxa:Number((base + Math.max(0, Math.ceil(distancia - kmBase)) * adicional).toFixed(2))};
 }
 
 function slugifyId(nome) {
@@ -644,7 +612,9 @@ app.post('/api/cardapio', requireAdmin, async (req, res) => {
     if (produtos !== undefined && !Array.isArray(produtos)) return res.status(400).json({error:'Produtos inválidos.'});
     if (adicionais !== undefined && !Array.isArray(adicionais)) return res.status(400).json({error:'Adicionais inválidos.'});
     if (loja && typeof loja === 'object') {
-      const permitidos = ['nome','whatsapp','tempoEntrega','raioMaximoKm','valorPorKm','entregaAtiva'];
+      for (const k of ['freteBase','kmBase','adicionalPorKm','raioMaximoKm']) if (loja[k] !== undefined && (!Number.isFinite(Number(loja[k])) || Number(loja[k]) < 0 || (['kmBase','raioMaximoKm'].includes(k) && Number(loja[k]) === 0) || (k === 'raioMaximoKm' && Number(loja[k]) > 30))) return res.status(400).json({error:'Configuração de entrega inválida.'});
+      const permitidos = ['nome','whatsapp','tempoEntrega','raioMaximoKm','valorPorKm','entregaAtiva','freteBase','kmBase','adicionalPorKm','origemLat','origemLng','origemConfirmada'];
+      if (loja.origemConfirmada === true && (!Number.isFinite(Number(loja.origemLat)) || !Number.isFinite(Number(loja.origemLng)) || Math.abs(Number(loja.origemLat)) > 90 || Math.abs(Number(loja.origemLng)) > 180 || loja.origemLat == null || loja.origemLng == null)) return res.status(400).json({error:'Coordenadas da loja inválidas.'});
       for (const k of permitidos) if (loja[k] !== undefined) state.loja[k] = loja[k];
     }
     if (Array.isArray(produtos)) state.produtos = produtos.map(p => ({...p, id:String(p.id)}));
@@ -662,6 +632,14 @@ app.post('/api/horarios', requireAdmin, async (req,res) => {
   res.json({ok:true, horariosFuncionamento:horarios});
 });
 app.get('/api/pedidos', requireAdmin, (req,res) => res.json({pedidos:state.pedidos}));
+app.get('/api/sync', (req, res) => {
+  const versao = crypto.createHash('sha256').update(JSON.stringify({
+    loja: state.loja, produtos: state.produtos, adicionais: state.adicionais,
+    faixasEntrega: state.faixasEntrega
+  })).digest('hex');
+  res.set('Cache-Control', 'no-store').json({versao});
+});
+
 app.get('/api/cardapio', (req, res) => {
   const produtosAtivos = state.produtos.filter((p) => Boolean(p.ativo));
   const adicionaisAtivos = (state.adicionais || []).filter((a) => Boolean(a.ativo));
@@ -771,56 +749,29 @@ app.post('/api/entrega/calcular', async (req, res) => {
     }
 
     const { endereco, lat, lng } = req.body || {};
-    const origemLat = Number(state.loja.origemLat ?? DEFAULT_ORIGIN.lat);
-    const origemLng = Number(state.loja.origemLng ?? DEFAULT_ORIGIN.lng);
-    const raioMax = Number(state.loja.raioMaximoKm ?? 10);
-
-    let destinoLat = Number(lat);
-    let destinoLng = Number(lng);
-    let enderecoEncontrado = endereco ? String(endereco).trim().slice(0, 220) : '';
-
-    if (!Number.isFinite(destinoLat) || !Number.isFinite(destinoLng)) {
-      if (!enderecoEncontrado) {
-        return res.status(400).json({ error: 'Informe o endereço ou coordenadas para calcular a entrega.' });
-      }
-      const geo = await geocodeEnderecoPortoAlegre(enderecoEncontrado);
-      if (!geo) {
-        return res.status(404).json({
-          error: 'Endereço não encontrado em Porto Alegre. Tente incluir rua, número e bairro.'
-        });
-      }
-      destinoLat = geo.lat;
-      destinoLng = geo.lng;
-      enderecoEncontrado = geo.displayName;
+    const {lat: origemLat, lng: origemLng} = await obterOrigemEntrega();
+    const raioMax = Number(state.loja.raioMaximoKm ?? 30);
+    const temGps = lat != null && lng != null;
+    let destinoLat, destinoLng, enderecoEncontrado = '';
+    if (temGps) {
+      destinoLat = Number(lat); destinoLng = Number(lng);
+      if (!Number.isFinite(destinoLat) || !Number.isFinite(destinoLng) || Math.abs(destinoLat)>90 || Math.abs(destinoLng)>180) return res.status(400).json({error:'Coordenadas GPS inválidas.'});
+      enderecoEncontrado = String(endereco || '').slice(0,220);
+    } else {
+      const geo = await geocodeEnderecoPortoAlegre(endereco);
+      destinoLat = geo.lat; destinoLng = geo.lng; enderecoEncontrado = geo.displayName;
     }
-
-    const distanciaBruta = haversineKm(origemLat, origemLng, destinoLat, destinoLng);
+    // Uma distância em linha reta acima do limite já comprova que a rota também excede o limite.
+    const linhaReta = haversineKm(origemLat, origemLng, destinoLat, destinoLng);
+    if (linhaReta > raioMax) return res.json({disponivel:false, distanciaKm:null, taxa:null, endereco:enderecoEncontrado, mensagem:`Localização fora da área de entrega. Entregamos em até ${raioMax} km da loja.`});
+    const distanciaBruta = await distanciaPorRota(origemLat, origemLng, destinoLat, destinoLng);
+    const calculo = calcularTaxaPorDistancia(distanciaBruta, state.loja);
     const distanciaKm = Number(distanciaBruta.toFixed(2));
-    const calculo = calcularTaxaPorDistancia(distanciaKm, state.faixasEntrega, raioMax);
-
-    if (calculo.foraDoRaio) {
-      return res.json({
-        disponivel: false,
-        distanciaKm,
-        raioMaximoKm: raioMax,
-        taxa: null,
-        endereco: enderecoEncontrado,
-        mensagem: `Entrega disponível apenas até ${raioMax} km da Glória (distância calculada: ${distanciaKm} km).`
-      });
-    }
-
-    return res.json({
-      disponivel: true,
-      distanciaKm,
-      raioMaximoKm: raioMax,
-      faixaAteKm: calculo.faixaAteKm,
-      taxa: Number(calculo.taxa.toFixed(2)),
-      faixasEntrega: state.faixasEntrega,
-      endereco: enderecoEncontrado
-    });
+    if (calculo.foraDoRaio) return res.json({disponivel:false, distanciaKm, taxa:null, endereco:enderecoEncontrado, mensagem:`Localização fora da área de entrega. A rota tem ${distanciaKm.toFixed(2).replace('.',',')} km e entregamos em até ${raioMax} km.`});
+    return res.json({disponivel:true, distanciaKm, taxa:calculo.taxa, endereco:enderecoEncontrado});
   } catch (err) {
     console.error('Erro em /api/entrega/calcular:', err);
-    return res.status(500).json({ error: 'Erro interno ao calcular a entrega.' });
+    return res.status(400).json({ error: err.message || 'Não foi possível calcular a entrega.' });
   }
 });
 
@@ -1100,7 +1051,8 @@ app.delete('/api/admin/produtos/:id', requireAdmin, async (req, res) => {
 });
 
 app.put('/api/admin/entrega', requireAdmin, async (req, res) => {
-  const { faixasEntrega, tarifaKm, raioMaximoKm, entregaAtiva, tempoEntrega } = req.body || {};
+  const { faixasEntrega, tarifaKm, raioMaximoKm, entregaAtiva, tempoEntrega, freteBase, kmBase, adicionalPorKm } = req.body || {};
+  for (const [k,v] of Object.entries({freteBase,kmBase,adicionalPorKm})) if (v !== undefined) { const n=Number(v); if (!Number.isFinite(n) || n<0 || (k==='kmBase' && n===0)) return res.status(400).json({error:'Configuração de entrega inválida.'}); state.loja[k]=n; }
   const normalizado = normalizarFaixasETarifa(faixasEntrega, tarifaKm);
 
   if (normalizado.faixasEntrega.length === 0) {
@@ -1113,9 +1065,10 @@ app.put('/api/admin/entrega', requireAdmin, async (req, res) => {
     ...normalizado.tarifaKm
   };
 
-  if (raioMaximoKm !== undefined && Number.isFinite(Number(raioMaximoKm)) && Number(raioMaximoKm) > 0) {
+  if (raioMaximoKm !== undefined && Number.isFinite(Number(raioMaximoKm)) && Number(raioMaximoKm) > 0 && Number(raioMaximoKm) <= 30) {
     state.loja.raioMaximoKm = Number(raioMaximoKm);
   }
+  if (raioMaximoKm !== undefined && (!Number.isFinite(Number(raioMaximoKm)) || Number(raioMaximoKm) <= 0 || Number(raioMaximoKm) > 30)) return res.status(400).json({error:'Limite de entrega deve ser entre 1 e 30 km.'});
   if (typeof entregaAtiva === 'boolean') {
     state.loja.entregaAtiva = entregaAtiva;
   }
