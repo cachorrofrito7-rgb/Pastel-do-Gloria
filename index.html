@@ -606,14 +606,15 @@
     }
 
     function limitarRaioKm(val) {
-      const n = Math.round(Number(val) || 10);
-      return Math.max(1, Math.min(50, n));
+      const n = Math.round(Number(val) || 30);
+      return Math.max(1, Math.min(30, n));
     }
 
     function formatarDistanciaKm(km) {
+      if (km === null || km === undefined) return null;
       const n = Number(km);
       if (!Number.isFinite(n) || n < 0) return null;
-      return Number.isInteger(n) ? `${n} km` : `${n.toFixed(1).replace(".", ",")} km`;
+      return Number.isInteger(n) ? `${n} km` : `${n.toFixed(2).replace(".", ",")} km`;
     }
 
     function formatarMoeda(v) {
@@ -650,7 +651,7 @@
         if (!raw) return;
         const data = JSON.parse(raw);
         if (Array.isArray(data.pedidoItens)) pedidoItens = data.pedidoItens;
-        if (data.freteCalculado && typeof data.freteCalculado === "object") freteCalculado = { ...freteCalculado, ...data.freteCalculado };
+        // Frete antigo nunca deve ser reutilizado após mudança de regras ou endereço.
         if (data.categoriaAtiva && categorias.some(c => c.chave === data.categoriaAtiva)) categoriaAtiva = data.categoriaAtiva;
         const c = data.campos || {};
         if (c.nome !== undefined) document.getElementById("cliente-nome").value = c.nome;
@@ -1306,9 +1307,11 @@
     }
 
     function invalidarFreteAoEditarEndereco() {
+      sequenciaFrete++; calculandoFrete = false;
       const atual = document.getElementById("cliente-endereco").value.trim().toLowerCase();
       if (freteCalculado.calculado && atual !== (freteCalculado.enderecoDigitado || "").toLowerCase()) {
         freteCalculado = { calculado: false, disponivel: false, taxa: 0, distanciaKm: null, enderecoDigitado: "", enderecoFormatado: "", coords: null };
+        document.getElementById("frete-resultado").textContent = "";
         atualizarTotal();
       }
     }
@@ -1324,12 +1327,13 @@
       atualizarTotal();
     }
 
+    let sequenciaFrete = 0;
     async function enviarCalculoEntrega(payload, enderecoRotulo) {
       const statusEl = document.getElementById("frete-resultado");
-      if (calculandoFrete) return;
+      const sequencia = ++sequenciaFrete;
       calculandoFrete = true;
       statusEl.className = "frete-status";
-      const _km = Number(LOJA.valorPorKm ?? 7).toFixed(2); statusEl.textContent = `Calculando distância e taxa (até 2 km: R$ 7,00 • acima de 2 km: +R$ ${_km}/km)...`;
+      statusEl.textContent = "Calculando rota e taxa de entrega...";
       try {
         const res = await fetch(`${window.LOJA.apiUrl}/api/entrega/calcular`, {
           method: "POST",
@@ -1338,6 +1342,7 @@
           signal: AbortSignal.timeout(12000)
         });
         const data = await res.json().catch(() => ({}));
+        if (sequencia !== sequenciaFrete) return;
         if (!res.ok || data.disponivel === false) {
           freteCalculado = { calculado: true, disponivel: false, taxa: 0, distanciaKm: data.distanciaKm ?? null, enderecoDigitado: enderecoRotulo, enderecoFormatado: "", coords: null };
           statusEl.className = "frete-status frete-erro";
@@ -1349,7 +1354,7 @@
           calculado: true,
           disponivel: true,
           taxa: taxaVal,
-          distanciaKm: Number(data.distanciaKm),
+          distanciaKm: data.distanciaKm == null ? null : Number(data.distanciaKm),
           enderecoDigitado: enderecoRotulo,
           enderecoFormatado: data.endereco || enderecoRotulo,
           coords: data.lat != null && data.lon != null ? { lat: data.lat, lon: data.lon } : null
@@ -1364,9 +1369,8 @@
         statusEl.textContent = `Distância: ${formatarDistanciaKm(data.distanciaKm)} • Taxa de entrega: ${formatarMoeda(taxaVal)}${avisoGps}`;
         salvarPedidoLocal(); atualizarTotal();
       } catch {
-        statusEl.className = "frete-status frete-erro";
-        statusEl.textContent = "Falha ao consultar o cálculo de entrega.";
-      } finally { calculandoFrete = false; }
+        if (sequencia === sequenciaFrete) { freteCalculado = {calculado:false, disponivel:false, taxa:0, distanciaKm:null, coords:null}; statusEl.className = "frete-status frete-erro"; statusEl.textContent = "Falha ao consultar o cálculo de entrega. Tente novamente."; atualizarTotal(); }
+      } finally { if (sequencia === sequenciaFrete) calculandoFrete = false; }
     }
 
     async function calcularEntregaAutomatica() {
@@ -1382,6 +1386,7 @@
         statusEl.textContent = "GPS não suportado neste navegador.";
         return;
       }
+      const sequenciaGps = ++sequenciaFrete;
       statusEl.className = "frete-status";
       statusEl.textContent = "Obtendo localização GPS...";
       navigator.geolocation.getCurrentPosition(
@@ -1406,6 +1411,8 @@
               enderecoLegivel = [rua + num, bairro, cidade].filter(Boolean).join(" - ") || rev.display_name || "";
             }
           } catch {}
+          if (sequenciaGps !== sequenciaFrete) return;
+          if (!enderecoLegivel) { statusEl.className = "frete-status frete-erro"; statusEl.textContent = "GPS encontrado, mas não foi possível confirmar o endereço. Digite rua, número e bairro."; return; }
           if (enderecoLegivel) {
             document.getElementById("cliente-endereco").value = enderecoLegivel;
           }
@@ -1415,6 +1422,7 @@
           await enviarCalculoEntrega({ lat, lon, accuracy, endereco: rotulo }, rotulo);
         },
         () => {
+          if (sequenciaGps !== sequenciaFrete) return;
           statusEl.className = "frete-status frete-erro";
           statusEl.textContent = "Permissão de GPS negada ou indisponível.";
         },
@@ -1444,7 +1452,7 @@
         }
       }
       if (ehEntrega && (!freteCalculado.calculado || !freteCalculado.disponivel)) {
-        return alert("Use o botão 📍 Usar GPS para calcular a taxa de entrega sem erro.");
+        return alert(document.getElementById("frete-resultado").textContent || "Confira o endereço ou use o GPS para calcular a entrega.");
       }
 
       btnEnviar.disabled = true;
