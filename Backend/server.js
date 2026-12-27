@@ -302,7 +302,8 @@ function normalizarEstado(parsed) {
     adicionais: Array.isArray(base.adicionais) ? normalizarAdicionais(base.adicionais) : DEFAULT_ADICIONAIS,
     pedidos: Array.isArray(base.pedidos) ? base.pedidos.slice(0, 500) : [],
     fluxoCaixa: Array.isArray(base.fluxoCaixa) ? base.fluxoCaixa.slice(0, 1000) : [],
-    produtos: produtosSincronizados
+    produtos: produtosSincronizados,
+    usuariosAdmin: Array.isArray(base.usuariosAdmin) ? base.usuariosAdmin : []
   };
 }
 
@@ -506,7 +507,9 @@ function requireAdmin(req, res, next) {
   if (!session) {
     return res.status(401).json({ error: 'Não autorizado. Faça login novamente.' });
   }
-  req.admin = session;
+  const u = usuarioAtual(session.sub);
+  if (!u || session.cred !== versaoCredencial(u)) return res.status(401).json({error:'Sessão inválida. Faça login novamente.'});
+  req.admin = {...session, role:u.role};
   next();
 }
 
@@ -680,6 +683,7 @@ app.post('/api/pedidos', async (req, res) => {
     };
 
     state.pedidos = Array.isArray(state.pedidos) ? state.pedidos : [];
+    if (state.pedidos.some(p=>String(p.id)===idPedido)) return res.status(409).json({error:'Pedido já registrado.'});
     state.pedidos.unshift(pedidoSalvo);
     await saveDb(state);
 
@@ -775,30 +779,65 @@ app.post('/api/entrega/calcular', async (req, res) => {
   }
 });
 
+
+function hashSenha(senha) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return salt + ':' + crypto.scryptSync(senha, salt, 64).toString('hex');
+}
+function confereSenha(senha, hash) {
+  try {
+    const [salt, digest] = hash.split(':');
+    const atual = crypto.scryptSync(senha, salt, 64);
+    const esperado = Buffer.from(digest, 'hex');
+    return atual.length === esperado.length && crypto.timingSafeEqual(atual, esperado);
+  } catch { return false; }
+}
+function usuarioAtual(nome) {
+  const login = String(nome || '').toLowerCase();
+  const cadastrado = (state.usuariosAdmin || []).find(u => u.usuario === login);
+  if (cadastrado) return cadastrado;
+  if (login === String(ADMIN_USER).toLowerCase()) return { usuario: login, nome: login, role: 'admin', senhaHash: 'env:' + ADMIN_PASS };
+  return null;
+}
+function publicUser(u) { return { usuario: u.usuario, nome: u.nome, role: u.role }; }
+function versaoCredencial(u) { return crypto.createHash('sha256').update(u.senhaHash).digest('hex'); }
+function exigeGestor(req,res,next) {
+  if (req.admin.role !== 'admin') return res.status(403).json({error:'Apenas administradores podem gerenciar usuários.'});
+  next();
+}
 app.post('/api/auth/login', (req, res) => {
-  if (!ADMIN_USER || !ADMIN_PASS || !ADMIN_SECRET) {
-    return res.status(503).json({
-      error: 'Credenciais administrativas não configuradas no servidor.'
-    });
-  }
-
-  const { usuario, senha } = req.body || {};
-  const userNorm = String(usuario || '').trim().toLowerCase();
-  const expectedUserNorm = String(ADMIN_USER).trim().toLowerCase();
-
-  if (userNorm === expectedUserNorm && String(senha || '') === String(ADMIN_PASS)) {
-    try {
-      const token = signToken({
-        sub: userNorm,
-        role: 'admin',
-        exp: Date.now() + 1000 * 60 * 60 * 24
-      });
-      return res.json({ token, usuario: userNorm });
-    } catch {
-      return res.status(500).json({ error: 'Erro ao gerar sessão.' });
-    }
-  }
-  return res.status(401).json({ error: 'Usuário ou senha inválidos.' });
+  if (!ADMIN_USER || !ADMIN_PASS || !ADMIN_SECRET) return res.status(503).json({error:'Credenciais administrativas não configuradas.'});
+  const {usuario, senha} = req.body || {};
+  const u = usuarioAtual(String(usuario || '').trim());
+  if (!u || typeof senha !== 'string' || senha.length > 256 || !(u.senhaHash.startsWith('env:') ? senha === ADMIN_PASS : confereSenha(senha,u.senhaHash))) return res.status(401).json({error:'Usuário ou senha inválidos.'});
+  const token = signToken({sub:u.usuario, role:u.role, cred:versaoCredencial(u), exp:Date.now()+86400000});
+  res.json({token,usuario:publicUser(u)});
+});
+app.post('/api/auth/senha', requireAdmin, async (req,res) => {
+  const {senhaAtual,novaSenha} = req.body || {};
+  if (typeof senhaAtual !== 'string' || typeof novaSenha !== 'string' || novaSenha.length < 8 || novaSenha.length > 256) return res.status(400).json({error:'Informe a senha atual e uma nova senha de 8 a 256 caracteres.'});
+  const u = usuarioAtual(req.admin.sub);
+  if (!(u.senhaHash.startsWith('env:') ? senhaAtual === ADMIN_PASS : confereSenha(senhaAtual,u.senhaHash))) return res.status(400).json({error:'Senha atual incorreta.'});
+  const novo = {...u, senhaHash:hashSenha(novaSenha)};
+  state.usuariosAdmin = [...(state.usuariosAdmin || []).filter(x=>x.usuario!==u.usuario),novo];
+  await saveDb(state);
+  res.json({ok:true});
+});
+app.get('/api/admin/usuarios', requireAdmin, exigeGestor, (req,res) => {
+  const users = [...(state.usuariosAdmin || [])];
+  const root = usuarioAtual(ADMIN_USER);
+  if (root && !users.some(u=>u.usuario===root.usuario)) users.unshift(root);
+  res.json({usuarios:users.map(publicUser)});
+});
+app.post('/api/admin/usuarios', requireAdmin, exigeGestor, async (req,res) => {
+  const {nome,usuario,senha,role} = req.body || {};
+  const login = String(usuario || '').trim().toLowerCase();
+  if (!/^[a-z0-9._-]{3,40}$/.test(login) || typeof senha !== 'string' || senha.length < 8 || senha.length > 256 || !['admin','operador'].includes(role)) return res.status(400).json({error:'Login inválido, senha deve ter 8 a 256 caracteres e perfil deve ser admin ou operador.'});
+  if (usuarioAtual(login)) return res.status(409).json({error:'Usuário já cadastrado.'});
+  const u={nome:String(nome || login).trim().slice(0,100),usuario:login,role,senhaHash:hashSenha(senha)};
+  state.usuariosAdmin=[...(state.usuariosAdmin || []),u];
+  await saveDb(state);
+  res.status(201).json({usuario:publicUser(u)});
 });
 
 app.post('/api/admin/upload', requireAdmin, (req, res) => {
@@ -865,7 +904,7 @@ app.get('/api/admin/dados', requireAdmin, responderDadosAdmin);
 app.get('/api/admin/fluxo-caixa', requireAdmin, async (req, res) => {
   try {
     const lancamentos = await listarFluxoCaixaBanco();
-    return res.json({ lancamentos });
+    return res.json({ lancamentos, fluxoCaixa:lancamentos });
   } catch (err) {
     console.error('Erro GET /api/admin/fluxo-caixa:', err.message);
     return res.status(500).json({ error: 'Erro ao buscar fluxo de caixa.' });
@@ -918,6 +957,9 @@ app.delete('/api/admin/fluxo-caixa/:id', requireAdmin, async (req, res) => {
       return res.status(400).json({ error: 'ID inválido.' });
     }
 
+    const existente=(await listarFluxoCaixaBanco()).find(item=>item.id===id);
+    if (!existente) return res.status(404).json({error:'Lançamento não encontrado.'});
+    if (existente.origem !== 'manual') return res.status(403).json({error:'Lançamentos automáticos não podem ser excluídos.'});
     state.fluxoCaixa = (state.fluxoCaixa || []).filter((item) => item.id !== id);
     saveDbLocal(state);
 
@@ -1022,22 +1064,25 @@ app.put('/api/admin/produtos/:id', requireAdmin, async (req, res) => {
   return res.json({ produto: atualizado });
 });
 
-app.patch('/api/admin/produtos/:id/toggle', requireAdmin, async (req, res) => {
+async function alternarProduto(req, res) {
   const { id } = req.params;
   const produto = state.produtos.find((p) => p.id === id);
   if (!produto) {
     return res.status(404).json({ error: 'Produto não encontrado.' });
   }
 
-  if (req.body && typeof req.body.ativo === 'boolean') {
-    produto.ativo = req.body.ativo;
+  if (req.body && typeof (req.body.ativo ?? req.body.disponivel) === 'boolean') {
+    produto.ativo = req.body.ativo ?? req.body.disponivel;
   } else {
     produto.ativo = !produto.ativo;
   }
 
+  produto.disponivel = produto.ativo;
   await saveDb(state);
   return res.json({ produto });
-});
+}
+app.patch('/api/admin/produtos/:id/toggle', requireAdmin, alternarProduto);
+app.patch('/api/admin/produtos/:id/disponibilidade', requireAdmin, alternarProduto);
 
 app.delete('/api/admin/produtos/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
@@ -1109,8 +1154,8 @@ app.put('/api/admin/loja', requireAdmin, async (req, res) => {
         impEntrada.autoImprimirNovoPedido !== undefined
           ? Boolean(impEntrada.autoImprimirNovoPedido)
           : Boolean(impressoraAtual.autoImprimirNovoPedido),
-      larguraPapel: impEntrada.larguraPapel === '58mm' ? '58mm' : '80mm',
-      copias: Number(impEntrada.copias) === 2 ? 2 : 1,
+      larguraPapel: impEntrada.larguraPapel !== undefined ? (impEntrada.larguraPapel === '58mm' ? '58mm' : '80mm') : (impressoraAtual.larguraPapel || '58mm'),
+      copias: impEntrada.copias !== undefined ? (Number(impEntrada.copias) === 2 ? 2 : 1) : (impressoraAtual.copias || 1),
       mostrarObservacoes:
         impEntrada.mostrarObservacoes !== undefined
           ? Boolean(impEntrada.mostrarObservacoes)
