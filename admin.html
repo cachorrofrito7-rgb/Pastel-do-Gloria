@@ -1,709 +1,503 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin • Pastel do Glória</title>
-  <style>
-    :root {
-      --bg: #f5f5f5;
-      --card: #ffffff;
-      --text: #141414;
-      --muted: #717171;
-      --line: #f0f0f0;
-      --brand: #ea1d2c;
-      --ok: #00a868;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding-bottom: 96px; }
-    .hidden { display: none !important; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Horários de funcionamento</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #fff;
+    color: #141414;
+    padding-bottom: 96px; /* espaço para o botão fixo no rodapé */
+  }
 
-    .topbar {
-      position: sticky; top: 0; z-index: 30;
-      background: #fff; border-bottom: 1px solid var(--line);
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 14px 16px; gap: 10px;
-    }
-    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .icon-btn { background: none; border: none; color: var(--brand); font-size: 20px; font-weight: 700; cursor: pointer; padding: 4px 6px; text-decoration: none; }
-    .topbar h1 { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .topbar-sub { font-size: 11px; color: var(--muted); }
-    .topbar-actions { display: flex; gap: 8px; flex-shrink: 0; }
-    .btn-sm { border: 1px solid #e2e2e2; background: #fff; color: var(--text); border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
-    .btn-sm.danger { color: var(--brand); border-color: #ffd5d8; background: #fff6f7; }
+  /* Cabeçalho igual ao print */
+  .hf-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 18px 16px;
+    background: #fff;
+  }
+  .hf-back {
+    position: absolute;
+    left: 16px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+  }
+  .hf-header h1 {
+    font-size: 17px;
+    font-weight: 600;
+    color: #1a1a1a;
+  }
 
-    .wrap { max-width: 560px; margin: 0 auto; padding: 14px 16px; }
-    .login-card { background: #fff; border-radius: 14px; padding: 22px 18px; margin-top: 28px; box-shadow: 0 2px 10px rgba(0,0,0,.04); }
-    .login-card h2 { font-size: 19px; margin-bottom: 14px; }
-    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 0 5px; }
-    input, select { width: 100%; padding: 11px 12px; border: 1px solid #dcdcdc; border-radius: 10px; font-size: 14px; background: #fff; color: var(--text); }
-    .btn-primary { width: 100%; margin-top: 16px; background: var(--text); color: #fff; border: none; border-radius: 999px; padding: 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
-    .btn-primary.brand { background: var(--brand); }
-    .btn-primary.ok { background: var(--ok); }
-    .msg-err { color: var(--brand); font-size: 13px; font-weight: 600; margin-top: 10px; }
-    .msg-ok { color: var(--ok); font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+  /* Banner de pausas programadas */
+  .hf-container {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 16px;
+  }
+  .hf-pausas-banner {
+    background: #f5f5f5;
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    margin-bottom: 12px;
+    transition: background 0.15s;
+  }
+  .hf-pausas-banner:active { background: #ebebeb; }
+  .hf-pausas-icon {
+    flex-shrink: 0;
+    color: #141414;
+    display: flex;
+    align-items: center;
+  }
+  .hf-pausas-text {
+    flex: 1;
+    font-size: 13.5px;
+    line-height: 1.4;
+    color: #4d4d4d;
+  }
+  .hf-chevron {
+    color: #4d4d4d;
+    font-size: 18px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
 
-    .nav-pills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 12px; scrollbar-width: none; }
-    .nav-pills::-webkit-scrollbar { display: none; }
-    .pill { flex: 0 0 auto; background: #fff; border: 1px solid #e5e5e5; color: var(--muted); border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .pill.active { background: var(--text); color: #fff; border-color: var(--text); }
+  /* Lista de dias */
+  .hf-dia-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 0;
+    border-bottom: 1px solid #f0f0f0;
+    cursor: pointer;
+  }
+  .hf-dia-item:active { background: #fafafa; }
+  .hf-dia-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .hf-dia-nome {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1a1a1a;
+  }
+  .hf-dia-horario {
+    font-size: 14px;
+    color: #717171;
+  }
+  .hf-dia-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .hf-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 78px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .hf-badge.aberta {
+    border: 1.5px solid #00a868;
+    color: #00a868;
+    background: #fff;
+  }
+  .hf-badge.fechada {
+    border: 1.5px solid #dcdcdc;
+    color: #3f3f3f;
+    background: #fff;
+  }
 
-    .list-card { background: #fff; border-radius: 14px; padding: 0 16px; overflow: hidden; margin-bottom: 12px; }
-    .toolbar-card { background: #fff; border-radius: 14px; padding: 12px 16px; margin-bottom: 12px; display: flex; gap: 10px; align-items: center; }
-    .toolbar-card select { flex: 1; margin: 0; }
-    .btn-add { flex: 0 0 auto; background: var(--brand); color: #fff; border: none; border-radius: 999px; padding: 10px 14px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  /* Botão preto fixo no rodapé */
+  .hf-footer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #fff;
+    padding: 14px 16px 22px;
+    display: flex;
+    justify-content: center;
+  }
+  .hf-btn-principal {
+    width: 100%;
+    max-width: 448px;
+    background: #141414;
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 16px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .hf-btn-principal:active { opacity: 0.9; }
 
-    .banner-pausa { background: #f5f5f5; border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; margin-bottom: 12px; border: 1px solid #eaeaea; }
-    .banner-pausa p { flex: 1; font-size: 13px; color: #444; line-height: 1.35; }
-    .chev { color: #717171; font-size: 20px; line-height: 1; }
-
-    .row-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 15px 0; border-bottom: 1px solid var(--line); }
-    .row-line:last-child { border-bottom: none; }
-    .row-clickable { cursor: pointer; }
-    .row-main { flex: 1; min-width: 0; }
-    .row-title { font-size: 15px; font-weight: 600; }
-    .row-sub { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
-    .row-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .btn-mini { border: 1px solid #dcdcdc; background: #fff; color: var(--text); border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .btn-mini.del { color: var(--brand); border-color: #ffd5d8; background: #fff6f7; }
-    .badge { border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; border: 1.5px solid #dcdcdc; color: #3f3f3f; background: #fff; }
-    .badge.ok { border-color: var(--ok); color: var(--ok); }
-
-    .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
-    .switch input { opacity: 0; width: 0; height: 0; }
-    .slider { position: absolute; inset: 0; background: #dcdcdc; border-radius: 24px; transition: .2s; cursor: pointer; }
-    .slider:before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: .2s; }
-    .switch input:checked + .slider { background: var(--ok); }
-    .switch input:checked + .slider:before { transform: translateX(20px); }
-
-    .footer-bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 12px 16px 18px; display: flex; justify-content: center; z-index: 25; }
-    .footer-bar .btn-primary { width: 100%; max-width: 528px; margin-top: 0; }
-
-    .sheet-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 100; align-items: flex-end; justify-content: center; }
-    .sheet-backdrop.open { display: flex; }
-    .sheet { background: #fff; width: 100%; max-width: 560px; border-radius: 18px 18px 0 0; padding: 18px 16px 26px; max-height: 88vh; overflow-y: auto; }
-    .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: 700; font-size: 16px; }
-    .sheet-close { background: none; border: none; font-size: 24px; color: var(--muted); cursor: pointer; line-height: 1; }
-    .times-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-    .pausa-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
-    .link-del { background: none; border: none; color: var(--brand); font-weight: 700; font-size: 13px; cursor: pointer; }
-  </style>
+  /* Modais (estilo bottom-sheet mobile) */
+  .hf-modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 1000;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .hf-modal-overlay.ativo { display: flex; }
+  .hf-modal-sheet {
+    background: #fff;
+    width: 100%;
+    max-width: 480px;
+    border-radius: 18px 18px 0 0;
+    padding: 20px 18px 28px;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+  .hf-modal-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .hf-close {
+    background: none;
+    border: none;
+    font-size: 22px;
+    color: #717171;
+    cursor: pointer;
+  }
+  .hf-field-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .hf-times {
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .hf-times input[type="time"],
+  .hf-input {
+    flex: 1;
+    padding: 10px 12px;
+    border: 1px solid #dcdcdc;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  .hf-pausa-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .hf-pausa-list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 14px;
+  }
+  .hf-btn-remover {
+    background: none;
+    border: none;
+    color: #ea1d2c;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .hf-switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+  }
+  .hf-switch input { opacity: 0; width: 0; height: 0; }
+  .hf-slider {
+    position: absolute; cursor: pointer; inset: 0;
+    background-color: #dcdcdc; transition: .2s; border-radius: 24px;
+  }
+  .hf-slider:before {
+    position: absolute; content: ""; height: 18px; width: 18px;
+    left: 3px; bottom: 3px; background-color: white;
+    transition: .2s; border-radius: 50%;
+  }
+  .hf-switch input:checked + .hf-slider { background-color: #00a868; }
+  .hf-switch input:checked + .hf-slider:before { transform: translateX(20px); }
+</style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-left">
-      <a class="icon-btn" href="index.html" title="Voltar ao cardápio">‹</a>
-      <div>
-        <h1>Pastel do Glória</h1>
-        <div class="topbar-sub" id="session-status">Verificando conexão...</div>
-      </div>
-    </div>
-    <div class="topbar-actions">
-      <button type="button" class="btn-sm danger hidden" id="btn-logout" onclick="logout()">Sair</button>
-    </div>
+
+  <!-- Topo -->
+  <header class="hf-header">
+    <button class="hf-back" onclick="voltarPainel()" aria-label="Voltar">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ea1d2c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+    </button>
+    <h1>Horários de funcionamento</h1>
   </header>
 
-  <main class="wrap">
-    <section class="login-card" id="view-login">
-      <h2>Entrar no painel</h2>
-      <label for="login-user">Usuário</label>
-      <input id="login-user" type="text" autocomplete="username" placeholder="Ex: gloria ou admin">
-      <label for="login-pass">Senha</label>
-      <input id="login-pass" type="password" autocomplete="current-password" placeholder="Sua senha">
-      <label for="login-api">URL da API (opcional — vazio usa o mesmo domínio)</label>
-      <input id="login-api" type="url" placeholder="https://www-pasteldogloria.onrender.com">
-      <button type="button" class="btn-primary brand" id="btn-login" onclick="login()">Entrar</button>
-      <div class="msg-err" id="login-err"></div>
-    </section>
-
-    <section id="view-panel" class="hidden">
-      <div class="nav-pills" role="tablist">
-        <button type="button" class="pill active" data-tab="produtos" onclick="setTab('produtos')">Produtos</button>
-        <button type="button" class="pill" data-tab="adicionais" onclick="setTab('adicionais')">Adicionais</button>
-        <button type="button" class="pill" data-tab="horarios" onclick="setTab('horarios')">Horários</button>
-        <button type="button" class="pill" data-tab="loja" onclick="setTab('loja')">Loja e entrega</button>
-        <button type="button" class="pill" data-tab="pedidos" onclick="setTab('pedidos')">Pedidos</button>
+  <main class="hf-container">
+    <!-- Card de Pausas Programadas -->
+    <div class="hf-pausas-banner" onclick="abrirModalPausas()">
+      <div class="hf-pausas-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/>
+          <rect x="7" y="12" width="4" height="2.5" rx="0.5"/>
+        </svg>
       </div>
-
-      <div class="msg-ok hidden" id="toast"></div>
-
-      <div id="tab-produtos">
-        <div class="toolbar-card">
-          <select id="filter-cat" onchange="renderProdutos()">
-            <option value="todas">Todas as categorias</option>
-            <option value="combos">Combos</option>
-            <option value="salgados">Salgados</option>
-            <option value="doces">Doces</option>
-            <option value="bebidas">Bebidas</option>
-          </select>
-          <button type="button" class="btn-add" onclick="openProdutoSheet(null)">+ Novo produto</button>
-        </div>
-        <div class="list-card" id="produtos-list"></div>
+      <div class="hf-pausas-text">
+        Sua loja vai abrir em horários diferentes no fim do ano? Crie pausas programadas para o Natal e o Ano Novo.
       </div>
+      <div class="hf-chevron">&rsaquo;</div>
+    </div>
 
-      <div id="tab-adicionais" class="hidden">
-        <div class="toolbar-card">
-          <span class="row-sub" style="flex:1;margin:0;">Adicionais de salgados e doces</span>
-          <button type="button" class="btn-add" onclick="openAdicionalSheet(null)">+ Novo adicional</button>
-        </div>
-        <div class="list-card" id="adicionais-list"></div>
-      </div>
-
-      <div id="tab-horarios" class="hidden">
-        <div class="banner-pausa" onclick="openPausasSheet()">
-          <span style="font-size:20px;">📅</span>
-          <p>Pausas programadas (feriados, folgas ou fim de ano).</p>
-          <span class="chev">›</span>
-        </div>
-        <div class="list-card" id="days-list"></div>
-      </div>
-
-      <div id="tab-loja" class="hidden">
-        <div class="list-card" style="padding:16px;">
-          <label for="cfg-nome">Nome da loja</label>
-          <input id="cfg-nome" type="text">
-          <label for="cfg-whats">WhatsApp</label>
-          <input id="cfg-whats" type="text">
-          <label for="cfg-tempo">Tempo de entrega</label>
-          <input id="cfg-tempo" type="text">
-          <div class="times-grid">
-            <div>
-              <label for="cfg-raio">Raio máx (km)</label>
-              <input id="cfg-raio" type="number" min="1" max="30">
-            </div>
-
-          </div>
-          <label for="cfg-base">Taxa inicial (R$)</label><input id="cfg-base" type="number" min="0" step="0.01">
-          <label for="cfg-kmbase">Quilômetros incluídos</label><input id="cfg-kmbase" type="number" min="0.1" step="0.1">
-          <label for="cfg-adicional">Adicional por km iniciado (R$)</label><input id="cfg-adicional" type="number" min="0" step="0.01">
-          <label for="cfg-lat">Latitude da loja (opcional)</label><input id="cfg-lat" type="number" step="any" placeholder="Automático pelo endereço">
-          <label for="cfg-lng">Longitude da loja (opcional)</label><input id="cfg-lng" type="number" step="any" placeholder="Automático pelo endereço">
-          <label for="cfg-entrega">Entrega ativa</label>
-          <select id="cfg-entrega">
-            <option value="true">Sim</option>
-            <option value="false">Não</option>
-          </select>
-        </div>
-      </div>
-
-      <div id="tab-pedidos" class="hidden">
-        <div class="list-card" id="pedidos-list"></div>
-      </div>
-    </section>
+    <!-- Lista dos 7 dias -->
+    <div id="hf-lista-dias"></div>
   </main>
 
-  <div class="footer-bar hidden" id="footer-bar">
-    <button type="button" class="btn-primary ok" id="footer-btn" onclick="footerAction()">Salvar alterações no servidor</button>
+  <!-- Botão fixo no rodapé -->
+  <div class="hf-footer">
+    <button class="hf-btn-principal" onclick="abrirModalTodos()">Editar todos os horários</button>
   </div>
 
-  <div class="sheet-backdrop" id="sheet-backdrop" onclick="if(event.target===this)closeSheet()">
-    <div class="sheet" id="sheet-content"></div>
+  <!-- Modal: Editar UM dia específico -->
+  <div class="hf-modal-overlay" id="modal-dia">
+    <div class="hf-modal-sheet">
+      <div class="hf-modal-title">
+        <span id="titulo-modal-dia">Editar dia</span>
+        <button class="hf-close" onclick="fecharModais()">&times;</button>
+      </div>
+      <div class="hf-field-row">
+        <span>Loja aberta neste dia</span>
+        <label class="hf-switch">
+          <input type="checkbox" id="single-aberta">
+          <span class="hf-slider"></span>
+        </label>
+      </div>
+      <div class="hf-times" style="margin-top:16px; margin-bottom:20px;">
+        <div style="flex:1;">
+          <label style="font-size:12px; color:#717171;">Abre às</label>
+          <input type="time" id="single-abre" style="width:100%; margin-top:4px;">
+        </div>
+        <div style="flex:1;">
+          <label style="font-size:12px; color:#717171;">Fecha às</label>
+          <input type="time" id="single-fecha" style="width:100%; margin-top:4px;">
+        </div>
+      </div>
+      <button class="hf-btn-principal" onclick="salvarDiaUnico()">Salvar horário</button>
+    </div>
   </div>
 
-  <script>
-    const TOKEN_KEYS = ['pg_admin_token', 'admin_token', 'token', 'auth_token'];
-    const DIAS_PADRAO = {
-      0: { nome: 'Domingo', aberta: true, abre: '18:00', fecha: '23:00' },
-      1: { nome: 'Segunda-Feira', aberta: false, abre: '18:00', fecha: '23:00' },
-      2: { nome: 'Terça-Feira', aberta: true, abre: '18:00', fecha: '23:00' },
-      3: { nome: 'Quarta-Feira', aberta: true, abre: '18:00', fecha: '23:00' },
-      4: { nome: 'Quinta-Feira', aberta: true, abre: '18:00', fecha: '23:15' },
-      5: { nome: 'Sexta-Feira', aberta: true, abre: '18:00', fecha: '23:00' },
-      6: { nome: 'Sábado', aberta: true, abre: '18:00', fecha: '23:20' }
-    };
+  <!-- Modal: Editar TODOS os horários -->
+  <div class="hf-modal-overlay" id="modal-todos">
+    <div class="hf-modal-sheet">
+      <div class="hf-modal-title">
+        <span>Editar todos os horários</span>
+        <button class="hf-close" onclick="fecharModais()">&times;</button>
+      </div>
+      <div id="form-todos-container"></div>
+      <button class="hf-btn-principal" style="margin-top:16px;" onclick="salvarTodosHorarios()">Salvar alterações</button>
+    </div>
+  </div>
 
-    let tabAtual = 'produtos';
-    let state = { loja: {}, produtos: [], adicionais: [], horarios: { dias: { ...DIAS_PADRAO }, pausas: [] }, pedidos: [] };
+  <!-- Modal: Pausas programadas -->
+  <div class="hf-modal-overlay" id="modal-pausas">
+    <div class="hf-modal-sheet">
+      <div class="hf-modal-title">
+        <span>Pausas programadas</span>
+        <button class="hf-close" onclick="fecharModais()">&times;</button>
+      </div>
+      <div class="hf-pausa-form">
+        <input type="date" id="pausa-data" class="hf-input">
+        <input type="text" id="pausa-motivo" class="hf-input" placeholder="Ex.: Véspera de Natal (24/12)">
+        <button class="hf-btn-principal" style="padding:12px;" onclick="adicionarPausa()">Adicionar pausa</button>
+      </div>
+      <div id="lista-pausas-salvas"></div>
+    </div>
+  </div>
 
-    function getApiBase() {
-      const saved = (localStorage.getItem('pg_api') || '').trim().replace(/\/+$/, '');
-      if (!saved) return window.location.origin;
-      if (window.location.protocol === 'https:' && saved.startsWith('http://')) {
-        return saved.replace(/^http:\/\//i, 'https://');
-      }
-      return saved;
+<script>
+  let configHorarios = { dias: {}, pausas: [] };
+  let diaEditando = null;
+  function tokenAdmin() { return ['pg_admin_token','admin_token','token','auth_token'].map(k=>localStorage.getItem(k)).find(Boolean); }
+  async function apiHorarios(method, body) {
+    const token=tokenAdmin();
+    const res=await fetch('/api/horarios',{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    if(!res.ok) throw new Error('Erro ao salvar horários. Verifique sua sessão.');
+    return res.json();
+  }
+
+  async function carregarHorarios() {
+    try {
+      configHorarios = await apiHorarios('GET');
+      renderizarLista();
+    } catch (e) {
+      console.error('Erro ao carregar horários:', e);
     }
+  }
 
-    function getToken() {
-      for (const k of TOKEN_KEYS) {
-        const v = localStorage.getItem(k);
-        if (v && v.trim()) return v.trim();
-      }
-      return '';
-    }
+  function renderizarLista() {
+    const lista = document.getElementById('hf-lista-dias');
+    lista.innerHTML = '';
+    for (let i = 0; i <= 6; i++) {
+      const d = configHorarios.dias[i];
+      if (!d) continue;
+      const subtexto = d.aberta ? `${d.abre} às ${d.fecha}h` : 'Loja fechada';
+      const badgeClasse = d.aberta ? 'aberta' : 'fechada';
+      const badgeTexto = d.aberta ? 'Aberta' : 'Fechada';
 
-    function setToken(t) { localStorage.setItem('pg_admin_token', t); }
-    function clearTokens() { TOKEN_KEYS.forEach(k => localStorage.removeItem(k)); }
-
-    function showToast(text) {
-      const el = document.getElementById('toast');
-      el.textContent = text;
-      el.classList.remove('hidden');
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.add('hidden'), 3500);
-    }
-
-    async function apiFetch(path, opts = {}) {
-      const base = getApiBase();
-      const headers = { ...(opts.headers || {}) };
-      const token = getToken();
-      if (token && !headers.Authorization) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(`${base}${path}`, { ...opts, headers, cache: 'no-store' });
-      const data = await res.json().catch(() => ({}));
-      if (res.status === 401 && path !== '/api/auth/login') {
-        logout();
-        throw new Error('Sessão expirada. Entre novamente.');
-      }
-      if (!res.ok) throw new Error(data.error || `Erro HTTP ${res.status}`);
-      return data;
-    }
-
-    async function login() {
-      const usuario = document.getElementById('login-user').value.trim();
-      const senha = document.getElementById('login-pass').value;
-      const apiInput = document.getElementById('login-api').value.trim().replace(/\/+$/, '');
-      const errEl = document.getElementById('login-err');
-      errEl.textContent = '';
-
-      if (apiInput) localStorage.setItem('pg_api', apiInput);
-      else localStorage.removeItem('pg_api');
-
-      const btn = document.getElementById('btn-login');
-      btn.disabled = true;
-      btn.textContent = 'Conectando...';
-      try {
-        const data = await apiFetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ usuario, senha })
-        });
-        setToken(data.token);
-        await enterPanel();
-      } catch (e) {
-        errEl.textContent = e.message || 'Erro de conexão com o servidor.';
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Entrar';
-      }
-    }
-
-    function logout() {
-      clearTokens();
-      document.getElementById('view-panel').classList.add('hidden');
-      document.getElementById('footer-bar').classList.add('hidden');
-      document.getElementById('btn-logout').classList.add('hidden');
-      document.getElementById('view-login').classList.remove('hidden');
-      document.getElementById('session-status').textContent = 'Desconectado';
-    }
-
-    function normalizeHorarios(raw) {
-      const src = raw && raw.horariosFuncionamento ? raw.horariosFuncionamento : (raw || {});
-      const diasSrc = src.dias || {};
-      const dias = {};
-      for (let i = 0; i <= 6; i++) {
-        const p = DIAS_PADRAO[i];
-        const a = diasSrc[i] || diasSrc[String(i)] || {};
-        dias[i] = {
-          nome: a.nome || p.nome,
-          aberta: a.aberta !== undefined ? Boolean(a.aberta) : p.aberta,
-          abre: /^\d{2}:\d{2}$/.test(String(a.abre || '')) ? a.abre : p.abre,
-          fecha: /^\d{2}:\d{2}$/.test(String(a.fecha || '')) ? a.fecha : p.fecha
-        };
-      }
-      const pausas = Array.isArray(src.pausas) ? src.pausas.filter(p => p && p.data) : [];
-      return { dias, pausas };
-    }
-
-    async function enterPanel() {
-      document.getElementById('view-login').classList.add('hidden');
-      document.getElementById('view-panel').classList.remove('hidden');
-      document.getElementById('footer-bar').classList.remove('hidden');
-      document.getElementById('btn-logout').classList.remove('hidden');
-      document.getElementById('session-status').textContent = `Online • ${new URL(getApiBase()).host}`;
-      await loadAll();
-    }
-
-    async function loadAll() {
-      const [card, hor] = await Promise.all([apiFetch('/api/cardapio'), apiFetch('/api/horarios')]);
-      state.loja = card.loja || {};
-      state.produtos = Array.isArray(card.produtos) ? card.produtos : [];
-      state.adicionais = Array.isArray(card.adicionais) ? card.adicionais : [];
-      state.horarios = normalizeHorarios(hor.horariosFuncionamento || card.loja?.horariosFuncionamento);
-      fillLojaForm();
-      renderProdutos();
-      renderAdicionais();
-      renderDays();
-    }
-
-    function setTab(tab) {
-      tabAtual = tab;
-      document.querySelectorAll('.pill').forEach(p => p.classList.toggle('active', p.dataset.tab === tab));
-      ['produtos', 'adicionais', 'horarios', 'loja', 'pedidos'].forEach(t => {
-        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
-      });
-      const fBtn = document.getElementById('footer-btn');
-      if (tab === 'horarios') { fBtn.textContent = 'Editar todos os horários'; fBtn.className = 'btn-primary'; }
-      else if (tab === 'pedidos') { fBtn.textContent = 'Atualizar pedidos'; fBtn.className = 'btn-primary'; }
-      else { fBtn.textContent = 'Salvar alterações no servidor'; fBtn.className = 'btn-primary ok'; }
-      if (tab === 'pedidos') loadPedidos();
-    }
-
-    function footerAction() {
-      if (tabAtual === 'horarios') openAllDaysSheet();
-      else if (tabAtual === 'pedidos') loadPedidos();
-      else saveCardapio();
-    }
-
-    function formatPrecoProduto(p) {
-      if (p.precoUnico != null && p.precoUnico !== '') return `R$ ${Number(p.precoUnico).toFixed(2)}`;
-      const t = p.tamanhos || {};
-      const parts = [];
-      if (t.pequeno != null) parts.push(`Peq R$ ${Number(t.pequeno).toFixed(2)}`);
-      if (t.medio != null) parts.push(`Méd R$ ${Number(t.medio).toFixed(2)}`);
-      if (t.big != null) parts.push(`Big R$ ${Number(t.big).toFixed(2)}`);
-      return parts.join(' • ') || 'Sem preço';
-    }
-
-    function renderProdutos() {
-      const cat = document.getElementById('filter-cat').value;
-      const list = state.produtos.filter(p => cat === 'todas' || p.categoria === cat);
-      document.getElementById('produtos-list').innerHTML = list.map(p => {
-        const idx = state.produtos.indexOf(p);
-        const on = p.ativo !== false && p.disponivel !== false;
-        return `
-          <div class="row-line">
-            <div class="row-main">
-              <div class="row-title">${p.nome}</div>
-              <div class="row-sub">${p.categoria} • ${formatPrecoProduto(p)}</div>
-            </div>
-            <div class="row-right">
-              <button type="button" class="btn-mini" onclick="openProdutoSheet(${idx})">Editar</button>
-              <button type="button" class="btn-mini del" onclick="removeProduto(${idx})">Excluir</button>
-              <label class="switch"><input type="checkbox" ${on ? 'checked' : ''} onchange="toggleProd(${idx}, this.checked)"><span class="slider"></span></label>
-            </div>
+      lista.innerHTML += `
+        <div class="hf-dia-item" onclick="abrirModalDia(${i})">
+          <div class="hf-dia-info">
+            <span class="hf-dia-nome">${d.nome}</span>
+            <span class="hf-dia-horario">${subtexto}</span>
           </div>
-        `;
-      }).join('') || '<div class="row-line"><span class="row-sub">Nenhum produto nesta categoria.</span></div>';
-    }
-
-    function toggleProd(idx, on) {
-      state.produtos[idx].ativo = on;
-      state.produtos[idx].disponivel = on;
-    }
-
-    function removeProduto(idx) {
-      if (!confirm(`Excluir "${state.produtos[idx]?.nome}"?`)) return;
-      state.produtos.splice(idx, 1);
-      renderProdutos();
-      saveCardapio();
-    }
-
-    function openProdutoSheet(idx) {
-      const isNew = idx === null || idx === undefined;
-      const p = isNew
-        ? { id: `prod-${Date.now()}`, nome: '', categoria: 'salgados', descricao: '', imagem: '', ativo: true, disponivel: true, tamanhos: { medio: 20, big: 27 } }
-        : JSON.parse(JSON.stringify(state.produtos[idx]));
-      const usaUnico = p.categoria === 'combos' || p.categoria === 'bebidas' || (p.precoUnico != null && !p.tamanhos);
-      const t = p.tamanhos || {};
-
-      openSheet(`
-        <div class="sheet-head"><span>${isNew ? 'Novo produto' : 'Editar produto'}</span><button class="sheet-close" onclick="closeSheet()">×</button></div>
-        <label for="p-nome">Nome</label>
-        <input id="p-nome" type="text" value="${(p.nome || '').replace(/"/g, '&quot;')}" placeholder="Ex: 47 - Pastel especial">
-        <label for="p-cat">Categoria</label>
-        <select id="p-cat" onchange="togglePriceFields()">
-          <option value="salgados" ${p.categoria === 'salgados' ? 'selected' : ''}>Salgados</option>
-          <option value="doces" ${p.categoria === 'doces' ? 'selected' : ''}>Doces</option>
-          <option value="combos" ${p.categoria === 'combos' ? 'selected' : ''}>Combos</option>
-          <option value="bebidas" ${p.categoria === 'bebidas' ? 'selected' : ''}>Bebidas</option>
-        </select>
-        <label for="p-desc">Descrição</label>
-        <input id="p-desc" type="text" value="${(p.descricao || '').replace(/"/g, '&quot;')}" placeholder="Ingredientes ou detalhes">
-        <label for="p-img">Arquivo de imagem</label>
-        <input id="p-img" type="text" value="${(p.imagem || '').replace(/"/g, '&quot;')}" placeholder="Ex: 19.jpg">
-
-        <div id="box-preco-unico" class="${usaUnico ? '' : 'hidden'}">
-          <label for="p-unico">Preço único (R$)</label>
-          <input id="p-unico" type="number" step="0.5" value="${p.precoUnico ?? ''}">
-        </div>
-
-        <div id="box-tamanhos" class="${usaUnico ? 'hidden' : ''}">
-          <div class="grid-3">
-            <div><label for="p-peq">Pequeno</label><input id="p-peq" type="number" step="0.5" value="${t.pequeno ?? ''}"></div>
-            <div><label for="p-med">Médio</label><input id="p-med" type="number" step="0.5" value="${t.medio ?? ''}"></div>
-            <div><label for="p-big">Big</label><input id="p-big" type="number" step="0.5" value="${t.big ?? ''}"></div>
+          <div class="hf-dia-right">
+            <span class="hf-badge ${badgeClasse}">${badgeTexto}</span>
+            <span class="hf-chevron">&rsaquo;</span>
           </div>
         </div>
-
-        <div class="row-line" style="margin-top:10px;">
-          <span>Disponível no cardápio</span>
-          <label class="switch"><input type="checkbox" id="p-ativo" ${p.ativo !== false && p.disponivel !== false ? 'checked' : ''}><span class="slider"></span></label>
-        </div>
-        <button type="button" class="btn-primary ok" onclick="saveProdutoSheet(${isNew ? 'null' : idx})">${isNew ? 'Adicionar e salvar' : 'Salvar produto'}</button>
-      `);
+      `;
     }
+  }
 
-    function togglePriceFields() {
-      const cat = document.getElementById('p-cat').value;
-      const unico = cat === 'combos' || cat === 'bebidas';
-      document.getElementById('box-preco-unico').classList.toggle('hidden', !unico);
-      document.getElementById('box-tamanhos').classList.toggle('hidden', unico);
-    }
+  function abrirModalDia(idx) {
+    diaEditando = idx;
+    const d = configHorarios.dias[idx];
+    document.getElementById('titulo-modal-dia').innerText = d.nome;
+    document.getElementById('single-aberta').checked = d.aberta;
+    document.getElementById('single-abre').value = d.abre;
+    document.getElementById('single-fecha').value = d.fecha;
+    document.getElementById('modal-dia').classList.add('ativo');
+  }
 
-    function parseNumOrNull(id) {
-      const raw = document.getElementById(id)?.value;
-      if (raw === undefined || String(raw).trim() === '') return null;
-      const n = Number(raw);
-      return Number.isFinite(n) ? n : null;
-    }
+  async function salvarDiaUnico() {
+    if (diaEditando === null) return;
+    configHorarios.dias[diaEditando].aberta = document.getElementById('single-aberta').checked;
+    configHorarios.dias[diaEditando].abre = document.getElementById('single-abre').value;
+    configHorarios.dias[diaEditando].fecha = document.getElementById('single-fecha').value;
+    await persistirHorarios();
+    fecharModais();
+    renderizarLista();
+  }
 
-    async function saveProdutoSheet(idx) {
-      const nome = document.getElementById('p-nome').value.trim();
-      if (!nome) return alert('Informe o nome do produto.');
-      const categoria = document.getElementById('p-cat').value;
-      const ativo = document.getElementById('p-ativo').checked;
-      const isNew = idx === null || idx === undefined;
-      const base = isNew ? { id: `prod-${Date.now()}` } : { ...state.produtos[idx] };
-
-      const atualizado = {
-        ...base,
-        nome,
-        categoria,
-        descricao: document.getElementById('p-desc').value.trim(),
-        imagem: document.getElementById('p-img').value.trim(),
-        ativo,
-        disponivel: ativo
-      };
-
-      if (categoria === 'combos' || categoria === 'bebidas') {
-        atualizado.precoUnico = parseNumOrNull('p-unico') ?? 0;
-        delete atualizado.tamanhos;
-      } else {
-        const tamanhos = {};
-        const peq = parseNumOrNull('p-peq');
-        const med = parseNumOrNull('p-med');
-        const big = parseNumOrNull('p-big');
-        if (peq !== null) tamanhos.pequeno = peq;
-        if (med !== null) tamanhos.medio = med;
-        if (big !== null) tamanhos.big = big;
-        atualizado.tamanhos = Object.keys(tamanhos).length ? tamanhos : { medio: 20, big: 27 };
-        delete atualizado.precoUnico;
-      }
-
-      if (isNew) state.produtos.unshift(atualizado);
-      else state.produtos[idx] = atualizado;
-
-      renderProdutos();
-      closeSheet();
-      await saveCardapio();
-    }
-
-    function renderAdicionais() {
-      document.getElementById('adicionais-list').innerHTML = state.adicionais.map((a, idx) => {
-        const on = a.ativo !== false && a.disponivel !== false;
-        return `
-          <div class="row-line">
-            <div class="row-main">
-              <div class="row-title">${a.nome}</div>
-              <div class="row-sub">${a.tipo} • R$ ${Number(a.preco || 0).toFixed(2)}</div>
-            </div>
-            <div class="row-right">
-              <button type="button" class="btn-mini" onclick="openAdicionalSheet(${idx})">Editar</button>
-              <button type="button" class="btn-mini del" onclick="removeAdicional(${idx})">Excluir</button>
-              <label class="switch"><input type="checkbox" ${on ? 'checked' : ''} onchange="toggleAdic(${idx}, this.checked)"><span class="slider"></span></label>
-            </div>
+  function abrirModalTodos() {
+    const form = document.getElementById('form-todos-container');
+    form.innerHTML = '';
+    for (let i = 0; i <= 6; i++) {
+      const d = configHorarios.dias[i];
+      if (!d) continue;
+      form.innerHTML += `
+        <div style="padding:12px 0; border-bottom:1px solid #f0f0f0;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:15px;">${d.nome}</strong>
+            <label class="hf-switch">
+              <input type="checkbox" id="all-aberta-${i}" ${d.aberta ? 'checked' : ''}>
+              <span class="hf-slider"></span>
+            </label>
           </div>
-        `;
-      }).join('');
-    }
-
-    function toggleAdic(idx, on) { state.adicionais[idx].ativo = on; state.adicionais[idx].disponivel = on; }
-
-    function removeAdicional(idx) {
-      if (!confirm(`Excluir adicional "${state.adicionais[idx]?.nome}"?`)) return;
-      state.adicionais.splice(idx, 1);
-      renderAdicionais();
-      saveCardapio();
-    }
-
-    function openAdicionalSheet(idx) {
-      const isNew = idx === null || idx === undefined;
-      const a = isNew ? { id: `adic-${Date.now()}`, nome: '', tipo: 'salgado', preco: 5, ativo: true, disponivel: true, imagem: '' } : { ...state.adicionais[idx] };
-      openSheet(`
-        <div class="sheet-head"><span>${isNew ? 'Novo adicional' : 'Editar adicional'}</span><button class="sheet-close" onclick="closeSheet()">×</button></div>
-        <label for="a-nome">Nome</label>
-        <input id="a-nome" type="text" value="${(a.nome || '').replace(/"/g, '&quot;')}">
-        <label for="a-tipo">Tipo</label>
-        <select id="a-tipo">
-          <option value="salgado" ${a.tipo === 'salgado' ? 'selected' : ''}>Salgado</option>
-          <option value="doce" ${a.tipo === 'doce' ? 'selected' : ''}>Doce</option>
-        </select>
-        <label for="a-preco">Preço (R$)</label>
-        <input id="a-preco" type="number" step="0.5" value="${a.preco ?? 0}">
-        <div class="row-line" style="margin-top:10px;">
-          <span>Disponível</span>
-          <label class="switch"><input type="checkbox" id="a-ativo" ${a.ativo !== false && a.disponivel !== false ? 'checked' : ''}><span class="slider"></span></label>
-        </div>
-        <button type="button" class="btn-primary ok" onclick="saveAdicionalSheet(${isNew ? 'null' : idx})">${isNew ? 'Adicionar e salvar' : 'Salvar adicional'}</button>
-      `);
-    }
-
-    async function saveAdicionalSheet(idx) {
-      const nome = document.getElementById('a-nome').value.trim();
-      if (!nome) return alert('Informe o nome do adicional.');
-      const ativo = document.getElementById('a-ativo').checked;
-      const isNew = idx === null || idx === undefined;
-      const item = {
-        ...(isNew ? { id: `adic-${Date.now()}`, imagem: '' } : state.adicionais[idx]),
-        nome,
-        tipo: document.getElementById('a-tipo').value,
-        preco: Number(document.getElementById('a-preco').value || 0),
-        ativo,
-        disponivel: ativo
-      };
-      if (isNew) state.adicionais.push(item);
-      else state.adicionais[idx] = item;
-      renderAdicionais();
-      closeSheet();
-      await saveCardapio();
-    }
-
-    function renderDays() {
-      const el = document.getElementById('days-list');
-      el.innerHTML = [0,1,2,3,4,5,6].map(i => {
-        const d = state.horarios.dias[i];
-        return `
-          <div class="row-line row-clickable" onclick="openDaySheet(${i})">
-            <div class="row-main">
-              <div class="row-title">${d.nome}</div>
-              <div class="row-sub">${d.aberta ? `${d.abre} às ${d.fecha}h` : 'Loja fechada'}</div>
-            </div>
-            <div class="row-right">
-              <span class="badge ${d.aberta ? 'ok' : ''}">${d.aberta ? 'Aberta' : 'Fechada'}</span>
-              <span class="chev">›</span>
-            </div>
+          <div class="hf-times">
+            <input type="time" id="all-abre-${i}" value="${d.abre}">
+            <input type="time" id="all-fecha-${i}" value="${d.fecha}">
           </div>
-        `;
-      }).join('');
-    }
-
-    function openSheet(html) {
-      document.getElementById('sheet-content').innerHTML = html;
-      document.getElementById('sheet-backdrop').classList.add('open');
-    }
-    function closeSheet() { document.getElementById('sheet-backdrop').classList.remove('open'); }
-
-    function openDaySheet(i) {
-      const d = state.horarios.dias[i];
-      openSheet(`
-        <div class="sheet-head"><span>${d.nome}</span><button class="sheet-close" onclick="closeSheet()">×</button></div>
-        <div class="row-line"><span>Loja aberta neste dia</span><label class="switch"><input type="checkbox" id="m-aberta" ${d.aberta ? 'checked' : ''}><span class="slider"></span></label></div>
-        <div class="times-grid">
-          <div><label>Abre às</label><input type="time" id="m-abre" value="${d.abre}"></div>
-          <div><label>Fecha às</label><input type="time" id="m-fecha" value="${d.fecha}"></div>
         </div>
-        <button class="btn-primary" onclick="saveSingleDay(${i})">Salvar horário</button>
-      `);
+      `;
     }
+    document.getElementById('modal-todos').classList.add('ativo');
+  }
 
-    async function saveSingleDay(i) {
-      state.horarios.dias[i] = { ...state.horarios.dias[i], aberta: document.getElementById('m-aberta').checked, abre: document.getElementById('m-abre').value || '18:00', fecha: document.getElementById('m-fecha').value || '23:00' };
-      await saveHorarios();
-      closeSheet();
+  async function salvarTodosHorarios() {
+    for (let i = 0; i <= 6; i++) {
+      if (!configHorarios.dias[i]) continue;
+      configHorarios.dias[i].aberta = document.getElementById(`all-aberta-${i}`).checked;
+      configHorarios.dias[i].abre = document.getElementById(`all-abre-${i}`).value;
+      configHorarios.dias[i].fecha = document.getElementById(`all-fecha-${i}`).value;
     }
+    await persistirHorarios();
+    fecharModais();
+    renderizarLista();
+  }
 
-    function openAllDaysSheet() {
-      const rows = [0,1,2,3,4,5,6].map(i => {
-        const d = state.horarios.dias[i];
-        return `<div style="padding:10px 0;border-bottom:1px solid var(--line);"><div style="display:flex;justify-content:space-between;align-items:center;"><strong>${d.nome}</strong><label class="switch"><input type="checkbox" id="all-a-${i}" ${d.aberta ? 'checked' : ''}><span class="slider"></span></label></div><div class="times-grid"><input type="time" id="all-o-${i}" value="${d.abre}"><input type="time" id="all-c-${i}" value="${d.fecha}"></div></div>`;
-      }).join('');
-      openSheet(`<div class="sheet-head"><span>Editar todos os horários</span><button class="sheet-close" onclick="closeSheet()">×</button></div>${rows}<button class="btn-primary" onclick="saveAllDays()">Salvar alterações</button>`);
+  function abrirModalPausas() {
+    renderizarPausas();
+    document.getElementById('modal-pausas').classList.add('ativo');
+  }
+
+  function renderizarPausas() {
+    const el = document.getElementById('lista-pausas-salvas');
+    if (!configHorarios.pausas || configHorarios.pausas.length === 0) {
+      el.innerHTML = '<p style="font-size:13px; color:#717171; padding:8px 0;">Nenhuma pausa programada.</p>';
+      return;
     }
+    el.innerHTML = '';
+    configHorarios.pausas.forEach((p, idx) => {
+      const [ano, mes, dia] = p.data.split('-');
+      el.innerHTML += `
+        <div class="hf-pausa-list-item">
+          <div>
+            <strong>${dia}/${mes}/${ano}</strong>
+            <div style="font-size:12px; color:#717171;">${p.motivo}</div>
+          </div>
+          <button class="hf-btn-remover" onclick="removerPausa(${idx})">Remover</button>
+        </div>
+      `;
+    });
+  }
 
-    async function saveAllDays() {
-      for (let i = 0; i <= 6; i++) {
-        state.horarios.dias[i] = { ...state.horarios.dias[i], aberta: document.getElementById(`all-a-${i}`).checked, abre: document.getElementById(`all-o-${i}`).value || '18:00', fecha: document.getElementById(`all-c-${i}`).value || '23:00' };
-      }
-      await saveHorarios();
-      closeSheet();
-    }
+  async function adicionarPausa() {
+    const data = document.getElementById('pausa-data').value;
+    const motivo = document.getElementById('pausa-motivo').value.trim() || 'Pausa programada';
+    if (!data) return;
+    if (!configHorarios.pausas) configHorarios.pausas = [];
+    configHorarios.pausas.push({ data, motivo });
+    await persistirHorarios();
+    document.getElementById('pausa-data').value = '';
+    document.getElementById('pausa-motivo').value = '';
+    renderizarPausas();
+  }
 
-    function openPausasSheet() {
-      const items = (state.horarios.pausas || []).map((p, idx) => `<div class="pausa-item"><div><strong>${p.data}</strong><div class="row-sub">${p.motivo || 'Pausa programada'}</div></div><button class="link-del" onclick="removePausa(${idx})">Remover</button></div>`).join('') || '<p class="row-sub" style="padding:10px 0;">Nenhuma pausa programada.</p>';
-      openSheet(`<div class="sheet-head"><span>Pausas programadas</span><button class="sheet-close" onclick="closeSheet()">×</button></div><label for="p-data">Data</label><input type="date" id="p-data"><label for="p-motivo">Motivo</label><input type="text" id="p-motivo" placeholder="Ex: Véspera de Natal"><button class="btn-primary" onclick="addPausa()">Adicionar pausa</button><div style="margin-top:14px;">${items}</div>`);
-    }
+  async function removerPausa(idx) {
+    configHorarios.pausas.splice(idx, 1);
+    await persistirHorarios();
+    renderizarPausas();
+  }
 
-    async function addPausa() {
-      const data = document.getElementById('p-data').value;
-      const motivo = document.getElementById('p-motivo').value.trim() || 'Pausa programada';
-      if (!data) return;
-      state.horarios.pausas.push({ id: `pausa-${Date.now()}`, data, motivo });
-      await saveHorarios();
-      openPausasSheet();
-    }
+  async function persistirHorarios() {
+    await apiHorarios('POST', configHorarios);
+  }
 
-    async function removePausa(idx) {
-      state.horarios.pausas.splice(idx, 1);
-      await saveHorarios();
-      openPausasSheet();
-    }
+  function fecharModais() {
+    document.querySelectorAll('.hf-modal-overlay').forEach(m => m.classList.remove('ativo'));
+  }
 
-    async function saveHorarios() {
-      const res = await apiFetch('/api/horarios', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ horariosFuncionamento: state.horarios }) });
-      state.horarios = normalizeHorarios(res.horariosFuncionamento);
-      renderDays();
-      showToast(`Horários salvos • ${res.statusLoja?.texto || 'OK'}`);
-    }
+  function voltarPainel() {
+    window.history.back();
+  }
 
-    function fillLojaForm() {
-      const l = state.loja || {};
-      document.getElementById('cfg-nome').value = l.nome || 'Pastel do Glória';
-      document.getElementById('cfg-whats').value = l.whatsapp || '5551933002005';
-      document.getElementById('cfg-tempo').value = l.tempoEntrega || 'de 45 minutos a 70 minutos';
-      document.getElementById('cfg-raio').value = l.raioMaximoKm ?? 30;
-      document.getElementById('cfg-lat').value = l.origemConfirmada ? l.origemLat : '';
-      document.getElementById('cfg-lng').value = l.origemConfirmada ? l.origemLng : '';
-      document.getElementById('cfg-base').value = l.freteBase ?? 7;
-      document.getElementById('cfg-kmbase').value = l.kmBase ?? 2;
-      document.getElementById('cfg-adicional').value = l.adicionalPorKm ?? 2;
-      document.getElementById('cfg-entrega').value = String(l.entregaAtiva !== false);
-    }
-
-    async function saveCardapio() {
-      const base = document.getElementById('cfg-base').value, kmBase = document.getElementById('cfg-kmbase').value, adicional = document.getElementById('cfg-adicional').value, raio = document.getElementById('cfg-raio').value;
-      if ([base,kmBase,adicional,raio].some(v=>v.trim()==='' || !Number.isFinite(Number(v)) || Number(v)<0) || Number(kmBase)<=0 || Number(raio)<=0 || Number(raio)>30) { showToast('Preencha corretamente as regras de entrega.'); return; }
-      const lat = document.getElementById('cfg-lat').value.trim(), lng = document.getElementById('cfg-lng').value.trim();
-      if ((lat || lng) && (!lat || !lng || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng)) || Math.abs(Number(lat))>90 || Math.abs(Number(lng))>180)) { showToast('Informe latitude e longitude válidas.'); return; }
-      const loja = {
-        ...state.loja,
-        origemConfirmada:Boolean(lat && lng), origemLat:lat ? Number(lat) : state.loja.origemLat, origemLng:lng ? Number(lng) : state.loja.origemLng,
-        freteBase:Number(base), kmBase:Number(kmBase), adicionalPorKm:Number(adicional),
-        nome: document.getElementById('cfg-nome').value.trim() || state.loja.nome || 'Pastel do Glória',
-        whatsapp: document.getElementById('cfg-whats').value.trim() || state.loja.whatsapp || '5551933002005',
-        tempoEntrega: document.getElementById('cfg-tempo').value.trim() || state.loja.tempoEntrega || 'de 45 minutos a 70 minutos',
-        raioMaximoKm: Number(document.getElementById('cfg-raio').value || state.loja.raioMaximoKm || 30),
-        entregaAtiva: document.getElementById('cfg-entrega').value === 'true',
-        horariosFuncionamento: state.horarios
-      };
-      await apiFetch('/api/cardapio', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ loja, produtos: state.produtos, adicionais: state.adicionais })
-      });
-      state.loja = loja;
-      showToast('Cardápio salvo no servidor.');
-    }
-
-    async function loadPedidos() {
-      const data = await apiFetch('/api/pedidos');
-      const pedidos = Array.isArray(data.pedidos) ? data.pedidos : [];
-      document.getElementById('pedidos-list').innerHTML = pedidos.map(p => `<div class="row-line"><div class="row-main"><div class="row-title">${p.id} • ${p.clienteNome}</div><div class="row-sub">${p.tipoEntrega} • ${p.pagamento} • R$ ${Number(p.total || 0).toFixed(2)}</div></div></div>`).join('') || '<div class="row-line"><span class="row-sub">Nenhum pedido.</span></div>';
-    }
-
-    document.getElementById('login-api').value = localStorage.getItem('pg_api') || '';
-    if (getToken()) enterPanel().catch(() => logout());
-    else document.getElementById('session-status').textContent = `API: ${new URL(getApiBase()).host}`;
-  </script>
+  carregarHorarios();
+</script>
 </body>
 </html>
