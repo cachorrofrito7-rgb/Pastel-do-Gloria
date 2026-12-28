@@ -24,7 +24,7 @@ const ADMIN_SECRET =
 const DEFAULT_ORIGIN = {
   lat: -30.07554,
   lng: -51.19405,
-  label: 'Glória, Porto Alegre - RS'
+  label: 'Rua Manduca Nunes 160,Glória, Porto Alegre - RS'
 };
 
 const pool = DATABASE_URL
