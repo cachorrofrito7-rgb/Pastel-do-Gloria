@@ -1624,8 +1624,7 @@
           };
         }
 
-        const res = await fetchComTimeout(endpoint, {
-          method: "POST",
+        const res = await fetchComTimeout(endpoint, {method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         }, 25000);
