@@ -1453,11 +1453,11 @@
               coordsEncontradas = { lat, lon };
               const a = top.address || {};
               const rua = a.road || a.pedestrian || a.residential || "";
-              const num = a.house_number || (enderecoBruto.match(/\d+/) ? enderecoBruto.match(/\d+/)[0] : "");
+              const num = a.house_number || extrairNumeroEndereco(enderecoBruto);
               const bairro = a.suburb || a.neighbourhood || a.quarter || "";
               const cidade = a.city || a.town || a.village || "";
               const montado = [rua ? `${rua}${num ? `, ${num}` : ""}` : "", bairro, cidade].filter(Boolean).join(" - ");
-              if (montado) enderecoFormatado = montado;
+              if (montado) enderecoFormatado = garantirNumeroNoEndereco(montado, enderecoBruto);
             }
           }
         }
@@ -1629,10 +1629,27 @@
         return;
       }
 
+      const foneLimpo = String(LOJA.whatsapp || "").replace(/\D/g, "");
+      const foneWhats = foneLimpo.startsWith("55") ? foneLimpo : `55${foneLimpo}`;
+      const urlWhats = `https://wa.me/${foneWhats}?text=${encodeURIComponent(msg)}`;
+
+      pedidoItens = [];
+      freteCalculado = { calculado: false, disponivel: false, taxa: 0, distanciaKm: null, enderecoDigitado: "", enderecoFormatado: "", coords: null };
       localStorage.removeItem(STORAGE_PEDIDO_KEY);
+      try {
+        localStorage.setItem("pg_pedido_sync", JSON.stringify({ id: idPedido, total: totalGeral, registrarFluxoCaixa: true, ts: Date.now() }));
+        const bcPed = new BroadcastChannel("pastel_gloria_sync");
+        bcPed.postMessage({ type: "novo_pedido", pedidoId: idPedido, total: totalGeral, registrarFluxoCaixa: true, imprimirComanda: true });
+      } catch {}
+
+      renderizarMenu();
       btnEnviar.disabled = false;
       btnEnviar.textContent = "Fazer o pedido";
-      window.open(`https://wa.me/${LOJA.whatsapp}?text=${encodeURIComponent(msg)}`, "_blank");
+
+      const janela = window.open(urlWhats, "_blank", "noopener,noreferrer");
+      if (!janela) {
+        window.location.href = urlWhats;
+      }
     }
 
     ["cliente-nome", "cliente-telefone", "tipo-entrega", "cliente-endereco", "forma-pagamento", "cliente-obs"].forEach(id => {
