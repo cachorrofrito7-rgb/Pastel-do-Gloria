@@ -229,7 +229,10 @@
     .checkout-box input, .checkout-box select { width: 100%; min-height: 46px; border: 1px solid #e5ded5; border-radius: 11px; padding: 11px 13px; background: #fdfcfb; color: #2a211c; font-size: 14px; }
     .frete-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .btn-frete { background: #2b211b; color: #fff; border: none; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; min-height: 42px; }
+    .btn-buscar-end { background: #2b211b; color: #fff; border: none; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; min-height: 42px; }
+    .btn-buscar-end:disabled { opacity: 0.65; cursor: not-allowed; }
     .btn-gps { background: #1f5c3e; color: #fff; border: none; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; min-height: 42px; }
+    .btn-gps:disabled { opacity: 0.65; cursor: not-allowed; }
     .frete-status { margin-top: 8px; font-size: 12px; font-weight: 700; color: #16a34a; overflow-wrap: anywhere; }
     .frete-erro { color: #dc2626; }
 
@@ -376,8 +379,8 @@
         <label for="cliente-endereco">Endereço completo (rua, número e bairro)</label>
         <input type="text" id="cliente-endereco" placeholder="Ex: Rua Manduca Nunes, 160, Glória" oninput="invalidarFreteAoEditarEndereco()" onblur="calcularEntregaAutomatica()">
         <div class="frete-acoes">
-          
-          <button type="button" class="btn-gps" onclick="calcularEntregaPorGPS()">📍 Usar GPS</button>
+          <button type="button" class="btn-buscar-end" id="btn-buscar-endereco" onclick="buscarEnderecoECalcular()">🔎 Buscar endereço</button>
+          <button type="button" class="btn-gps" id="btn-usar-gps" onclick="calcularEntregaPorGPS()">📍 Usar GPS</button>
         </div>
         <div id="frete-resultado" class="frete-status"></div>
       </div>
@@ -1371,6 +1374,74 @@
       } catch {
         if (sequencia === sequenciaFrete) { freteCalculado = {calculado:false, disponivel:false, taxa:0, distanciaKm:null, coords:null}; statusEl.className = "frete-status frete-erro"; statusEl.textContent = "Falha ao consultar o cálculo de entrega. Tente novamente."; atualizarTotal(); }
       } finally { if (sequencia === sequenciaFrete) calculandoFrete = false; }
+    }
+
+    async function buscarEnderecoECalcular() {
+      const inputEl = document.getElementById("cliente-endereco");
+      const statusEl = document.getElementById("frete-resultado");
+      const btnBuscar = document.getElementById("btn-buscar-endereco");
+      const enderecoBruto = (inputEl?.value || "").trim();
+
+      if (!enderecoBruto) {
+        statusEl.className = "frete-status frete-erro";
+        statusEl.textContent = "Digite rua, número e bairro para buscar o endereço.";
+        inputEl?.focus();
+        return;
+      }
+
+      const sequenciaBusca = ++sequenciaFrete;
+      if (btnBuscar) btnBuscar.disabled = true;
+      statusEl.className = "frete-status";
+      statusEl.textContent = "Buscando endereço e calculando entrega...";
+
+      let consulta = enderecoBruto;
+      if (!/porto alegre|poa|rs|brasil/i.test(consulta)) {
+        consulta = `${consulta}, Porto Alegre, RS, Brasil`;
+      }
+
+      let coordsEncontradas = null;
+      let enderecoFormatado = enderecoBruto;
+
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&countrycodes=br&q=${encodeURIComponent(consulta)}`;
+        const resp = await fetch(url, { signal: AbortSignal.timeout(7000) });
+        if (resp.ok) {
+          const resultados = await resp.json().catch(() => []);
+          if (Array.isArray(resultados) && resultados.length > 0) {
+            const top = resultados[0];
+            const lat = Number(top.lat);
+            const lon = Number(top.lon);
+            if (Number.isFinite(lat) && Number.isFinite(lon)) {
+              coordsEncontradas = { lat, lon };
+              const a = top.address || {};
+              const rua = a.road || a.pedestrian || a.residential || "";
+              const num = a.house_number || (enderecoBruto.match(/\d+/) ? enderecoBruto.match(/\d+/)[0] : "");
+              const bairro = a.suburb || a.neighbourhood || a.quarter || "";
+              const cidade = a.city || a.town || a.village || "";
+              const montado = [rua ? `${rua}${num ? `, ${num}` : ""}` : "", bairro, cidade].filter(Boolean).join(" - ");
+              if (montado) enderecoFormatado = montado;
+            }
+          }
+        }
+      } catch {}
+
+      if (sequenciaBusca !== sequenciaFrete) {
+        if (btnBuscar) btnBuscar.disabled = false;
+        return;
+      }
+
+      if (coordsEncontradas) {
+        if (inputEl && enderecoFormatado) inputEl.value = enderecoFormatado;
+        freteCalculado.coords = coordsEncontradas;
+        await enviarCalculoEntrega(
+          { lat: coordsEncontradas.lat, lon: coordsEncontradas.lon, endereco: enderecoFormatado },
+          enderecoFormatado
+        );
+      } else {
+        await enviarCalculoEntrega({ endereco: enderecoBruto }, enderecoBruto);
+      }
+
+      if (btnBuscar) btnBuscar.disabled = false;
     }
 
     async function calcularEntregaAutomatica() {
