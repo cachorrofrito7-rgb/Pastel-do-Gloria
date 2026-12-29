@@ -1353,7 +1353,6 @@
           msg.className = "msg";
           msg.textContent = `Senha do usuário @${usuarioAlvo} alterada com sucesso!`;
         }
-        carregarPainel();
       } catch {
         if (msg) {
           msg.className = "msg err";
@@ -1411,7 +1410,6 @@
           msg.className = "msg";
           msg.textContent = `Login @${data.usuario?.usuario || usuario} criado com sucesso!`;
         }
-        carregarPainel();
       } catch {
         if (msg) {
           msg.className = "msg err";
@@ -1493,7 +1491,6 @@
           msg.className = res.ok ? "msg" : "msg err";
           msg.textContent = res.ok ? "Configuração da impressora salva!" : "Erro ao salvar configuração da impressora.";
         }
-        if (res.ok) carregarPainel();
       } catch {
         if (msg) {
           msg.className = "msg err";
@@ -1876,7 +1873,6 @@
         if (res.ok) {
           document.getElementById("lanc-valor").value = "";
           document.getElementById("lanc-descricao").value = "";
-          carregarPainel();
         }
       } catch {
         if (msg) {
@@ -2347,7 +2343,6 @@
         }
 
         msg.textContent = res.ok ? "Adicionais salvos e atualizados!" : "Salvo localmente (confira rota /api/admin/adicionais no servidor).";
-        if (res.ok) carregarPainel();
       } catch {
         msg.className = "msg err";
         msg.textContent = "Falha de conexão ao salvar adicionais.";
@@ -2556,7 +2551,6 @@
             body: JSON.stringify({ disponivel, ativo: disponivel })
           });
         }
-        carregarPainel();
       } catch {}
     }
 
@@ -2589,7 +2583,6 @@
         });
         msg.className = res.ok ? "msg" : "msg err";
         msg.textContent = res.ok ? "Salvo e atualizado!" : "Erro ao salvar";
-        if (res.ok) carregarPainel();
       } catch {
         msg.className = "msg err";
         msg.textContent = "Falha de conexão ao salvar";
@@ -2632,7 +2625,6 @@
           document.getElementById("novo-nome").value = "";
           document.getElementById("novo-img").value = "";
           atualizarPreviewImagem("novo-img", "preview-novo-img");
-          carregarPainel();
         } else {
           msg.className = "msg err";
           msg.textContent = "Preencha o nome do item.";
@@ -2672,18 +2664,13 @@
         });
         msg.className = res.ok ? "msg" : "msg err";
         msg.textContent = res.ok ? "Entrega até 30 km salva e atualizada!" : "Erro ao salvar.";
-        if (res.ok) carregarPainel();
       } catch {
         msg.className = "msg err";
         msg.textContent = "Falha de conexão ao salvar entrega.";
       }
     }
 
-    setInterval(() => {
-      if (token && document.visibilityState === "visible") {
-        carregarPainel().catch(() => {});
-      }
-    }, 20000);
+    // Atualização automática removida: recarrega apenas ao abrir ou clicar em Atualizar / Salvar.
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
