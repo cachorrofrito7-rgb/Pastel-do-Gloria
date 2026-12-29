@@ -672,6 +672,11 @@
       freteCalculado = { calculado: false, disponivel: false, taxa: 0, distanciaKm: null, enderecoDigitado: "", enderecoFormatado: "", coords: null };
       document.getElementById("frete-resultado").textContent = "";
       localStorage.removeItem(STORAGE_PEDIDO_KEY);
+      try {
+        localStorage.setItem("pg_pedido_sync", JSON.stringify({ id: idPedido, total: totalGeral, ts: Date.now() }));
+        const bcPed = new BroadcastChannel("pastel_gloria_sync");
+        bcPed.postMessage({ type: "novo_pedido", pedidoId: idPedido, total: totalGeral, imprimirComanda: true });
+      } catch {}
       renderizarMenu();
     }
 
@@ -707,7 +712,8 @@
         pertoDeNumero: typeof p.pertoDeNumero === "number" ? p.pertoDeNumero : padraoLocal?.pertoDeNumero,
         posicaoRelativa: typeof p.posicaoRelativa === "number" ? p.posicaoRelativa : padraoLocal?.posicaoRelativa,
         precoUnico: precoUnicoBackend !== null ? precoUnicoBackend : (tamBackend ? null : (padraoLocal?.precoUnico ?? null)),
-        tamanhos: tamBackend || (precoUnicoBackend !== null ? null : (padraoLocal?.tamanhos || null))
+        tamanhos: tamBackend || (precoUnicoBackend !== null ? null : (padraoLocal?.tamanhos || null)),
+        grupos: Array.isArray(p.grupos) ? p.grupos : (Array.isArray(p.opcoes) ? p.opcoes : [])
       };
     }
 
@@ -867,11 +873,26 @@
           if (Number.isFinite(vKmApi) && vKmApi >= 0) LOJA.valorPorKm = vKmApi;
           if (l.faixaBaseKm !== undefined && Number.isFinite(Number(l.faixaBaseKm))) LOJA.faixaBaseKm = Number(l.faixaBaseKm);
           if (l.taxaMinima !== undefined && Number.isFinite(Number(l.taxaMinima))) LOJA.taxaMinima = Number(l.taxaMinima);
+          if (Array.isArray(l.faixasEntrega) || Array.isArray(data.faixasEntrega)) {
+            LOJA.faixasEntrega = Array.isArray(l.faixasEntrega) ? l.faixasEntrega : data.faixasEntrega;
+          }
+          if (l.maxAdicionaisPorItem !== undefined && Number.isFinite(Number(l.maxAdicionaisPorItem))) {
+            LOJA.maxAdicionaisPorItem = Math.max(0, Math.min(20, Number(l.maxAdicionaisPorItem)));
+          }
+          if (l.maxBebidasPorItem !== undefined && Number.isFinite(Number(l.maxBebidasPorItem))) {
+            LOJA.maxBebidasPorItem = Math.max(0, Math.min(20, Number(l.maxBebidasPorItem)));
+          }
           if (l.tempoEntrega) LOJA.tempoEntrega = l.tempoEntrega;
           if (l.entregaAtiva !== undefined) LOJA.entregaAtiva = Boolean(l.entregaAtiva);
           if (l.lojaAberta !== undefined) LOJA.lojaAberta = Boolean(l.lojaAberta);
           if (l.horariosFuncionamento) LOJA.horariosFuncionamento = l.horariosFuncionamento;
           if (l.banner) LOJA.banner = l.banner;
+          if (l.cores && typeof l.cores === "object") {
+            const root = document.documentElement.style;
+            if (l.cores.primaria) root.setProperty("--primary", String(l.cores.primaria));
+            if (l.cores.destaque) root.setProperty("--accent", String(l.cores.destaque));
+            if (l.cores.fundo) root.setProperty("--bg", String(l.cores.fundo));
+          }
           if (l.upsell && typeof l.upsell === "object") {
             const anteriorFiltro = LOJA.upsell?.filtroPadrao;
             LOJA.upsell = { ...LOJA.upsell, ...l.upsell };
@@ -1558,7 +1579,25 @@
         const respostaPedido = await fetch(`${window.LOJA.apiUrl}/api/pedidos`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: idPedido, clienteNome: nome, telefone, tipoEntrega: tipo, endereco: ehEntrega ? endereco : LOJA.enderecoCompleto, distanciaKm: ehEntrega ? freteCalculado.distanciaKm : null, pagamento, obs, subtotal, taxaEntrega: taxa, total: totalGeral, itens: itensResumo, criadoEm: agora.toISOString() }),
+          body: JSON.stringify({
+            id: idPedido,
+            origem: "vitrine",
+            clienteNome: nome,
+            telefone,
+            tipoEntrega: tipo,
+            endereco: ehEntrega ? endereco : LOJA.enderecoCompleto,
+            distanciaKm: ehEntrega ? freteCalculado.distanciaKm : null,
+            raioMaximoKm: limitarRaioKm(LOJA.raioMaximoKm),
+            pagamento,
+            obs,
+            subtotal,
+            taxaEntrega: taxa,
+            total: totalGeral,
+            itens: itensResumo,
+            imprimirComanda: true,
+            registrarFluxoCaixa: true,
+            criadoEm: agora.toISOString()
+          }),
           keepalive: true,
           signal: AbortSignal.timeout(8000)
         });
@@ -1604,6 +1643,21 @@
     window.addEventListener("storage", (ev) => {
       if (ev.key === "pg_api" || ev.key === "pg_cardapio_sync") carregarCardapioBackend({ forcarRender: true });
     });
+
+    (function iniciarSyncSSE() {
+      if (!window.LOJA.apiUrl || typeof EventSource === "undefined") return;
+      try {
+        const es = new EventSource(`${window.LOJA.apiUrl}/api/sync`);
+        es.onmessage = (ev) => {
+          try {
+            const payload = JSON.parse(ev.data || "{}");
+            if (payload.type === "cardapio_atualizado" || payload.type === "loja_atualizada" || payload.type === "entrega_atualizada" || payload.type === "horarios_atualizados") {
+              carregarCardapioBackend({ forcarRender: true });
+            }
+          } catch {}
+        };
+      } catch {}
+    })();
 
   </script>
 
