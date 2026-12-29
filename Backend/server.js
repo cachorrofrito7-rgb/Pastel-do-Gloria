@@ -1016,17 +1016,21 @@ app.delete('/api/admin/fluxo-caixa/:id', requireAdmin, async (req, res) => {
       return res.status(400).json({ error: 'ID inválido.' });
     }
 
-    const existente=(await listarFluxoCaixaBanco()).find(item=>item.id===id);
-    if (!existente) return res.status(404).json({error:'Lançamento não encontrado.'});
-    if (existente.origem !== 'manual') return res.status(403).json({error:'Lançamentos automáticos não podem ser excluídos.'});
-    state.fluxoCaixa = (state.fluxoCaixa || []).filter((item) => item.id !== id);
-    saveDbLocal(state);
+    const existente = (await listarFluxoCaixaBanco()).find((item) => String(item.id) === id);
+    if (!existente) return res.status(404).json({ error: 'Lançamento não encontrado.' });
+
+    state.fluxoCaixa = (state.fluxoCaixa || []).filter((item) => String(item.id) !== id);
+    if (existente.origem === 'vitrine' || id.startsWith('vitrine-')) {
+      const pedidoId = id.replace(/^vitrine-/, '');
+      state.pedidos = (state.pedidos || []).filter((p) => String(p.id) !== pedidoId);
+    }
+    await saveDb(state);
 
     if (pool) {
       await pool.query('DELETE FROM fluxo_caixa WHERE id = $1', [id]);
     }
 
-    return res.json({ ok: true });
+    return res.json({ ok: true, id, origem: existente.origem || 'manual' });
   } catch (err) {
     console.error('Erro DELETE /api/admin/fluxo-caixa/:id:', err.message);
     return res.status(500).json({ error: 'Erro ao excluir lançamento no banco.' });
