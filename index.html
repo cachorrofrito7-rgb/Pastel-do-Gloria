@@ -1574,12 +1574,45 @@
       const idPedido = `PED-${agora.getFullYear()}${String(agora.getMonth() + 1).padStart(2, "0")}${String(agora.getDate()).padStart(2, "0")}-${String(agora.getTime()).slice(-5)}`;
 
       let msg = `Olá, gostaria de fazer um pedido:\n\n*Pedido Cardápio Digital* - _${LOJA.nome.toUpperCase()}_\n---------------------------------------\n\n`;
-      const itensResumo = pedidoItens.map((item, idx) => {
+      const itensResumo = [];
+      pedidoItens.forEach((item, idx) => {
         msg += `*${idx + 1}. ${item.qtd}x ${item.nome} (${item.tamanho}) - ${formatarMoeda(item.precoItem)}*\n`;
-        (item.adicionais || []).forEach(ad => { msg += `   + ${ad.qtd}x ${ad.nome} - ${formatarMoeda(ad.total)}\n`; });
+        const extrasLista = item.adicionais || [];
+        extrasLista.forEach(ad => { msg += `   + ${ad.qtd}x ${ad.nome} - ${formatarMoeda(ad.total)}\n`; });
         if (item.obsItem) msg += `   📝 Obs: ${item.obsItem}\n`;
         msg += `\n`;
-        return { id: item.id, montagem: `${item.qtd}x ${item.nome} (${item.tamanho})`, nome: item.nome, tamanho: item.tamanho, qtd: item.qtd, precoUnitario: item.precoUnitario, precoItem: item.precoItem, obsItem: item.obsItem, total: item.total, subItens: item.adicionais || [] };
+
+        const extrasTexto = extrasLista.map(ad => `${ad.qtd}x ${ad.nome}`).join(", ");
+        itensResumo.push({
+          id: item.id,
+          montagem: `${item.qtd}x ${item.nome} (${item.tamanho})${extrasTexto ? ` + ${extrasTexto}` : ""}`,
+          nome: item.nome,
+          tamanho: item.tamanho,
+          qtd: item.qtd,
+          precoUnitario: item.precoUnitario,
+          precoItem: item.precoItem,
+          obsItem: item.obsItem,
+          total: item.total,
+          adicionais: extrasLista,
+          subItens: extrasLista
+        });
+
+        extrasLista.forEach(ad => {
+          const ehBebida = String(ad.id || "").startsWith("beb-") || /coca|fruki|guaran|cerveja|budweiser|heineken|[áa]gua|refri|lata|2l/i.test(String(ad.nome || ""));
+          itensResumo.push({
+            id: ad.id,
+            tipo: ehBebida ? "bebida" : "adicional",
+            montagem: `  + ${ad.qtd}x ${ad.nome}`,
+            nome: ad.nome,
+            tamanho: ehBebida ? "BEBIDA" : "EXTRA",
+            qtd: ad.qtd,
+            precoUnitario: ad.qtd ? Number((Number(ad.total || 0) / Number(ad.qtd)).toFixed(2)) : Number(ad.total || 0),
+            precoItem: Number(ad.total || 0),
+            obsItem: "",
+            total: Number(ad.total || 0),
+            subItens: []
+          });
+        });
       });
       if (obs) msg += `- Obs: *${obs}*\n\n`;
       msg += `*Subtotal:* ${formatarMoeda(subtotal)}\n`;
@@ -1611,6 +1644,7 @@
             taxaEntrega: taxa,
             total: totalGeral,
             itens: itensResumo,
+            itensOriginais: pedidoItens,
             imprimirComanda: true,
             registrarFluxoCaixa: true,
             criadoEm: agora.toISOString()
