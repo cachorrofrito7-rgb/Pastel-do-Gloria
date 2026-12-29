@@ -477,9 +477,9 @@
         1: null,
         2: { abre: 18 * 60, fecha: 23 * 60 },
         3: { abre: 18 * 60, fecha: 23 * 60 },
-        4: { abre: 18 * 60, fecha: 23 * 60 },
+        4: { abre: 18 * 60, fecha: 23 * 60 + 15 },
         5: { abre: 18 * 60, fecha: 23 * 60 },
-        6: { abre: 18 * 60, fecha: 23 * 60 }
+        6: { abre: 18 * 60, fecha: 23 * 60 + 20 }
       }
     };
 
@@ -673,9 +673,9 @@
       document.getElementById("frete-resultado").textContent = "";
       localStorage.removeItem(STORAGE_PEDIDO_KEY);
       try {
-        localStorage.setItem("pg_pedido_sync", JSON.stringify({ id: idPedido, total: totalGeral, ts: Date.now() }));
+        localStorage.setItem("pg_pedido_sync", JSON.stringify({ ts: Date.now(), limpou: true }));
         const bcPed = new BroadcastChannel("pastel_gloria_sync");
-        bcPed.postMessage({ type: "novo_pedido", pedidoId: idPedido, total: totalGeral, imprimirComanda: true });
+        bcPed.postMessage({ type: "carrinho_limpo" });
       } catch {}
       renderizarMenu();
     }
@@ -1351,6 +1351,23 @@
       atualizarTotal();
     }
 
+    function extrairNumeroEndereco(texto = "") {
+      const m = String(texto).match(/\b\d+[A-Za-z0-9/-]*\b/);
+      return m ? m[0] : "";
+    }
+
+    function garantirNumeroNoEndereco(enderecoFinal, enderecoOriginal) {
+      const base = String(enderecoFinal || "").trim();
+      const numOriginal = extrairNumeroEndereco(enderecoOriginal);
+      if (!numOriginal) return base;
+      if (extrairNumeroEndereco(base)) return base;
+      if (base.includes(",")) {
+        const [rua, ...resto] = base.split(",");
+        return `${rua.trim()}, ${numOriginal}, ${resto.join(",").trim()}`;
+      }
+      return `${base}, ${numOriginal}`;
+    }
+
     let sequenciaFrete = 0;
     async function enviarCalculoEntrega(payload, enderecoRotulo) {
       const statusEl = document.getElementById("frete-resultado");
@@ -1384,7 +1401,7 @@
           coords: data.lat != null && data.lon != null ? { lat: data.lat, lon: data.lon } : null
         };
         if (payload.lat != null && data.endereco) {
-          document.getElementById("cliente-endereco").value = data.endereco;
+          document.getElementById("cliente-endereco").value = garantirNumeroNoEndereco(data.endereco, enderecoRotulo);
         } else if (payload.lat != null && !document.getElementById("cliente-endereco").value.trim()) {
           document.getElementById("cliente-endereco").value = `${payload.lat.toFixed(6)}, ${payload.lon.toFixed(6)}`;
         }
