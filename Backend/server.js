@@ -134,8 +134,8 @@ const DEFAULT_DB = {
     tarifaKm: Object.fromEntries(Array.from({length: 30}, (_, i) => [String(i + 1), 7])),
     impressora: {
       autoImprimirNovoPedido: false,
-      larguraPapel: '80mm','58mm'
-      copias: 2,
+      larguraPapel: '80mm','58mm',
+      copias: 1,
       mostrarObservacoes: true
     }
   },
