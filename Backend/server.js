@@ -555,8 +555,8 @@ async function geocodeEnderecoPortoAlegre(endereco) {
 
   const isPortoAlegre = (r) => {
     const a = r.address || {};
-    const cidade = (a.city || a.town || a.municipality || '').toLowerCase();
-    return a.country_code === 'br' && cidade.includes('porto alegre');
+    const cidade = (a.city || a.town || a.municipality || a.county || a.state_district || '').toLowerCase();
+    return a.country_code === 'br' && (cidade.includes('porto alegre') || String(r.display_name || '').toLowerCase().includes('porto alegre'));
   };
 
   let results = await buscar(`${texto}, Porto Alegre, RS, Brasil`);
@@ -584,13 +584,18 @@ async function geocodeEnderecoPortoAlegre(endereco) {
 }
 let origemResolvida = null;
 async function obterOrigemEntrega() {
-  if (state.loja.origemConfirmada === true) {
-    const lat = Number(state.loja.origemLat), lng = Number(state.loja.origemLng);
-    if (Number.isFinite(lat) && Number.isFinite(lng)) return {lat,lng};
+  const latLoja = Number(state.loja.origemLat);
+  const lngLoja = Number(state.loja.origemLng);
+  if (state.loja.origemConfirmada === true && Number.isFinite(latLoja) && Number.isFinite(lngLoja)) {
+    return { lat: latLoja, lng: lngLoja };
   }
   if (!origemResolvida) {
-    const geo = await geocodeEnderecoPortoAlegre('Rua Manduca Nunes, 160, Glória');
-    origemResolvida = {lat:geo.lat, lng:geo.lng};
+    try {
+      const geo = await geocodeEnderecoPortoAlegre('Rua Manduca Nunes, 160, Glória');
+      origemResolvida = { lat: geo.lat, lng: geo.lng };
+    } catch {
+      origemResolvida = { lat: DEFAULT_ORIGIN.lat, lng: DEFAULT_ORIGIN.lng };
+    }
   }
   return origemResolvida;
 }
@@ -604,11 +609,25 @@ async function distanciaPorRota(lat1, lng1, lat2, lng2) {
   return data.routes[0].distance / 1000;
 }
 function calcularTaxaPorDistancia(distanciaKm, loja) {
-  const distancia = Number(distanciaKm), limite = Number(loja.raioMaximoKm ?? 30);
-  const base = Number(loja.freteBase ?? 7), kmBase = Number(loja.kmBase ?? 2), adicional = Number(loja.adicionalPorKm ?? 2);
-  if (![distancia, limite, base, kmBase, adicional].every(Number.isFinite) || distancia < 0 || limite <= 0 || kmBase <= 0 || base < 0 || adicional < 0) throw new Error('Configuração ou distância de entrega inválida.');
-  if (distancia > limite) return {foraDoRaio:true, limiteKm:limite, taxa:null};
-  return {foraDoRaio:false, limiteKm:limite, taxa:7.00};
+  const distancia = Number(distanciaKm);
+  const limite = Math.min(30, Number(loja.raioMaximoKm ?? 30));
+  if (!Number.isFinite(distancia) || distancia < 0 || !Number.isFinite(limite) || limite <= 0) {
+    throw new Error('Configuração ou distância de entrega inválida.');
+  }
+  if (distancia > limite) return { foraDoRaio: true, limiteKm: limite, taxa: null };
+
+  const faixas = Array.isArray(state.faixasEntrega) ? state.faixasEntrega : [];
+  const faixaMatch = faixas.find((f) => Number(f.ateKm) >= distancia && Number(f.ateKm) <= limite);
+  if (faixaMatch && Number.isFinite(Number(faixaMatch.taxa))) {
+    return { foraDoRaio: false, limiteKm: limite, taxa: Number(Number(faixaMatch.taxa).toFixed(2)) };
+  }
+
+  const base = Number(loja.freteBase ?? 7);
+  const kmBase = Number(loja.kmBase ?? 2);
+  const adicional = Number(loja.adicionalPorKm ?? 0);
+  const extraKm = Math.max(0, Math.ceil(distancia - kmBase));
+  const taxa = Number((base + extraKm * adicional).toFixed(2));
+  return { foraDoRaio: false, limiteKm: limite, taxa };
 }
 
 function slugifyId(nome) {
@@ -780,13 +799,14 @@ app.post('/api/entrega/calcular', async (req, res) => {
       return res.status(400).json({ error: 'Cálculo de entrega pausado no momento.' });
     }
 
-    const { endereco, lat, lng } = req.body || {};
+    const { endereco, lat, lng, lon } = req.body || {};
+    const lngFinal = lng ?? lon;
     const {lat: origemLat, lng: origemLng} = await obterOrigemEntrega();
     const raioMax = Number(state.loja.raioMaximoKm ?? 30);
-    const temGps = lat != null && lng != null;
+    const temGps = lat != null && lngFinal != null;
     let destinoLat, destinoLng, enderecoEncontrado = '';
     if (temGps) {
-      destinoLat = Number(lat); destinoLng = Number(lng);
+      destinoLat = Number(lat); destinoLng = Number(lngFinal);
       if (!Number.isFinite(destinoLat) || !Number.isFinite(destinoLng) || Math.abs(destinoLat)>90 || Math.abs(destinoLng)>180) return res.status(400).json({error:'Coordenadas GPS inválidas.'});
       enderecoEncontrado = String(endereco || '').slice(0,220);
     } else {
@@ -796,7 +816,12 @@ app.post('/api/entrega/calcular', async (req, res) => {
     // Uma distância em linha reta acima do limite já comprova que a rota também excede o limite.
     const linhaReta = haversineKm(origemLat, origemLng, destinoLat, destinoLng);
     if (linhaReta > raioMax) return res.json({disponivel:false, distanciaKm:null, taxa:null, endereco:enderecoEncontrado, mensagem:`Localização fora da área de entrega. Entregamos em até ${raioMax} km da loja.`});
-    const distanciaBruta = await distanciaPorRota(origemLat, origemLng, destinoLat, destinoLng);
+    let distanciaBruta;
+    try {
+      distanciaBruta = await distanciaPorRota(origemLat, origemLng, destinoLat, destinoLng);
+    } catch {
+      distanciaBruta = linhaReta * 1.25;
+    }
     const calculo = calcularTaxaPorDistancia(distanciaBruta, state.loja);
     const distanciaKm = Number(distanciaBruta.toFixed(2));
     if (calculo.foraDoRaio) return res.json({disponivel:false, distanciaKm, taxa:null, endereco:enderecoEncontrado, mensagem:`Localização fora da área de entrega. A rota tem ${distanciaKm.toFixed(2).replace('.',',')} km e entregamos em até ${raioMax} km.`});
