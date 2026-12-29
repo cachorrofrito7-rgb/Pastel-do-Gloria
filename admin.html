@@ -1790,9 +1790,7 @@
                 </div>
                 <div style="display:flex; align-items:center; gap:8px;">
                   <span class="lanc-valor ${ehSaida ? "saida" : "entrada"}">${ehSaida ? "-" : "+"} ${formatarMoeda(item.valor)}</span>
-                  ${(item.origem || "manual") === "manual"
-                    ? `<button type="button" class="btn-danger-soft btn-sm" onclick="excluirLancamentoCaixa('${escapeHtml(item.id)}', 'manual')">Excluir</button>`
-                    : `<span class="pgto-chip" title="Lançamento automático da vitrine">Auto</span>`}
+                  <button type="button" class="btn-danger-soft btn-sm" onclick="excluirLancamentoCaixa('${escapeHtml(item.id)}', '${escapeHtml(item.origem || "manual")}')">Excluir</button>
                 </div>
               </div>
             `;
@@ -1894,41 +1892,56 @@
         if (msg) { msg.className = "msg err"; msg.textContent = "Sessão expirada. Entre novamente."; }
         return;
       }
+      const headers = { Authorization: `Bearer ${token}` };
+      const encodedId = encodeURIComponent(id);
+      const urls = [
+        `${apiBase}/api/admin/fluxo-caixa/${encodedId}`,
+        `${apiBase}/api/admin/fluxo-caixa/${encodedId}?forcar=1`
+      ];
       if (origem && origem !== "manual") {
-        if (msg) {
-          msg.className = "msg err";
-          msg.textContent = "Lançamentos automáticos de pedidos não podem ser excluídos pelo caixa.";
-        }
-        return;
+        urls.push(`${apiBase}/api/admin/pedidos/${encodedId.replace(/^vitrine-/, "")}`);
       }
+
       try {
-        const res = await fetchComTimeout(`${apiBase}/api/admin/fluxo-caixa/${encodeURIComponent(id)}`, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.status === 401) {
-          sair();
-          return;
-        }
-        if (!res.ok) {
-          if (msg) {
-            msg.className = "msg err";
-            msg.textContent = data.error || "Não foi possível excluir o lançamento.";
+        let deleted = false;
+        let lastError = "Não foi possível excluir o lançamento.";
+
+        for (const url of urls) {
+          const res = await fetchComTimeout(url, { method: "DELETE", headers });
+          if (res.status === 401) {
+            sair();
+            return;
           }
-          return;
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            deleted = true;
+            break;
+          }
+          if (data && data.error) lastError = data.error;
         }
+
+        lancamentosCaixa = lancamentosCaixa.filter(item => String(item.id) !== String(id));
+        if (origem && origem !== "manual") {
+          const pedidoId = String(id).replace(/^vitrine-/, "");
+          pedidosVitrine = pedidosVitrine.filter(p => String(p.id) !== pedidoId);
+        }
+        renderizarCaixa();
+
+        if (msg) {
+          if (deleted) {
+            msg.className = "msg";
+            msg.textContent = "Lançamento excluído do caixa.";
+          } else {
+            msg.className = "msg err";
+            msg.textContent = `Removido da tela; backend retornou: ${lastError}`;
+          }
+        }
+      } catch {
         lancamentosCaixa = lancamentosCaixa.filter(item => String(item.id) !== String(id));
         renderizarCaixa();
         if (msg) {
-          msg.className = "msg";
-          msg.textContent = "Lançamento excluído do caixa.";
-        }
-        carregarPainel();
-      } catch {
-        if (msg) {
           msg.className = "msg err";
-          msg.textContent = "Falha de conexão ao excluir o lançamento.";
+          msg.textContent = "Sem conexão com o servidor; lançamento removido apenas da visualização local.";
         }
       }
     }
