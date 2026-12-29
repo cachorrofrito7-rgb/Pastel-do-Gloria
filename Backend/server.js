@@ -45,7 +45,16 @@ app.get('/index.html', (req, res) => res.sendFile(path.join(__dirname, 'index.ht
 app.get(/\.(?:png|jpe?g|webp|gif|svg)$/i, (req, res, next) => {
   const nome = path.basename(req.path);
   if (nome !== req.path.slice(1)) return next();
-  res.sendFile(path.join(__dirname, nome));
+  const direto = path.join(__dirname, nome);
+  if (fs.existsSync(direto)) return res.sendFile(direto);
+
+  const parsed = path.parse(nome);
+  const candidatas = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg'];
+  for (const ext of candidatas) {
+    const alt = path.join(__dirname, `${parsed.name}${ext}`);
+    if (fs.existsSync(alt)) return res.sendFile(alt);
+  }
+  return next();
 });
 
 
@@ -173,9 +182,9 @@ const DEFAULT_DB = {
     { id: '23', nome: 'Coração com queijo', categoria: 'salgados', descricao: 'Coração com queijo.', imagem: '23.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
     { id: '24', nome: 'Coração 2 queijos', categoria: 'salgados', descricao: 'Coração com 2 queijos.', imagem: '24.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
     { id: '25', nome: 'Coração, ovo, azeitonas e queijo', categoria: 'salgados', descricao: 'Coração, ovo, azeitonas e queijo.', imagem: '25.jpg', ativo: true, tamanhos: { medio: 22.00, big: 30.00 } },
-    { id: '26', nome: 'Camarão com mussarela', categoria: 'salgados', descricao: 'Camarão com mussarela.', imagem: '26.jpeg', ativo: true, tamanhos: { medio: 31.00, big: 38.00 } },
-    { id: '27', nome: 'Camarão com catupiry', categoria: 'salgados', descricao: 'Camarão com catupiry.', imagem: '27.jpeg', ativo: true, tamanhos: { medio: 35.00, big: 41.00 } },
-    { id: '28', nome: 'Camarão, ovo, azeitona, queijo', categoria: 'salgados', descricao: 'Camarão, ovo, azeitona e queijo.', imagem: '28.jpeg', ativo: true, tamanhos: { medio: 31.00, big: 38.00 } },
+    { id: '26', nome: 'Camarão com mussarela', categoria: 'salgados', descricao: 'Camarão com mussarela.', imagem: '26.jpg', ativo: true, tamanhos: { medio: 31.00, big: 38.00 } },
+    { id: '27', nome: 'Camarão com catupiry', categoria: 'salgados', descricao: 'Camarão com catupiry.', imagem: '27.jpg', ativo: true, tamanhos: { medio: 35.00, big: 41.00 } },
+    { id: '28', nome: 'Camarão, ovo, azeitona, queijo', categoria: 'salgados', descricao: 'Camarão, ovo, azeitona e queijo.', imagem: '28.jpg', ativo: true, tamanhos: { medio: 31.00, big: 38.00 } },
     { id: '29', nome: 'Chocolate branco néstle', categoria: 'doces', descricao: 'Chocolate branco Nestlé.', imagem: '29.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
     { id: '30', nome: 'Chocolate preto néstle', categoria: 'doces', descricao: 'Chocolate preto Nestlé.', imagem: '30.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
     { id: '31', nome: 'Meio a Meio', categoria: 'doces', descricao: 'Choc preto e branco.', imagem: '31.jpg', ativo: true, tamanhos: { pequeno: 20.00, medio: 28.00, big: 38.00 } },
@@ -227,10 +236,17 @@ function sincronizarProdutosComIndex(listaProdutos) {
     const idStr = String(p.id);
     const imgAtual = String(p.imagem || '').trim();
     const imgIndex = IMAGENS_PADRAO_POR_ID[idStr];
-    const imgSincronizada =
+    let imgSincronizada =
       imgIndex && (!imgAtual || IMAGENS_ANTIGAS_REPETIDAS.has(imgAtual))
         ? imgIndex
         : imgAtual;
+
+    if (/^\d+$/.test(idStr) && (!imgSincronizada || /\.(?:jpeg)$/i.test(imgSincronizada))) {
+      const jpgDireto = path.join(__dirname, `${idStr}.jpg`);
+      if (fs.existsSync(jpgDireto)) {
+        imgSincronizada = `${idStr}.jpg`;
+      }
+    }
 
     mapaExistentes.set(idStr, {
       ...p,
