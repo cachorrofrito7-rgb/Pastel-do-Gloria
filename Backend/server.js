@@ -680,7 +680,6 @@ app.post('/api/horarios', requireAdmin, async (req,res) => {
   await saveDb(state);
   res.json({ok:true, horariosFuncionamento:horarios});
 });
-app.get('/api/pedidos', requireAdmin, (req,res) => res.json({pedidos:state.pedidos}));
 app.get('/api/sync', (req, res) => {
   const versao = crypto.createHash('sha256').update(JSON.stringify({
     loja: state.loja, produtos: state.produtos, adicionais: state.adicionais,
@@ -723,7 +722,7 @@ app.post('/api/pedidos', async (req, res) => {
       id: idPedido,
       clienteNome,
       pagamento,
-      taxaEntrega: body.tipoEntrega && String(body.tipoEntrega).toLowerCase().includes('retir') ? 0 : (Number(body.taxaEntrega) > 0 ? Number(body.taxaEntrega) : 7),
+      taxaEntrega: body.tipoEntrega && String(body.tipoEntrega).toLowerCase().includes('retir') ? 0 : (Number.isFinite(Number(body.taxaEntrega)) && Number(body.taxaEntrega) >= 0 ? Number(Number(body.taxaEntrega).toFixed(2)) : 0),
       total: Number(valorTotal.toFixed(2)),
       status: body.status || 'confirmado',
       criadoEm: body.criadoEm || agora.toISOString()
@@ -746,7 +745,7 @@ app.post('/api/pedidos', async (req, res) => {
       timestamp: pedidoSalvo.criadoEm
     });
 
-    return res.status(201).json({ ok: true, pedido: pedidoSalvo });
+    return res.status(201).json({ ok: true, pedido: pedidoSalvo, idLancamentoCaixa: `vitrine-${idPedido}` });
   } catch (err) {
     console.error('Erro em POST /api/pedidos:', err);
     return res.status(500).json({ error: 'Erro ao registrar pedido.' });
