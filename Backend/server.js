@@ -120,7 +120,7 @@ const DEFAULT_DB = {
     nome: 'Pastel do Glória',
     cidade: 'Porto Alegre - RS',
     bairro: 'Glória',
-    whatsapp: '555193300-2005',
+    whatsapp: '5551933002005',
     origemLat: DEFAULT_ORIGIN.lat,
     origemLng: DEFAULT_ORIGIN.lng,
     raioMaximoKm: 30,
