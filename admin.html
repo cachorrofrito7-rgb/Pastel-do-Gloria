@@ -5,32 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Painel da Loja | Pastel do Glória</title>
   <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#d6361c">
+  <meta name="theme-color" content="#EA1D2C">
   <style>
     :root {
-      --primary: #d6361c;
-      --primary-hover: #b82912;
-      --primary-soft: rgba(214, 54, 28, 0.09);
-      --accent: #f59e0b;
-      --accent-soft: #fef3c7;
-      --bg: #f6f4ef;
-      --surface: #ffffff;
-      --surface-subtle: #fcfbf8;
-      --surface-muted: #f3f0ea;
-      --text: #18181b;
-      --text-secondary: #52525b;
-      --muted: #71717a;
-      --border: #e7e2d8;
-      --border-strong: #d4cdc0;
-      --ok: #15803d;
-      --ok-bg: #dcfce7;
-      --off: #b91c1c;
-      --off-bg: #fee2e2;
-      --radius-lg: 16px;
-      --radius-md: 12px;
-      --radius-sm: 9px;
-      --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px -12px rgba(24, 24, 27, 0.08);
-      --shadow-float: 0 10px 25px -12px rgba(214, 54, 28, 0.35);
+      --primary: #EA1D2C;
+      --primary-hover: #C81422;
+      --primary-soft: rgba(234, 29, 44, 0.09);
+      --accent: #F59E0B;
+      --accent-soft: #FEF3C7;
+      --bg: #F5F3F4;
+      --surface: #FFFFFF;
+      --surface-subtle: #FAFAFA;
+      --surface-muted: #F2F2F2;
+      --text: #3E3C3C;
+      --text-secondary: #5C5959;
+      --muted: #717171;
+      --border: #E6E3E4;
+      --border-strong: #D4CFD0;
+      --ok: #1E8E5A;
+      --ok-bg: #E7F6EE;
+      --off: #C81422;
+      --off-bg: #FDECEE;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 8px;
+      --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05), 0 6px 18px -10px rgba(0, 0, 0, 0.08);
+      --shadow-float: 0 8px 20px -10px rgba(234, 29, 44, 0.4);
     }
 
     *, *::before, *::after {
@@ -41,7 +41,7 @@
     }
 
     body {
-      background: radial-gradient(circle at top right, #fff7ed 0%, var(--bg) 48%, #f1ede4 100%);
+      background: var(--bg);
       color: var(--text);
       padding: 14px 12px 72px;
       overflow-x: hidden;
@@ -150,11 +150,11 @@
 
     .btn-sm { padding: 7px 12px; font-size: 12px; min-height: 35px; border-radius: 8px; }
     .btn-primary {
-      background: linear-gradient(135deg, var(--primary) 0%, #e0482f 100%);
+      background: var(--primary);
       color: #fff;
       box-shadow: var(--shadow-float);
     }
-    .btn-primary:hover { background: linear-gradient(135deg, var(--primary-hover) 0%, var(--primary) 100%); }
+    .btn-primary:hover { background: var(--primary-hover); }
 
     .btn-save { background: var(--text); color: #fff; }
     .btn-save:hover { background: #27272a; }
@@ -203,7 +203,7 @@
       align-items: center;
       gap: 12px;
       flex-wrap: wrap;
-      background: linear-gradient(135deg, #ffffff 0%, #fffaf2 100%);
+      background: #FFFFFF; border-top: 4px solid var(--primary);
     }
     .top-bar > div { flex: 1 1 240px; min-width: 0; }
 
@@ -390,7 +390,7 @@
       background-color: #fff; transition: 0.2s; border-radius: 50%;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
     }
-    input:checked + .slider { background-color: #16a34a; }
+    input:checked + .slider { background-color: var(--ok); }
     input:checked + .slider:before { transform: translateX(20px); }
 
     .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -785,9 +785,9 @@
         <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('entrega')">
           <span class="cat-toggle-esq">
             <span class="cat-seta" id="seta-entrega">▶</span>
-            <span>🛵 Entrega por Distância (até 10 km)</span>
+            <span>🛵 Entrega por Distância (até 30 km)</span>
           </span>
-          <span class="cat-contador badge-ok" id="badge-entrega">Ativa • até 10 km</span>
+          <span class="cat-contador badge-ok" id="badge-entrega">Ativa • até 30 km</span>
         </button>
         <div class="cat-conteudo">
           <label class="switch-wrap" style="margin-bottom: 10px;">
@@ -802,22 +802,32 @@
           <input type="text" id="tempo-entrega-input" placeholder="Ex: de 45 minutos a 70 minutos">
 
           <label>Valores por distância (em R$)</label>
-          <div class="km-grid">
-            <div><label for="km-1">Até 1 km</label><input type="number" step="0.5" min="0" id="km-1"></div>
-            <div><label for="km-2">Até 2 km</label><input type="number" step="0.5" min="0" id="km-2"></div>
-            <div><label for="km-3">Até 3 km</label><input type="number" step="0.5" min="0" id="km-3"></div>
-            <div><label for="km-4">Até 4 km</label><input type="number" step="0.5" min="0" id="km-4"></div>
-            <div><label for="km-5">Até 5 km</label><input type="number" step="0.5" min="0" id="km-5"></div>
-            <div><label for="km-6">Até 6 km</label><input type="number" step="0.5" min="0" id="km-6"></div>
-            <div><label for="km-7">Até 7 km</label><input type="number" step="0.5" min="0" id="km-7"></div>
-            <div><label for="km-8">Até 8 km</label><input type="number" step="0.5" min="0" id="km-8"></div>
-            <div><label for="km-9">Até 9 km</label><input type="number" step="0.5" min="0" id="km-9"></div>
-            <div><label for="km-10">Até 10 km</label><input type="number" step="0.5" min="0" id="km-10"></div>
-          </div>
+          <p class="subtexto" style="margin-bottom:8px;">Até 2 km a taxa é fixa em R$ 7,00. Após 2 km, é somado R$ 2,00 por km adicional até 30 km.</p>
+          <div class="km-grid" id="km-grid-30"></div>
           <div style="margin-top: 14px;">
             <button type="button" class="btn-save" onclick="salvarEntrega()">Salvar Regras de Entrega</button>
           </div>
           <div id="msg-entrega" class="msg"></div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-horarios">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('horarios')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-horarios">▶</span>
+            <span>🕒 Horários de Funcionamento</span>
+          </span>
+          <span class="cat-contador badge-ok" id="badge-horarios">Configurar</span>
+        </button>
+        <div class="cat-conteudo">
+          <p class="subtexto" style="margin-bottom: 12px;">
+            Defina em quais dias e horários a loja fica aberta para receber pedidos.
+          </p>
+          <div id="grid-horarios-dias"></div>
+          <div style="margin-top: 14px;">
+            <button type="button" class="btn-save" onclick="salvarHorarios()">Salvar Horários</button>
+          </div>
+          <div id="msg-horarios" class="msg"></div>
         </div>
       </div>
 
@@ -974,6 +984,7 @@
       conta: false,
       impressora: false,
       entrega: false,
+      horarios: false,
       adicionais: false,
       novoItem: false
     };
@@ -983,6 +994,7 @@
       conta: "bloco-conta",
       impressora: "bloco-impressora",
       entrega: "bloco-entrega",
+      horarios: "bloco-horarios",
       adicionais: "bloco-adicionais",
       novoItem: "bloco-novo-item"
     };
@@ -1365,7 +1377,7 @@
       const ativa = document.getElementById("entrega-ativa")?.checked !== false;
       const badge = document.getElementById("badge-entrega");
       if (badge) {
-        badge.textContent = ativa ? "Ativa • até 10 km" : "Pausada • até 10 km";
+        badge.textContent = ativa ? "Ativa • até 30 km" : "Pausada • até 30 km";
         badge.classList.toggle("badge-ok", ativa);
       }
     }
@@ -1975,7 +1987,25 @@
       return res;
     }
 
+    const RAIO_MAX_KM = 30;
+
+    function calcularTaxaPadrao30Km(km) {
+      const n = Number(km);
+      if (!Number.isFinite(n) || n <= 2) return 7;
+      return Number((7 + (Math.ceil(n) - 2) * 2).toFixed(2));
+    }
+
+    function renderizarInputsKm30() {
+      const grid = document.getElementById("km-grid-30") || document.querySelector(".km-grid");
+      if (!grid) return;
+      grid.innerHTML = Array.from({ length: RAIO_MAX_KM }, (_, i) => {
+        const km = i + 1;
+        return `<div><label for="km-${km}">Até ${km} km</label><input type="number" step="0.5" min="0" id="km-${km}"></div>`;
+      }).join("");
+    }
+
     function preencherTarifas(data) {
+      renderizarInputsKm30();
       const loja = data.loja || {};
       const tarifaKm = loja.tarifaKm || {};
       const faixas = Array.isArray(data.faixasEntrega) ? data.faixasEntrega : [];
@@ -1983,15 +2013,100 @@
       document.getElementById("entrega-ativa").checked = loja.entregaAtiva !== false;
       document.getElementById("tempo-entrega-input").value = loja.tempoEntrega || "";
 
-      for (let km = 1; km <= 10; km++) {
+      for (let km = 1; km <= RAIO_MAX_KM; km++) {
         let valor = tarifaKm[String(km)];
         if (valor === undefined && faixas.length) {
-          const faixa = faixas.find(f => Number(f.ateKm) >= km) || faixas[faixas.length - 1];
-          valor = faixa ? faixa.taxa : 0;
+          const faixa = faixas.find(f => Number(f.ateKm) >= km);
+          valor = faixa ? faixa.taxa : undefined;
         }
-        document.getElementById(`km-${km}`).value = valor ?? 0;
+        if (valor === undefined || valor === null || valor === "") {
+          valor = calcularTaxaPadrao30Km(km);
+        }
+        const el = document.getElementById(`km-${km}`);
+        if (el) el.value = Number(valor);
       }
       atualizarBadgeEntrega();
+    }
+
+    const DIAS_SEMANA = [
+      ["seg", "Segunda-feira"],
+      ["ter", "Terça-feira"],
+      ["qua", "Quarta-feira"],
+      ["qui", "Quinta-feira"],
+      ["sex", "Sexta-feira"],
+      ["sab", "Sábado"],
+      ["dom", "Domingo"]
+    ];
+    let pausasHorarios = [];
+
+    function renderizarHorarios(horarios = {}) {
+      const dias = horarios.dias || {};
+      pausasHorarios = Array.isArray(horarios.pausas) ? horarios.pausas : [];
+      const box = document.getElementById("grid-horarios-dias");
+      if (!box) return;
+
+      box.innerHTML = DIAS_SEMANA.map(([key, label]) => {
+        const cfg = dias[key] || { aberto: true, abre: "18:00", fecha: "23:30" };
+        return `
+          <div class="hf-dia-item" style="cursor:default; flex-wrap:wrap;">
+            <strong class="hf-dia-nome" style="min-width:125px;">${label}</strong>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <label class="switch-wrap" style="margin:0;">
+                <input type="checkbox" id="hor-aberto-${key}" ${cfg.aberto !== false ? "checked" : ""}>
+                <span>Aberto</span>
+              </label>
+              <input type="time" id="hor-abre-${key}" value="${escapeHtml(cfg.abre || "18:00")}" style="width:auto;">
+              <span>às</span>
+              <input type="time" id="hor-fecha-${key}" value="${escapeHtml(cfg.fecha || "23:30")}" style="width:auto;">
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const badge = document.getElementById("badge-horarios");
+      if (badge) {
+        const abertos = DIAS_SEMANA.filter(([key]) => (dias[key] ? dias[key].aberto !== false : true)).length;
+        badge.textContent = `${abertos}/7 dias abertos`;
+      }
+    }
+
+    async function carregarHorarios() {
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/horarios`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
+        renderizarHorarios(data);
+      } catch {}
+    }
+
+    async function salvarHorarios() {
+      const msg = document.getElementById("msg-horarios");
+      const dias = {};
+      for (const [key] of DIAS_SEMANA) {
+        dias[key] = {
+          aberto: Boolean(document.getElementById(`hor-aberto-${key}`)?.checked),
+          abre: document.getElementById(`hor-abre-${key}`)?.value || "18:00",
+          fecha: document.getElementById(`hor-fecha-${key}`)?.value || "23:30"
+        };
+      }
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/horarios`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ horariosFuncionamento: { dias, pausas: pausasHorarios } })
+        });
+        if (msg) {
+          msg.className = res.ok ? "msg" : "msg err";
+          msg.textContent = res.ok ? "Horários de funcionamento salvos!" : "Erro ao salvar horários.";
+        }
+        if (res.ok) renderizarHorarios({ dias, pausas: pausasHorarios });
+      } catch {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Falha de conexão ao salvar horários.";
+        }
+      }
     }
 
     function normalizarListaAdicionais(data) {
@@ -2161,6 +2276,7 @@
 
         preencherConfigImpressora(data.loja || {});
         preencherTarifas(data);
+        carregarHorarios();
         adicionaisCarregados = normalizarListaAdicionais(data);
         renderizarAdicionais();
 
@@ -2434,8 +2550,10 @@
       const msg = document.getElementById("msg-entrega");
       const tarifaKm = {};
       const faixasEntrega = [];
-      for (let km = 1; km <= 10; km++) {
-        const taxa = Number(document.getElementById(`km-${km}`).value);
+      for (let km = 1; km <= RAIO_MAX_KM; km++) {
+        const el = document.getElementById(`km-${km}`);
+        const raw = el ? Number(el.value) : NaN;
+        const taxa = Number.isFinite(raw) && raw >= 0 ? Number(raw.toFixed(2)) : calcularTaxaPadrao30Km(km);
         tarifaKm[String(km)] = taxa;
         faixasEntrega.push({ ateKm: km, taxa });
       }
@@ -2447,13 +2565,16 @@
           body: JSON.stringify({
             entregaAtiva: document.getElementById("entrega-ativa").checked,
             tempoEntrega: document.getElementById("tempo-entrega-input").value.trim(),
-            raioMaximoKm: 10,
+            raioMaximoKm: RAIO_MAX_KM,
+            freteBase: 7,
+            kmBase: 2,
+            adicionalPorKm: 2,
             tarifaKm,
             faixasEntrega
           })
         });
         msg.className = res.ok ? "msg" : "msg err";
-        msg.textContent = res.ok ? "Entrega até 10 km salva e atualizada!" : "Erro ao salvar.";
+        msg.textContent = res.ok ? "Entrega até 30 km salva e atualizada!" : "Erro ao salvar.";
         if (res.ok) carregarPainel();
       } catch {
         msg.className = "msg err";
