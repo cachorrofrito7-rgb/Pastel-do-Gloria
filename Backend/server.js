@@ -733,11 +733,18 @@ app.post('/api/pedidos', async (req, res) => {
     state.pedidos.unshift(pedidoSalvo);
     await saveDb(state);
 
+    const extrasResumo = Array.isArray(body.itensOriginais)
+      ? body.itensOriginais
+          .flatMap((it) => Array.isArray(it.adicionais) ? it.adicionais : [])
+          .map((ad) => `${ad.qtd || 1}x ${ad.nome}`)
+      : [];
+    const sufixoExtras = extrasResumo.length ? ` (${extrasResumo.slice(0, 4).join(', ')})` : '';
+
     await upsertLancamentoCaixa({
       id: `vitrine-${idPedido}`,
       tipo: 'entrada',
       valor: Number(valorTotal.toFixed(2)),
-      descricao: `Pedido #${idPedido} • ${clienteNome}`,
+      descricao: `Pedido #${idPedido} • ${clienteNome}${sufixoExtras}`.slice(0, 140),
       categoria: 'Pedido Vitrine',
       pagamento,
       dataHoraLocal: body.dataHoraLocal || agora.toISOString(),
