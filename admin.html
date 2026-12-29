@@ -513,6 +513,53 @@
     .hf-pausa-form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
     .hf-pausa-list-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
     .hf-btn-remover { background: none; border: none; color: var(--off); font-weight: 700; cursor: pointer; font-size: 12px; min-height: auto; padding: 4px 6px; }
+    .btn-danger-soft {
+      background: var(--off-bg);
+      color: var(--primary);
+      border-color: #f8c7cc;
+    }
+    .btn-danger-soft:hover {
+      background: #fbd5d9;
+      border-color: #f29ca5;
+    }
+    .ifood-topbar {
+      background: linear-gradient(135deg, #EA1D2C 0%, #C81422 100%);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 24px -12px rgba(234, 29, 44, 0.55);
+    }
+    .ifood-topbar .eyebrow {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+    }
+    .ifood-topbar h1, .ifood-topbar .subtexto { color: #fff; }
+    .ifood-topbar .btn-logout {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+    .ifood-topbar .btn-logout:hover {
+      background: rgba(255, 255, 255, 0.26);
+    }
+    .cat-toggle-btn {
+      border-radius: var(--radius-lg);
+    }
+    .cat-bloco.aberta .cat-toggle-btn {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      background: #fff5f6;
+      color: var(--primary);
+    }
+    .resumo-box {
+      border-top: 3px solid var(--border-strong);
+      background: #fff;
+    }
+    .resumo-box:first-child { border-top-color: var(--ok); }
+    .resumo-box:nth-child(2) { border-top-color: var(--primary); }
+    .resumo-box:nth-child(3) { border-top-color: var(--accent); }
   </style>
 </head>
 <body>
@@ -557,7 +604,7 @@
     </div>
 
     <div id="painel-screen" style="display: none;">
-      <div class="card top-bar">
+      <div class="card top-bar ifood-topbar">
         <div>
           <div class="eyebrow">Gestão da Loja</div>
           <h1>🥟 Painel • Pastel do Glória</h1>
@@ -1743,7 +1790,9 @@
                 </div>
                 <div style="display:flex; align-items:center; gap:8px;">
                   <span class="lanc-valor ${ehSaida ? "saida" : "entrada"}">${ehSaida ? "-" : "+"} ${formatarMoeda(item.valor)}</span>
-                  <button type="button" class="btn-logout btn-sm" onclick="excluirLancamentoCaixa('${escapeHtml(item.id)}')">Excluir</button>
+                  ${(item.origem || "manual") === "manual"
+                    ? `<button type="button" class="btn-danger-soft btn-sm" onclick="excluirLancamentoCaixa('${escapeHtml(item.id)}', 'manual')">Excluir</button>`
+                    : `<span class="pgto-chip" title="Lançamento automático da vitrine">Auto</span>`}
                 </div>
               </div>
             `;
@@ -1839,14 +1888,49 @@
       }
     }
 
-    async function excluirLancamentoCaixa(id) {
+    async function excluirLancamentoCaixa(id, origem = "") {
+      const msg = document.getElementById("msg-caixa");
+      if (!token) {
+        if (msg) { msg.className = "msg err"; msg.textContent = "Sessão expirada. Entre novamente."; }
+        return;
+      }
+      if (origem && origem !== "manual") {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Lançamentos automáticos de pedidos não podem ser excluídos pelo caixa.";
+        }
+        return;
+      }
       try {
         const res = await fetchComTimeout(`${apiBase}/api/admin/fluxo-caixa/${encodeURIComponent(id)}`, {
           method: "DELETE",
           headers: { Authorization: `Bearer ${token}` }
         });
-        if (res.ok) carregarPainel();
-      } catch {}
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          sair();
+          return;
+        }
+        if (!res.ok) {
+          if (msg) {
+            msg.className = "msg err";
+            msg.textContent = data.error || "Não foi possível excluir o lançamento.";
+          }
+          return;
+        }
+        lancamentosCaixa = lancamentosCaixa.filter(item => String(item.id) !== String(id));
+        renderizarCaixa();
+        if (msg) {
+          msg.className = "msg";
+          msg.textContent = "Lançamento excluído do caixa.";
+        }
+        carregarPainel();
+      } catch {
+        if (msg) {
+          msg.className = "msg err";
+          msg.textContent = "Falha de conexão ao excluir o lançamento.";
+        }
+      }
     }
 
     function normalizarCategoriaPainel(catRaw) {
