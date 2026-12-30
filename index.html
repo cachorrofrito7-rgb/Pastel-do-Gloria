@@ -787,16 +787,23 @@
 
     function criarIconePadrao(emoji) {
       return "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" fill="#fef3c7"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="44">${emoji}</text></svg>`);
-    }
+const API_BASE_URL = (window.API_URL || "https://www.pastel-do-gloria.onrender.com").replace(/\/+$/, "");
 
-    function resolverImagem(arquivoImagem, emojiFallback) {
-      const padrao = criarIconePadrao(emojiFallback);
-      if (!arquivoImagem || !arquivoImagem.trim()) return padrao;
-      const limpo = arquivoImagem.trim();
-      if (limpo.startsWith("http://") || limpo.startsWith("https://") || limpo.startsWith("data:")) return limpo;
-      return limpo.startsWith("/") ? limpo.slice(1) : limpo;
-    }
+function resolverImagem(arquivoImagem, emojiFallback) {
+  const padrao = criarIconePadrao(emojiFallback);
+  if (!arquivoImagem || typeof arquivoImagem !== "string") return padrao;
 
+  const limpo = arquivoImagem.trim();
+  if (!limpo) return padrao;
+
+  if (/^(https?:\/\/|data:|blob:)/i.test(limpo)) return limpo;
+
+  if (limpo.startsWith("/")) {
+    return API_BASE_URL ? `${API_BASE_URL}${limpo}` : limpo;
+  }
+
+  return limpo;
+}
     function aplicarDadosLoja() {
       document.title = `${LOJA.nome} | Cardápio Digital`;
       document.getElementById("loja-badge").textContent = LOJA.badge || `⭐ ${LOJA.nome} • Delivery`;
