@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel da Loja | Pastel do Glória</title>
+  <meta name="theme-color" content="#EA1D2C">
+  <style>
+    :root {
+      --primary: #EA1D2C;
+      --primary-hover: #C81422;
+      --primary-soft: rgba(234, 29, 44, 0.09);
+      --accent: #F59E0B;
+      --accent-soft: #FEF3C7;
+      --bg: #F5F3F4;
+      --surface: #FFFFFF;
+      --surface-subtle: #FAFAFA;
+      --surface-muted: #F2F2F2;
+      --text: #3E3C3C;
+      --text-secondary: #5C5959;
+      --muted: #717171;
+      --border: #E6E3E4;
+      --border-strong: #D4CFD0;
+      --ok: #1E8E5A;
+      --ok-bg: #E7F6EE;
+      --off: #C81422;
+      --off-bg: #FDECEE;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 8px;
+      --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05), 0 6px 18px -10px rgba(0, 0, 0, 0.08);
+      --shadow-float: 0 8px 20px -10px rgba(234, 29, 44, 0.4);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px 12px 72px;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    @media (min-width: 640px) { body { padding: 24px 18px 84px; } }
+
+    .box { max-width: 840px; width: 100%; margin: 0 auto; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-card);
+    }
+    @media (min-width: 640px) { .card { padding: 22px; margin-bottom: 16px; } }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    @media (min-width: 640px) { h1 { font-size: 23px; } }
+
+    h2 {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+
+    .subtexto {
+      display: block;
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      margin: 10px 0 5px;
+      color: var(--text-secondary);
+    }
+
+    input, select, textarea {
+      width: 100%;
+      min-width: 0;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      color: var(--text);
+      background: var(--surface);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    input:hover, select:hover, textarea:hover { border-color: #b8afa0; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    button {
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 10px 15px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      max-width: 100%;
+      touch-action: manipulation;
+      transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    button:active { transform: scale(0.985); }
+    button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--primary-soft); }
+
+    .btn-sm { padding: 7px 12px; font-size: 12px; min-height: 35px; border-radius: 8px; }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: var(--shadow-float);
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-save { background: var(--text); color: #fff; }
+    .btn-save:hover { background: #27272a; }
+
+    .btn-logout {
+      background: var(--surface-muted);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-logout:hover { background: #eae5da; border-color: var(--border-strong); }
+
+    .btn-upload {
+      background: var(--accent-soft);
+      color: #78350f;
+      border-color: #fcd34d;
+    }
+    .btn-upload:hover { background: #fde68a; }
+
+    .auth-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 4px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    .auth-tab {
+      flex: 1;
+      background: transparent;
+      color: var(--text-secondary);
+      min-height: 36px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .auth-tab.ativo {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: #FFFFFF; border-top: 4px solid var(--primary);
+    }
+    .top-bar > div { flex: 1 1 240px; min-width: 0; }
+
+    .km-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+    @media (min-width: 600px) { .km-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+    .busca-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: stretch;
+      margin-bottom: 14px;
+      padding: 10px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .busca-bar input { flex: 1 1 200px; min-width: 0; background: #fff; }
+    .busca-bar select { flex: 0 1 175px; min-width: 145px; background: #fff; }
+    @media (max-width: 520px) {
+      .busca-bar select, .busca-bar button { flex: 1 1 100%; }
+    }
+
+    .cat-header-acoes {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .cat-botoes-acao { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .cat-bloco {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      margin-bottom: 12px;
+      background: var(--surface);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .cat-bloco:hover { border-color: var(--border-strong); }
+    .cat-bloco:last-child { margin-bottom: 0; }
+
+    .cat-toggle-btn {
+      width: 100%;
+      background: linear-gradient(180deg, #ffffff 0%, var(--surface-subtle) 100%);
+      color: var(--text);
+      padding: 14px 16px;
+      border-radius: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 800;
+      min-height: 50px;
+    }
+    .cat-toggle-btn:hover { background: var(--surface-muted); }
+
+    .cat-toggle-esq { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .cat-toggle-esq > span:last-child { overflow-wrap: anywhere; }
+
+    .cat-seta {
+      font-size: 10px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--surface-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.18s ease, background-color 0.16s ease, color 0.16s ease;
+    }
+    .cat-bloco.aberta .cat-seta {
+      transform: rotate(90deg);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .cat-contador {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .cat-contador.badge-ok {
+      background: var(--ok-bg);
+      border-color: #bbf7d0;
+      color: var(--ok);
+    }
+    .cat-contador.badge-accent {
+      background: var(--accent-soft);
+      border-color: #fde68a;
+      color: #92400e;
+    }
+
+    .cat-conteudo {
+      display: none;
+      padding: 14px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    @media (min-width: 640px) { .cat-conteudo { padding: 18px; } }
+    .cat-bloco.aberta .cat-conteudo { display: block; }
+
+    .item-row {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 12px;
+      background: var(--surface-subtle);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .item-row:hover { border-color: var(--border-strong); background: #fff; }
+    .item-row:last-child { margin-bottom: 0; }
+
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      margin-bottom: 6px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .item-top > strong {
+      flex: 1 1 180px;
+      min-width: 0;
+      font-size: 14px;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .foto-upload-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .foto-preview {
+      width: 62px;
+      height: 62px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--border-strong);
+      background: var(--accent-soft);
+      flex-shrink: 0;
+    }
+    .foto-acoes { display: flex; flex-direction: column; gap: 7px; flex: 1 1 180px; min-width: 0; }
+
+    .switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; margin: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background-color: #d4d4d8; transition: 0.2s; border-radius: 999px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px;
+      background-color: #fff; transition: 0.2s; border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+    input:checked + .slider { background-color: var(--ok); }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    @media (min-width: 600px) {
+      .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); }
+    }
+
+    .resumo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 540px) { .resumo-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    .resumo-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      background: var(--surface-subtle);
+    }
+    .resumo-box span {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .resumo-box strong {
+      display: block;
+      font-size: 17px;
+      margin-top: 4px;
+      color: var(--text);
+    }
+
+    .pgto-chips {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .pgto-chip {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .lanc-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-subtle);
+      margin-bottom: 8px;
+    }
+    .lanc-info { flex: 1 1 200px; min-width: 0; }
+    .lanc-info strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
+    .lanc-info small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .lanc-valor { font-size: 14px; font-weight: 800; }
+    .lanc-valor.entrada { color: var(--ok); }
+    .lanc-valor.saida { color: var(--off); }
+
+    .pedido-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      background: var(--surface-subtle);
+      margin-bottom: 10px;
+    }
+    .pedido-topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .pedido-itens {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      margin: 6px 0 10px;
+      white-space: pre-line;
+    }
+
+    .msg { font-size: 12px; margin-top: 8px; font-weight: 700; color: var(--ok); overflow-wrap: anywhere; }
+    .err { color: var(--off); }
+
+    .hf-dia-item { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border); cursor: pointer; gap: 10px; }
+    .hf-dia-item:last-child { border-bottom: none; }
+    .hf-dia-nome { font-size: 14px; font-weight: 700; color: var(--text); }
+    .btn-danger-soft {
+      background: var(--off-bg);
+      color: var(--primary);
+      border-color: #f8c7cc;
+    }
+    .btn-danger-soft:hover {
+      background: #fbd5d9;
+      border-color: #f29ca5;
+    }
+    .ifood-topbar {
+      background: linear-gradient(135deg, #EA1D2C 0%, #C81422 100%);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 24px -12px rgba(234, 29, 44, 0.55);
+    }
+    .ifood-topbar .eyebrow {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+    }
+    .ifood-topbar h1, .ifood-topbar .subtexto { color: #fff; }
+    .ifood-topbar .btn-logout {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+    .ifood-topbar .btn-logout:hover {
+      background: rgba(255, 255, 255, 0.26);
+    }
+    .cat-toggle-btn {
+      border-radius: var(--radius-lg);
+    }
+    .cat-bloco.aberta .cat-toggle-btn {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      background: #fff5f6;
+      color: var(--primary);
+    }
+    .resumo-box {
+      border-top: 3px solid var(--border-strong);
+      background: #fff;
+    }
+    .resumo-box:first-child { border-top-color: var(--ok); }
+    .resumo-box:nth-child(2) { border-top-color: var(--primary); }
+    .resumo-box:nth-child(3) { border-top-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div id="login-screen" class="card">
+      <div class="eyebrow">Acesso Administrativo</div>
+      <h1>🔐 Painel Pastel do Glória</h1>
+      <p class="subtexto" style="margin-bottom: 14px;">
+        Entre com seu usuário e senha ou crie um novo login de acesso para gerenciar a loja.
+      </p>
+
+      <div class="auth-tabs">
+        <button type="button" id="tab-entrar" class="auth-tab ativo" onclick="alternarModoAuth('login')">Entrar no Painel</button>
+        <button type="button" id="tab-criar" class="auth-tab" onclick="alternarModoAuth('register')">Criar Login e Senha</button>
+      </div>
+
+      <form id="login-form" onsubmit="event.preventDefault(); enviarAuth();">
+        <label for="api-url">URL do Backend (API)</label>
+        <input type="text" id="api-url" value="https://www.pastel-do-gloria.onrender.com" autocomplete="url" autocapitalize="none" autocorrect="off">
+
+        <div id="box-reg-nome" style="display: none;">
+          <label for="reg-nome">Nome do Responsável</label>
+          <input type="text" id="reg-nome" placeholder="Ex: Guilherme" autocomplete="name">
+        </div>
+
+        <label for="login-user">Usuário (login)</label>
+        <input type="text" id="login-user" value="gloria" autocomplete="username" autocapitalize="none" autocorrect="off">
+
+        <label for="login-pass">Senha</label>
+        <input type="password" id="login-pass" placeholder="Digite sua senha" autocomplete="current-password">
+
+        <div id="box-reg-confirma" style="display: none;">
+          <label for="reg-pass-confirma">Confirmar Senha</label>
+          <input type="password" id="reg-pass-confirma" placeholder="Repita a senha" autocomplete="new-password">
+        </div>
+
+        <div style="margin-top: 16px;">
+          <button type="submit" id="btn-login" class="btn-primary">Entrar no Painel</button>
+        </div>
+      </form>
+      <div id="login-erro" class="msg err"></div>
+    </div>
+
+    <div id="painel-screen" style="display: none;">
+      <div class="card top-bar ifood-topbar">
+        <div>
+          <div class="eyebrow">Gestão da Loja</div>
+          <h1>🥟 Painel • Pastel do Glória</h1>
+          <span class="subtexto" id="subtexto-usuario-logado">Pausar item/combo, upload de foto pela galeria, adicionais, caixa, pedidos e impressora</span>
+        </div>
+        <button type="button" class="btn-logout btn-sm" onclick="sair()">Sair</button>
+      </div>
+
+      <div class="cat-bloco" id="bloco-caixa">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('caixa')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-caixa">▶</span>
+            <span>💰 Fluxo de Caixa & Pedidos</span>
+          </span>
+          <span class="cat-contador badge-ok" id="badge-caixa">Saldo: R$ 0,00</span>
+        </button>
+        <div class="cat-conteudo">
+          <div class="busca-bar" style="margin-bottom: 12px;">
+            <select id="filtro-periodo-caixa" onchange="renderizarCaixa()">
+              <option value="todos">Mostrar todos os lançamentos</option>
+              <option value="hoje">Somente hoje</option>
+            </select>
+            <button type="button" class="btn-logout btn-sm" onclick="carregarPainel()">Atualizar agora</button>
+          </div>
+
+          <div class="resumo-grid">
+            <div class="resumo-box">
+              <span>Entradas</span>
+              <strong id="caixa-entradas" style="color: var(--ok);">R$ 0,00</strong>
+            </div>
+            <div class="resumo-box">
+              <span>Saídas</span>
+              <strong id="caixa-saidas" style="color: var(--off);">R$ 0,00</strong>
+            </div>
+            <div class="resumo-box">
+              <span>Saldo em Caixa</span>
+              <strong id="caixa-saldo">R$ 0,00</strong>
+            </div>
+          </div>
+
+          <div class="pgto-chips" id="caixa-pgtos"></div>
+
+          <div class="grid-3">
+            <div>
+              <label for="lanc-tipo">Tipo</label>
+              <select id="lanc-tipo">
+                <option value="entrada">Entrada (+)</option>
+                <option value="saida">Saída (-)</option>
+              </select>
+            </div>
+            <div>
+              <label for="lanc-valor">Valor (R$)</label>
+              <input type="number" step="0.5" min="0" id="lanc-valor" placeholder="Ex: 45.00">
+            </div>
+            <div>
+              <label for="lanc-pagamento">Pagamento</label>
+              <select id="lanc-pagamento">
+                <option value="Pix">Pix</option>
+                <option value="Dinheiro">Dinheiro</option>
+                <option value="Cartão">Cartão</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 6px;">
+            <div>
+              <label for="lanc-categoria">Categoria</label>
+              <input type="text" id="lanc-categoria" placeholder="Ex: Troco, Embalagens, Venda Balcão">
+            </div>
+            <div>
+              <label for="lanc-descricao">Descrição</label>
+              <input type="text" id="lanc-descricao" placeholder="Ex: Compra de óleo ou venda extra">
+            </div>
+          </div>
+
+          <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-primary btn-sm" onclick="registrarLancamentoManual()">Registrar Lançamento</button>
+          </div>
+          <div id="msg-caixa" class="msg"></div>
+
+          <div id="lista-lancamentos-caixa" style="margin-top: 14px;"></div>
+
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border);">
+            <h2 style="margin-bottom: 10px;">🧾 Pedidos Recebidos da Vitrine</h2>
+            <div id="lista-pedidos-vitrine"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-conta">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('conta')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-conta">▶</span>
+            <span>🔑 Conta, Logins & Alterar Senha</span>
+          </span>
+          <span class="cat-contador badge-accent" id="badge-conta">1 usuário</span>
+        </button>
+        <div class="cat-conteudo">
+          <h2 style="margin-bottom: 6px;">Alterar Senha de Acesso</h2>
+          <p class="subtexto" style="margin-bottom: 10px;">
+            Atualize a senha do seu login atual ou de outro usuário cadastrado.
+          </p>
+
+          <div class="grid-2">
+            <div>
+              <label for="senha-usuario-alvo">Usuário</label>
+              <select id="senha-usuario-alvo"></select>
+            </div>
+            <div>
+              <label for="senha-atual">Senha Atual</label>
+              <input type="password" id="senha-atual" placeholder="Digite a senha atual" autocomplete="current-password">
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 6px;">
+            <div>
+              <label for="senha-nova">Nova Senha (8 a 256 caracteres)</label>
+              <input type="password" id="senha-nova" placeholder="Digite a nova senha" autocomplete="new-password">
+            </div>
+            <div>
+              <label for="senha-nova-confirma">Confirmar Nova Senha</label>
+              <input type="password" id="senha-nova-confirma" placeholder="Repita a nova senha" autocomplete="new-password">
+            </div>
+          </div>
+
+          <div style="margin-top: 12px;">
+            <button type="button" class="btn-save btn-sm" onclick="alterarSenhaConta()">Salvar Nova Senha</button>
+          </div>
+          <div id="msg-alterar-senha" class="msg"></div>
+
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border);">
+            <h2 style="margin-bottom: 6px;">➕ Criar Novo Login e Senha</h2>
+            <p class="subtexto" style="margin-bottom: 10px;">
+              Crie um novo acesso para você ou para outra pessoa da equipe operar o painel.
+            </p>
+
+            <div class="grid-2">
+              <div>
+                <label for="novo-usr-nome">Nome</label>
+                <input type="text" id="novo-usr-nome" placeholder="Ex: Atendimento Balcão">
+              </div>
+              <div>
+                <label for="novo-usr-login">Login (usuário)</label>
+                <input type="text" id="novo-usr-login" placeholder="Ex: balcao01" autocapitalize="none" autocorrect="off">
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-top: 6px;">
+              <div>
+                <label for="novo-usr-senha">Senha</label>
+                <input type="password" id="novo-usr-senha" placeholder="8 a 256 caracteres" autocomplete="new-password">
+              </div>
+              <div>
+                <label for="novo-usr-role">Perfil</label>
+                <select id="novo-usr-role">
+                  <option value="admin">Administrador</option>
+                  <option value="operador">Operador</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="margin-top: 12px;">
+              <button type="button" class="btn-primary btn-sm" onclick="criarNovoUsuarioPainel()">Criar Login</button>
+            </div>
+            <div id="msg-novo-usuario" class="msg"></div>
+
+            <div id="lista-usuarios-cadastrados" style="margin-top: 14px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-impressora">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('impressora')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-impressora">▶</span>
+            <span>🖨️ Impressora Térmica de Comandas</span>
+          </span>
+          <span class="cat-contador badge-accent" id="badge-impressora">58mm • 1 via</span>
+        </button>
+        <div class="cat-conteudo">
+          <p class="subtexto" style="margin-bottom: 12px;">
+            Configure a largura do papel da impressora térmica e o número de vias ao imprimir pedidos ou testar a impressão.
+          </p>
+
+          <label class="switch-wrap" style="margin-bottom: 10px;">
+            <label class="switch">
+              <input type="checkbox" id="imp-auto" onchange="atualizarBadgeImpressora()">
+              <span class="slider"></span>
+            </label>
+            <span>Abrir impressão automaticamente ao chegar pedido novo</span>
+          </label>
+
+          <div class="grid-3">
+            <div>
+              <label for="imp-largura">Largura da bobina</label>
+              <select id="imp-largura" onchange="atualizarBadgeImpressora()">
+                <option value="58mm" selected>58mm (Térmica compacta)</option>
+                <option value="80mm">80mm (Padrão balcão/cozinha)</option>
+              </select>
+            </div>
+            <div>
+              <label for="imp-copias">Quantidade de vias</label>
+              <select id="imp-copias" onchange="atualizarBadgeImpressora()">
+                <option value="1">1 via</option>
+                <option value="2">2 vias (Cozinha + Entrega)</option>
+              </select>
+            </div>
+            <div style="display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding-bottom: 6px;">
+              <label class="switch-wrap">
+                <input type="checkbox" id="imp-obs" checked>
+                <span>Imprimir observações</span>
+              </label>
+              <span class="subtexto" style="margin-top: 2px;">Parabéns pela sua escolha 🎉</span>
+              <span class="subtexto" style="margin-top: 0;">Deus é Fiel</span>
+            </div>
+          </div>
+
+          <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-save btn-sm" onclick="salvarConfigImpressora()">Salvar Impressora</button>
+            <button type="button" class="btn-upload btn-sm" onclick="imprimirComandaTeste()">🖨️ Imprimir Comanda de Teste</button>
+          </div>
+          <div id="msg-impressora" class="msg"></div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-entrega">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('entrega')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-entrega">▶</span>
+            <span>🛵 Entrega por Distância (até 30 km)</span>
+          </span>
+          <span class="cat-contador badge-ok" id="badge-entrega">Ativa • até 30 km</span>
+        </button>
+        <div class="cat-conteudo">
+          <label class="switch-wrap" style="margin-bottom: 10px;">
+            <label class="switch">
+              <input type="checkbox" id="entrega-ativa" checked onchange="atualizarBadgeEntrega()">
+              <span class="slider"></span>
+            </label>
+            <span>Cálculo de entrega ativo</span>
+          </label>
+
+          <label for="tempo-entrega-input">Tempo estimado de entrega</label>
+          <input type="text" id="tempo-entrega-input" placeholder="Ex: de 45 minutos a 70 minutos">
+
+          <label>Valores por distância (em R$)</label>
+          <p class="subtexto" style="margin-bottom:8px;">Até 2 km a taxa é fixa em R$ 7,00. Após 2 km, é somado R$ 2,00 por km adicional até 30 km.</p>
+          <div class="km-grid" id="km-grid-30"></div>
+          <div style="margin-top: 14px;">
+            <button type="button" class="btn-save" onclick="salvarEntrega()">Salvar Regras de Entrega</button>
+          </div>
+          <div id="msg-entrega" class="msg"></div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-horarios">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('horarios')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-horarios">▶</span>
+            <span>🕒 Horários de Funcionamento</span>
+          </span>
+          <span class="cat-contador badge-ok" id="badge-horarios">Configurar</span>
+        </button>
+        <div class="cat-conteudo">
+          <p class="subtexto" style="margin-bottom: 12px;">
+            Defina em quais dias e horários a loja fica aberta para receber pedidos.
+          </p>
+          <div id="grid-horarios-dias"></div>
+          <div style="margin-top: 14px;">
+            <button type="button" class="btn-save" onclick="salvarHorarios()">Salvar Horários</button>
+          </div>
+          <div id="msg-horarios" class="msg"></div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-adicionais">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('adicionais')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-adicionais">▶</span>
+            <span>🧀 Adicionais (Salgados e Doces)</span>
+          </span>
+          <span class="cat-contador" id="badge-adicionais">0/0 ativos</span>
+        </button>
+        <div class="cat-conteudo">
+          <p class="subtexto" style="margin-bottom: 12px;">
+            Cadastre ou edite os adicionais que aparecem para o cliente nos pastéis salgados e doces.
+          </p>
+
+          <div class="grid-3">
+            <div>
+              <label for="novo-adic-nome">Nome do adicional</label>
+              <input type="text" id="novo-adic-nome" placeholder="Ex: Catupiry, Nutella, Banana...">
+            </div>
+            <div>
+              <label for="novo-adic-tipo">Tipo</label>
+              <select id="novo-adic-tipo">
+                <option value="salgado">Salgado</option>
+                <option value="doce">Doce</option>
+              </select>
+            </div>
+            <div>
+              <label for="novo-adic-preco">Valor (R$)</label>
+              <input type="number" step="0.5" min="0" id="novo-adic-preco" value="5">
+            </div>
+          </div>
+
+          <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <button type="button" class="btn-primary" onclick="adicionarAdicional()">Adicionar Adicional</button>
+            <button type="button" class="btn-save" onclick="salvarAdicionais()">Salvar Adicionais</button>
+          </div>
+          <div id="msg-adicionais" class="msg"></div>
+
+          <div id="lista-adicionais" style="margin-top: 14px;"></div>
+        </div>
+      </div>
+
+      <div class="cat-bloco" id="bloco-novo-item">
+        <button type="button" class="cat-toggle-btn" onclick="toggleSecaoFixa('novoItem')">
+          <span class="cat-toggle-esq">
+            <span class="cat-seta" id="seta-novoItem">▶</span>
+            <span>➕ Novo Item ou Combo</span>
+          </span>
+          <span class="cat-contador badge-accent">Cadastrar</span>
+        </button>
+        <div class="cat-conteudo">
+          <div class="grid-2">
+            <div>
+              <label for="novo-cat">Categoria</label>
+              <select id="novo-cat">
+                <option value="combos">Combos</option>
+                <option value="salgados">Pastéis Salgados</option>
+                <option value="doces">Pastéis Doces</option>
+                <option value="porcoes">Porções</option>
+                <option value="bebidas">Bebidas</option>
+              </select>
+            </div>
+            <div>
+              <label for="novo-nome">Nome</label>
+              <input type="text" id="novo-nome" placeholder="Ex: Combo Família ou Pastel de Pizza">
+            </div>
+          </div>
+          <label for="novo-desc">Descrição</label>
+          <input type="text" id="novo-desc" placeholder="Descrição do combo ou recheio">
+          <div class="grid-2">
+            <div>
+              <label for="novo-img">Foto da Galeria / Arquivo ou URL</label>
+              <div class="foto-upload-box">
+                <img id="preview-novo-img" class="foto-preview" src="" alt="Prévia" style="display:none;">
+                <div class="foto-acoes">
+                  <input type="file" id="file-novo-img" accept="image/*" style="display:none;" onchange="handleUploadFoto(this, 'novo-img', 'preview-novo-img', 'status-novo-img')">
+                  <button type="button" class="btn-upload btn-sm" onclick="document.getElementById('file-novo-img').click()">🖼️ Escolher da galeria</button>
+                  <input type="text" id="novo-img" placeholder="pizza.jpg ou link da imagem" oninput="atualizarPreviewImagem('novo-img', 'preview-novo-img')">
+                </div>
+              </div>
+              <div id="status-novo-img" class="msg" style="margin-top:4px; font-size:12px;"></div>
+            </div>
+            <div><label for="novo-preco">Preço Base (se não usar tamanhos)</label><input type="number" step="0.5" min="0" id="novo-preco" value="22"></div>
+          </div>
+          <label class="switch-wrap" style="margin-top: 12px;">
+            <input type="checkbox" id="novo-tamanhos" onchange="toggleCamposTamanho('novo')">
+            <span>Trabalha com 2 tamanhos (Médio e Big)</span>
+          </label>
+          <div class="grid-2" id="box-tamanhos-novo" style="display: none;">
+            <div><label for="novo-medio">Preço Médio (R$)</label><input type="number" step="0.5" min="0" id="novo-medio" value="20"></div>
+            <div><label for="novo-big">Preço Big (R$)</label><input type="number" step="0.5" min="0" id="novo-big" value="27"></div>
+          </div>
+          <div style="margin-top: 14px;">
+            <button type="button" class="btn-primary" onclick="criarProduto()">Adicionar Item</button>
+          </div>
+          <div id="msg-novo" class="msg"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cat-header-acoes">
+          <h2 style="margin-bottom: 0;">📋 Itens e Combos por Categoria (Play / Pause rápido)</h2>
+          <div class="cat-botoes-acao">
+            <button type="button" class="btn-logout btn-sm" onclick="definirTodasCategorias(true)">Abrir todas</button>
+            <button type="button" class="btn-logout btn-sm" onclick="definirTodasCategorias(false)">Fechar todas</button>
+          </div>
+        </div>
+
+        <div class="busca-bar">
+          <input type="search" id="busca-item" oninput="aplicarFiltroItens()" placeholder="Pesquisar item ou combo por nome, ID ou descrição...">
+          <select id="filtro-cat-item" onchange="aplicarFiltroItens()">
+            <option value="todas">Todas categorias</option>
+            <option value="combos">Combos</option>
+            <option value="salgados">Salgados</option>
+            <option value="doces">Doces</option>
+            <option value="porcoes">Porções</option>
+            <option value="bebidas">Bebidas</option>
+          </select>
+          <button type="button" class="btn-logout btn-sm" onclick="limparPesquisaItem()">Limpar</button>
+        </div>
+        <div id="lista-admin"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_API = "https://www.pastel-do-gloria.onrender.com";
+    let token = "";
+    let apiBase = DEFAULT_API;
+    let usuarioLogado = "";
+    let modoAuth = "login";
+
+    try {
+      token = localStorage.getItem("pg_token") || "";
+      apiBase = localStorage.getItem("pg_api") || DEFAULT_API;
+      usuarioLogado = localStorage.getItem("pg_user") || "";
+    } catch {}
+
+    const apiInputEl = document.getElementById("api-url");
+    if (apiInputEl) apiInputEl.value = normalizarUrlApi(apiBase);
+
+    const CATEGORIAS_PAINEL = [
+      { chave: "combos",   titulo: "🍱 Combos" },
+      { chave: "salgados", titulo: "🥟 Pastéis Salgados" },
+      { chave: "doces",    titulo: "🍫 Pastéis Doces" },
+      { chave: "porcoes",  titulo: "🍟 Porções" },
+      { chave: "bebidas",  titulo: "🥤 Bebidas" }
+    ];
+
+    const secoesFixasAbertas = {
+      caixa: true,
+      conta: false,
+      impressora: false,
+      entrega: false,
+      horarios: false,
+      adicionais: false,
+      novoItem: false
+    };
+
+    const mapaIdSecaoFixa = {
+      caixa: "bloco-caixa",
+      conta: "bloco-conta",
+      impressora: "bloco-impressora",
+      entrega: "bloco-entrega",
+      horarios: "bloco-horarios",
+      adicionais: "bloco-adicionais",
+      novoItem: "bloco-novo-item"
+    };
+
+    const categoriasAbertas = {
+      combos: true,
+      salgados: false,
+      doces: false,
+      porcoes: false,
+      bebidas: false
+    };
+
+    let produtosCarregados = [];
+    let adicionaisCarregados = [];
+    let usuariosCadastrados = [];
+    let lancamentosCaixa = [];
+    let pedidosVitrine = [];
+    let configImpressora = {
+      autoImprimirNovoPedido: false,
+      larguraPapel: "58mm",
+      copias: 1,
+      mostrarObservacoes: true
+    };
+
+    function formatarMoeda(v) {
+      return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function normalizarUrlApi(valor) {
+      let url = String(valor || "").trim();
+      if (!url) return DEFAULT_API;
+      if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+      url = url.replace(/\/+$/, "");
+      if (/pastel-do-glo-ria/i.test(url) || /pasteldogloria/i.test(url)) {
+        url = DEFAULT_API;
+      }
+      return url;
+    }
+
+    async function fetchComTimeout(url, options = {}, timeoutMs = 20000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function alternarModoAuth(novoModo) {
+      modoAuth = novoModo === "register" ? "register" : "login";
+      const tabEntrar = document.getElementById("tab-entrar");
+      const tabCriar = document.getElementById("tab-criar");
+      const boxNome = document.getElementById("box-reg-nome");
+      const boxConfirma = document.getElementById("box-reg-confirma");
+      const btnLogin = document.getElementById("btn-login");
+      const errEl = document.getElementById("login-erro");
+      const userEl = document.getElementById("login-user");
+
+      if (tabEntrar) tabEntrar.classList.toggle("ativo", modoAuth === "login");
+      if (tabCriar) tabCriar.classList.toggle("ativo", modoAuth === "register");
+      if (boxNome) boxNome.style.display = modoAuth === "register" ? "block" : "none";
+      if (boxConfirma) boxConfirma.style.display = modoAuth === "register" ? "block" : "none";
+      if (btnLogin) btnLogin.textContent = modoAuth === "register" ? "Criar Login e Entrar" : "Entrar no Painel";
+      if (errEl) errEl.textContent = "";
+      if (modoAuth === "register" && userEl && userEl.value === "gloria") {
+        userEl.value = "";
+        userEl.placeholder = "Escolha um usuário (ex: guilherme)";
+      }
+    }
+
+    function resolverSrcPreview(valor) {
+      const limpo = String(valor || "").trim();
+      if (!limpo) return "";
+      if (/^(https?:\/\/|data:|blob:)/i.test(limpo)) return limpo;
+      const base = normalizarUrlApi(apiBase);
+      return limpo.startsWith("/") ? `${base}${limpo}` : `${base}/${limpo}`;
+    }
+
+    function atualizarPreviewImagem(inputId, imgId) {
+      const input = document.getElementById(inputId);
+      const preview = document.getElementById(imgId);
+      if (!input || !preview) return;
+      const src = resolverSrcPreview(input.value);
+      if (!src) {
+        preview.style.display = "none";
+        preview.removeAttribute("src");
+        return;
+      }
+      preview.onerror = () => { preview.style.display = "none"; };
+      preview.onload = () => { preview.style.display = "block"; };
+      preview.src = src;
+    }
+
+    function comprimirImagemArquivo(file, maxLargura = 900, qualidade = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Falha ao ler arquivo."));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Arquivo de imagem inválido."));
+          img.onload = () => {
+            let largura = img.width;
+            let altura = img.height;
+            if (largura > maxLargura) {
+              altura = Math.round((altura * maxLargura) / largura);
+              largura = maxLargura;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = largura;
+            canvas.height = altura;
+            canvas.getContext("2d").drawImage(img, 0, 0, largura, altura);
+            resolve({
+              dataUrl: canvas.toDataURL("image/jpeg", qualidade),
+              nomeBase: (file.name || "foto").replace(/\.[^.]+$/, "") + ".jpg"
+            });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function enviarImagemParaServidor(dataUrl, nomeArquivo, produtoId = "") {
+      const base = normalizarUrlApi(apiBase);
+      const headers = { "Content-Type": "application/json" };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      try {
+        const res = await fetchComTimeout(`${base}/api/admin/upload`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            produtoId: produtoId || undefined,
+            imagemBase64: dataUrl,
+            dataUrl,
+            imagem: dataUrl,
+            nomeArquivo
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return {
+            valor: dataUrl,
+            salvoServidor: false,
+            produto: null,
+            erro: data.error || `Falha no upload (HTTP ${res.status}).`
+          };
+        }
+        const urlFinal = data.url || data.imagem || data.caminho || data.path || data.file;
+        if (urlFinal) {
+          return {
+            valor: String(urlFinal),
+            salvoServidor: true,
+            produto: data.produto || null,
+            erro: ""
+          };
+        }
+        return {
+          valor: dataUrl,
+          salvoServidor: false,
+          produto: null,
+          erro: "Servidor não devolveu URL da imagem."
+        };
+      } catch (err) {
+        return {
+          valor: dataUrl,
+          salvoServidor: false,
+          produto: null,
+          erro: err?.name === "AbortError" ? "Tempo esgotado no upload." : "Falha de rede ao enviar a imagem."
+        };
+      }
+    }
+
+    async function handleUploadFoto(fileInput, targetInputId, previewId, statusId, produtoId = "") {
+      const file = fileInput?.files?.[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById(statusId);
+      const targetInput = document.getElementById(targetInputId);
+      if (statusEl) {
+        statusEl.className = "msg";
+        statusEl.textContent = "Preparando foto da galeria...";
+      }
+
+      try {
+        const { dataUrl, nomeBase } = await comprimirImagemArquivo(file);
+        const resultado = await enviarImagemParaServidor(dataUrl, nomeBase, produtoId);
+        if (targetInput) targetInput.value = resultado.valor;
+        atualizarPreviewImagem(targetInputId, previewId);
+
+        if (produtoId && resultado.salvoServidor) {
+          const idx = produtosCarregados.findIndex((p) => String(p.id) === String(produtoId));
+          if (idx !== -1) {
+            produtosCarregados[idx] = resultado.produto
+              ? { ...produtosCarregados[idx], ...resultado.produto }
+              : { ...produtosCarregados[idx], imagem: resultado.valor };
+          }
+        }
+
+        if (statusEl) {
+          if (resultado.salvoServidor && produtoId) {
+            statusEl.className = "msg";
+            statusEl.textContent = `Foto enviada e vinculada ao item (${nomeBase}).`;
+          } else if (resultado.salvoServidor) {
+            statusEl.className = "msg";
+            statusEl.textContent = `Foto enviada (${nomeBase}). Clique em Salvar para aplicar.`;
+          } else {
+            statusEl.className = "msg err";
+            statusEl.textContent = `${resultado.erro || "Upload remoto falhou."} Prévia local carregada; clique em Salvar para tentar gravar.`;
+          }
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.className = "msg err";
+          statusEl.textContent = err.message || "Não foi possível carregar a foto.";
+        }
+      } finally {
+        fileInput.value = "";
+      }
+    }
+
+    function aplicarEstadoSecoesFixas() {
+      Object.keys(secoesFixasAbertas).forEach(chave => {
+        const bloco = document.getElementById(mapaIdSecaoFixa[chave]);
+        if (bloco) bloco.classList.toggle("aberta", Boolean(secoesFixasAbertas[chave]));
+      });
+    }
+
+    function toggleSecaoFixa(chave) {
+      secoesFixasAbertas[chave] = !secoesFixasAbertas[chave];
+      aplicarEstadoSecoesFixas();
+    }
+
+    function renderizarContaUsuarios() {
+      const badge = document.getElementById("badge-conta");
+      const selectAlvo = document.getElementById("senha-usuario-alvo");
+      const listaEl = document.getElementById("lista-usuarios-cadastrados");
+      const subTopo = document.getElementById("subtexto-usuario-logado");
+
+      const lista = usuariosCadastrados.length
+        ? usuariosCadastrados
+        : (usuarioLogado ? [{ usuario: usuarioLogado, nome: usuarioLogado, role: "admin" }] : []);
+
+      if (badge) badge.textContent = `${lista.length} ${lista.length === 1 ? "usuário" : "usuários"}`;
+      if (subTopo && usuarioLogado) {
+        subTopo.textContent = `Conectado como @${usuarioLogado} • Gerencie itens, caixa, pedidos, impressora e senhas`;
+      }
+      if (selectAlvo) {
+        const valorAnterior = selectAlvo.value || usuarioLogado;
+        selectAlvo.innerHTML = lista.map(u => `
+          <option value="${escapeHtml(u.usuario)}" ${u.usuario === valorAnterior ? "selected" : ""}>
+            @${escapeHtml(u.usuario)} (${escapeHtml(u.nome || u.usuario)})
+          </option>
+        `).join("");
+      }
+      if (listaEl) {
+        listaEl.innerHTML = lista.length ? `
+          <label style="margin-bottom: 8px;">Logins ativos no sistema</label>
+          ${lista.map(u => `
+            <div class="lanc-item">
+              <div class="lanc-info">
+                <strong>@${escapeHtml(u.usuario)} • ${escapeHtml(u.nome || u.usuario)}</strong>
+                <small>Perfil: ${u.role === "operador" ? "Operador" : "Administrador"}</small>
+              </div>
+              <span class="pgto-chip">${u.usuario === usuarioLogado ? "Sessão atual" : "Ativo"}</span>
+            </div>
+          `).join("")}
+        ` : "";
+      }
+    }
+
+    async function alterarSenhaConta() {
+      const msg = document.getElementById("msg-alterar-senha");
+      const usuarioAlvo = document.getElementById("senha-usuario-alvo")?.value || usuarioLogado;
+      const senhaAtual = document.getElementById("senha-atual")?.value || "";
+      const novaSenha = document.getElementById("senha-nova")?.value || "";
+      const confirma = document.getElementById("senha-nova-confirma")?.value || "";
+
+      if (!senhaAtual) { msg.className = "msg err"; msg.textContent = "Informe a senha atual."; return; }
+      if (novaSenha.length < 8) { msg.className = "msg err"; msg.textContent = "A nova senha deve ter pelo menos 8 caracteres."; return; }
+      if (novaSenha !== confirma) { msg.className = "msg err"; msg.textContent = "A confirmação da nova senha não confere."; return; }
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/auth/senha`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ usuarioAlvo, senhaAtual, novaSenha })
+        });
+        const data = await res.json().catch(() => ({}));
+        msg.className = res.ok ? "msg" : "msg err";
+        msg.textContent = res.ok ? `Senha do usuário @${usuarioAlvo} alterada com sucesso!` : (data.error || "Não foi possível alterar a senha.");
+        if (res.ok) {
+          document.getElementById("senha-atual").value = "";
+          document.getElementById("senha-nova").value = "";
+          document.getElementById("senha-nova-confirma").value = "";
+        }
+      } catch {
+        msg.className = "msg err";
+        msg.textContent = "Falha de conexão ao alterar a senha.";
+      }
+    }
+
+    async function criarNovoUsuarioPainel() {
+      const msg = document.getElementById("msg-novo-usuario");
+      const nome = (document.getElementById("novo-usr-nome")?.value || "").trim();
+      const usuario = (document.getElementById("novo-usr-login")?.value || "").trim().toLowerCase();
+      const senha = document.getElementById("novo-usr-senha")?.value || "";
+      const role = document.getElementById("novo-usr-role")?.value || "admin";
+
+      if (usuario.length < 3) { msg.className = "msg err"; msg.textContent = "O login deve ter pelo menos 3 caracteres."; return; }
+      if (senha.length < 8) { msg.className = "msg err"; msg.textContent = "A senha deve ter pelo menos 8 caracteres."; return; }
+
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/usuarios`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ nome, usuario, senha, role })
+        });
+        const data = await res.json().catch(() => ({}));
+        msg.className = res.ok ? "msg" : "msg err";
+        msg.textContent = res.ok ? `Login @${data.usuario?.usuario || usuario} criado com sucesso!` : (data.error || "Não foi possível criar o login.");
+        if (res.ok) {
+          document.getElementById("novo-usr-nome").value = "";
+          document.getElementById("novo-usr-login").value = "";
+          document.getElementById("novo-usr-senha").value = "";
+        }
+      } catch {
+        msg.className = "msg err";
+        msg.textContent = "Falha de conexão ao criar login.";
+      }
+    }
+
+    function atualizarBadgeEntrega() {
+      const ativa = document.getElementById("entrega-ativa")?.checked !== false;
+      const badge = document.getElementById("badge-entrega");
+      if (badge) {
+        badge.textContent = ativa ? "Ativa • até 30 km" : "Pausada • até 30 km";
+        badge.classList.toggle("badge-ok", ativa);
+      }
+    }
+
+    function atualizarBadgeAdicionais() {
+      const badge = document.getElementById("badge-adicionais");
+      if (!badge) return;
+      const total = adicionaisCarregados.length;
+      const ativos = adicionaisCarregados.filter(a => a.ativo !== false).length;
+      badge.textContent = `${ativos}/${total} ativos`;
+    }
+
+    function atualizarBadgeImpressora() {
+      const largura = document.getElementById("imp-largura")?.value || configImpressora.larguraPapel || "58mm";
+      const copias = Number(document.getElementById("imp-copias")?.value || configImpressora.copias || 1);
+      const badge = document.getElementById("badge-impressora");
+      if (badge) badge.textContent = `${largura} • ${copias} ${copias === 1 ? "via" : "vias"}`;
+    }
+
+    function preencherConfigImpressora(lojaObj) {
+      const imp = (lojaObj && lojaObj.impressora) || {};
+      configImpressora = {
+        autoImprimirNovoPedido: Boolean(imp.autoImprimirNovoPedido),
+        larguraPapel: imp.larguraPapel === "80mm" ? "80mm" : "58mm",
+        copias: Number(imp.copias) === 2 ? 2 : 1,
+        mostrarObservacoes: imp.mostrarObservacoes !== undefined ? Boolean(imp.mostrarObservacoes) : true
+      };
+      document.getElementById("imp-auto").checked = configImpressora.autoImprimirNovoPedido;
+      document.getElementById("imp-largura").value = configImpressora.larguraPapel;
+      document.getElementById("imp-copias").value = String(configImpressora.copias);
+      document.getElementById("imp-obs").checked = configImpressora.mostrarObservacoes;
+      atualizarBadgeImpressora();
+    }
+
+    async function salvarConfigImpressora() {
+      const msg = document.getElementById("msg-impressora");
+      const payload = {
+        impressora: {
+          autoImprimirNovoPedido: Boolean(document.getElementById("imp-auto")?.checked),
+          larguraPapel: document.getElementById("imp-largura")?.value === "80mm" ? "80mm" : "58mm",
+          copias: Number(document.getElementById("imp-copias")?.value) === 2 ? 2 : 1,
+          mostrarObservacoes: Boolean(document.getElementById("imp-obs")?.checked)
+        }
+      };
+      configImpressora = { ...payload.impressora };
+      atualizarBadgeImpressora();
+      try {
+        const res = await fetchComTimeout(`${apiBase}/api/admin/loja`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify(payload)
+        });
+        msg.className = res.ok ? "msg" : "msg err";
+        msg.textContent = res.ok ? "Configuração da impressora salva!" : "Erro ao salvar configuração da impressora.";
+      } catch {
+        msg.className = "msg err";
+        msg.textContent = "Falha de conexão ao salvar configuração da impressora.";
+      }
+    }
+
+    function montarHtmlComanda(pedido, opcoes = {}) {
+      const larguraMm = (opcoes.larguraPapel || configImpressora.larguraPapel || "58mm") === "80mm" ? "80mm" : "58mm";
+      const vias = Number(opcoes.copias || configImpressora.copias || 1) === 2 ? 2 : 1;
+      const mostrarObs = opcoes.mostrarObservacoes !== undefined ? Boolean(opcoes.mostrarObservacoes) : Boolean(configImpressora.mostrarObservacoes);
+      const urlLogo = `${normalizarUrlApi(apiBase)}/loja-logo.jpg`;
+      const itensArr = Array.isArray(pedido.itens) ? pedido.itens : [];
+      const linhasItens = itensArr.length
+        ? itensArr.map(item => `<div class="item"><span>${Number(item.qtd || 1)}x ${escapeHtml(item.nome)}</span><strong>${formatarMoeda(item.total)}</strong></div>`).join("")
+        : `<div class="item"><span>${escapeHtml(pedido.descricao || "Pedido Vitrine")}</span><strong>${formatarMoeda(pedido.total)}</strong></div>`;
+      const obsHtml = mostrarObs && pedido.obs ? `<div class="box-obs"><strong>OBS:</strong> ${escapeHtml(pedido.obs)}</div>` : "";
+      const rodapeFe = `<div class="centro rodape-fe"><div>Parabéns pela sua escolha 🎉</div><div>Deus é Fiel</div></div>`;
+      const dataTxt = new Date(pedido.timestamp || pedido.criadoEm || pedido.dataHoraLocal || Date.now()).toLocaleString("pt-BR");
+      const viasHtml = Array.from({ length: vias }, (_, idx) => `
+        <section class="cupom ${idx > 0 ? "quebra" : ""}">
+          <div class="centro">
+            <img class="logo-cupom" src="${escapeHtml(urlLogo)}" alt="Pastel do Glória" onerror="this.style.display='none';">
+            <div class="titulo">PASTEL DO GLÓRIA</div>
+            <div class="sub">Via ${idx + 1} de ${vias} • ${escapeHtml(larguraMm)} • ${escapeHtml(dataTxt)}</div>
+          </div>
+          <div class="linha"></div>
+          <div><strong>Pedido:</strong> ${escapeHtml(pedido.id || "PEDIDO")}</div>
+          <div><strong>Cliente:</strong> ${escapeHtml(pedido.clienteNome || "Cliente")}</div>
+          <div><strong>Pagamento:</strong> ${escapeHtml(pedido.pagamento || "Pix")}</div>
+          <div class="linha"></div>
+          ${linhasItens}
+          ${obsHtml}
+          <div class="linha"></div>
+          <div class="total-linha total-geral"><strong>TOTAL:</strong><strong>${formatarMoeda(pedido.total)}</strong></div>
+          ${rodapeFe}
+        </section>
+      `).join("");
+      return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><style>@page{size:${larguraMm} auto;margin:0mm;}*{box-sizing:border-box;font-family:'Courier New',monospace;color:#000!important;}body{padding:2mm;font-size:15px;}.quebra{page-break-before:always;}.centro{text-align:center;}.logo-cupom{width:45mm;margin:0 auto 4px;display:block;}.linha{border-top:1.5px dashed #000;margin:5px 0;}.item,.total-linha{display:flex;justify-content:space-between;margin-bottom:4px;}.box-obs{border:1.5px solid #000;padding:4px;margin-top:5px;}.total-geral{font-size:19px;font-weight:900;}.rodape-fe{margin-top:8px;font-size:13px;line-height:1.35;}</style></head><body>${viasHtml}</body></html>`;
+    }
+
+    function imprimirComandaObjeto(pedido) {
+      const html = montarHtmlComanda(pedido);
+      const antigo = document.getElementById("frame-impressao-comanda");
+      if (antigo) antigo.remove();
+      const iframe = document.createElement("iframe");
+      iframe.id = "frame-impressao-comanda";
+      iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+      document.body.appendChild(iframe);
+      const doc = iframe.contentWindow.document;
+      doc.open(); doc.write(html); doc.close();
+      setTimeout(() => {
+        try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch {}
+        setTimeout(() => { try { iframe.remove(); } catch {} }, 3000);
+      }, 250);
+    }
+
+    function imprimirPedidoPorId(idPedido) {
+      const pedido = pedidosVitrine.find(p => String(p.id) === String(idPedido));
+      if (pedido) imprimirComandaObjeto(pedido);
+    }
+
+    function imprimirComandaTeste() {
+      imprimirComandaObjeto({ id: "PED-TESTE-001", clienteNome: "Teste", pagamento: "Pix", total: 45, timestamp: new Date().toISOString() });
+    }
+
+    function isMesmoDiaLocal(dataStr) {
+      if (!dataStr) return false;
+      const d = new Date(dataStr);
+      const agora = new Date();
+      return d.getFullYear() === agora.getFullYear() && d.getMonth() === agora.getMonth() && d.getDate() === agora.getDate();
+    }
+
+    function renderizarCaixa() {
+      const periodo = document.getElementById("filtro-periodo-caixa")?.value || "todos";
+      const listaFiltrada = periodo === "hoje"
+        ? lancamentosCaixa.filter(l => isMesmoDiaLocal(l.dataHoraLocal || l.timestamp))
+        : lancamentosCaixa;
+
+      let entradas = 0, saidas = 0;
+      const totaisPgto = { Pix: 0, Dinheiro: 0, "Cartão": 0 };
+      listaFiltrada.forEach(item => {
+        const val = Number(item.valor || 0);
+        if (item.tipo === "saida") saidas += val;
+        else {
+          entradas += val;
+          const pg = item.pagamento || "Pix";
+          if (totaisPgto[pg] !== undefined) totaisPgto[pg] += val;
+          else totaisPgto.Pix += val;
+        }
+      });
+      const saldo = entradas - saidas;
+      document.getElementById("caixa-entradas").textContent = formatarMoeda(entradas);
+      document.getElementById("caixa-saidas").textContent = formatarMoeda(saidas);
+      document.getElementById("caixa-saldo").textContent = formatarMoeda(saldo);
+      document.getElementById("badge-caixa").textContent = `Saldo: ${formatarMoeda(saldo)}`;
+      document.getElementById("caixa-pgtos").innerHTML = `
+        <span class="pgto-chip">💵 Dinheiro: ${formatarMoeda(totaisPgto.Dinheiro)}</span>
+        <span class="pgto-chip">💠 Pix: ${formatarMoeda(totaisPgto.Pix)}</span>
+        <span class="pgto-chip">💳 Cartão: ${formatarMoeda(totaisPgto["Cartão"])}</span>
+      `;
+      const elLista = document.getElementById("lista-lancamentos-caixa");
+      elLista.innerHTML = listaFiltrada.length ? listaFiltrada.map(item => `
+        <div class="lanc-item">
+          <div class="lanc-info">
+            <strong>${escapeHtml(item.descricao || item.categoria || "Lançamento")}</strong>
+            <small>${escapeHtml(item.categoria || "Outros")} • ${escapeHtml(item.pagamento || "Pix")} • ${escapeHtml(item.origem || "manual")}</small>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="lanc-valor ${item.tipo === "saida" ? "saida" : "entrada"}">${item.tipo === "saida" ? "-" : "+"} ${formatarMoeda(item.valor)}</span>
+            <button type="button" class="btn-danger-soft btn-sm" onclick="excluirLancamentoCaixa('${escapeHtml(item.id)}', '${escapeHtml(item.origem || "manual")}')">Excluir</button>
+          </div>
+        </div>
+      `).join("") : `<p class="subtexto">Nenhum lançamento encontrado no caixa.</p>`;
+      renderizarPedidosVitrine();
+    }
+
+    function renderizarPedidosVitrine() {
+      const cont = document.getElementById("lista-pedidos-vitrine");
+      if (!pedidosVitrine.length) {
+        cont.innerHTML = `<p class="subtexto">Nenhum pedido recebido pela vitrine ainda.</p>`;
+        return;
+      }
+      cont.innerHTML = pedidosVitrine.map(p => `
+        <div class="pedido-card">
+          <div class="pedido-topo">
+            <strong>#${escapeHtml(p.id)} • ${escapeHtml(p.clienteNome || "Cliente")}</strong>
+            <strong>${formatarMoeda(p.total)}</strong>
+          </div>
+          <div class="subtexto">${escapeHtml(p.tipoEntrega || "Entrega")} • ${escapeHtml(p.pagamento || "Pix")}</div>
+          <button type="button" class="btn-upload btn-sm" style="margin-top:8px;" onclick="imprimirPedidoPorId('${escapeHtml(p.id)}')">🖨️ Imprimir Comanda</button>
+        </div>
+      `).join("");
+    }
+
+    async function registrarLancamentoManual() {
+      const msg = document.getElementById("msg-caixa");
+      const tipo = document.getElementById("lanc-tipo")?.value === "saida" ? "saida" : "entrada";
+      const valor = Number(document.getElementById("lanc-valor")?.value || 0);
+      const pagamento = document.getElementById("lanc-pagamento")?.value || "Pix";
+      const categoria = (document.getElementById("lanc-categoria")?.value || "").trim() || "Outros";
+      const descricao = (document.getElementById("lanc-descricao")?.value || "").trim() || categoria;
+      if (!Number.isFinite(valor) || valor <= 0) { msg.className = "msg err"; msg.textContent = "Informe um valor maior que zero."; return; }
+      const agora = new Date().toISOString();
+      const res = await fetchComTimeout(`${apiBase}/api/admin/fluxo-caixa`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ id: `fc-${Date.now()}`, tipo, valor, pagamento, categoria, descricao, dataHoraLocal: agora, origem: "manual", timestamp: agora })
+      });
+      msg.className = res.ok ? "msg" : "msg err";
+      msg.textContent = res.ok ? "Lançamento registrado no caixa!" : "Erro ao registrar lançamento.";
+      if (res.ok) await carregarPainel();
+    }
+
+    async function excluirLancamentoCaixa(id, origem = "") {
+      const headers = { Authorization: `Bearer ${token}` };
+      await fetchComTimeout(`${apiBase}/api/admin/fluxo-caixa/${encodeURIComponent(id)}`, { method: "DELETE", headers }).catch(() => {});
+      lancamentosCaixa = lancamentosCaixa.filter(item => String(item.id) !== String(id));
+      if (origem && origem !== "manual") {
+        pedidosVitrine = pedidosVitrine.filter(p => String(p.id) !== String(id).replace(/^vitrine-/, ""));
+      }
+      renderizarCaixa();
+    }
+
+    function normalizarCategoriaPainel(catRaw) {
+      const c = String(catRaw || "").toLowerCase().trim();
+      if (c.includes("combo")) return "combos";
+      if (c.includes("doce")) return "doces";
+      if (c.includes("porc")) return "porcoes";
+      if (c.includes("bebid")) return "bebidas";
+      return "salgados";
+    }
+
+    function toggleCategoriaPainel(chave) { categoriasAbertas[chave] = !categoriasAbertas[chave]; aplicarFiltroItens(); }
+    function definirTodasCategorias(abrir) {
+      Object.keys(secoesFixasAbertas).forEach(k => { secoesFixasAbertas[k] = abrir; });
+      CATEGORIAS_PAINEL.forEach(c => { categoriasAbertas[c.chave] = abrir; });
+      aplicarEstadoSecoesFixas();
+      aplicarFiltroItens();
+    }
+    function toggleCamposTamanho(prefixo) {
+      const checked = document.getElementById(`${prefixo}-tamanhos`).checked;
+      document.getElementById(`box-tamanhos-${prefixo}`).style.display = checked ? "grid" : "none";
+    }
+
+    async function enviarAuth() {
+      const errEl = document.getElementById("login-erro");
+      const btnLogin = document.getElementById("btn-login");
+      apiBase = normalizarUrlApi(document.getElementById("api-url")?.value);
+      const inputApi = document.getElementById("api-url");
+      if (inputApi) inputApi.value = apiBase;
+
+      const usuario = (document.getElementById("login-user")?.value || "").trim().toLowerCase();
+      const senha = document.getElementById("login-pass")?.value || "";
+      const nome = (document.getElementById("reg-nome")?.value || "").trim();
+      const confirma = document.getElementById("reg-pass-confirma")?.value || "";
+
+      if (errEl) errEl.textContent = "";
+      if (!usuario || !senha) {
+        if (errEl) errEl.textContent = "Preencha usuário e senha.";
+        return;
+      }
+
+      if (modoAuth === "register") {
+        if (senha.length < 8) {
+          if (errEl) errEl.textContent = "A senha deve ter pelo menos 8 caracteres.";
+          return;
+        }
+        if (senha !== confirma) {
+          if (errEl) errEl.textContent = "A confirmação da senha não confere.";
+          return;
+        }
+      }
+
+      btnLogin.disabled = true;
+      const textoOriginal = btnLogin.textContent;
+      btnLogin.textContent = "Conectando...";
+
+      try {
+        const endpoint = modoAuth === "register" ? "/api/auth/register" : "/api/auth/login";
+        const payload = modoAuth === "register" ? { nome, usuario, senha } : { usuario, senha };
+
+        const res = await fetchComTimeout(`${apiBase}${endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        }, 25000);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (errEl) errEl.textContent = data.error || `Falha na autenticação (HTTP ${res.status}).`;
+          return;
+        }
+        if (!data.token) {
+          if (errEl) errEl.textContent = "Servidor não retornou token de sessão.";
+          return;
+        }
+        token = data.token;
+        usuarioLogado = data.usuario?.usuario || usuario;
+        try { localStorage.setItem("pg_token", token); localStorage.setItem("pg_api", apiBase); localStorage.setItem("pg_user", usuarioLogado); } catch {}
+        await carregarPainel();
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err?.name === "AbortError"
+            ? "O servidor demorou para responder (cold start no Render). Tente novamente."
+            : "Falha de rede/CORS ao conectar no backend. Verifique a URL da API.";
+        }
+      } finally {
+        btnLogin.disabled = false;
+        btnLogin.textContent = textoOriginal;
+      }
+    }
+
+    function sair() {
+      token = "";
+      try { localStorage.removeItem("pg_token"); } catch {}
+      document.getElementById("painel-screen").style.display = "none";
+      document.getElementById("login-screen").style.display = "block";
+    }
+
+    const RAIO_MAX_KM = 30;
+    function calcularTaxaPadrao30Km(km) { return km <= 2 ? 7 : Number((7 + (Math.ceil(km) - 2) * 2).toFixed(2)); }
+    function renderizarInputsKm30() {
+      const grid = document.getElementById("km-grid-30");
+      grid.innerHTML = Array.from({ length: RAIO_MAX_KM }, (_, i) => `<div><label for="km-${i + 1}">Até ${i + 1} km</label><input type="number" step="0.5" min="0" id="km-${i + 1}"></div>`).join("");
+    }
+    function preencherTarifas(data) {
+      renderizarInputsKm30();
+      const loja = data.loja || {};
+      const tarifaKm = loja.tarifaKm || {};
+      document.getElementById("entrega-ativa").checked = loja.entregaAtiva !== false;
+      document.getElementById("tempo-entrega-input").value = loja.tempoEntrega || "";
+      for (let km = 1; km <= RAIO_MAX_KM; km++) {
+        const el = document.getElementById(`km-${km}`);
+        if (el) el.value = tarifaKm[String(km)] ?? calcularTaxaPadrao30Km(km);
+      }
+      atualizarBadgeEntrega();
+    }
+
+    const DIAS_SEMANA = [["seg","Segunda-feira"],["ter","Terça-feira"],["qua","Quarta-feira"],["qui","Quinta-feira"],["sex","Sexta-feira"],["sab","Sábado"],["dom","Domingo"]];
+    let pausasHorarios = [];
+    function renderizarHorarios(horarios = {}) {
+      const dias = horarios.dias || {};
+      pausasHorarios = Array.isArray(horarios.pausas) ? horarios.pausas : [];
+      document.getElementById("grid-horarios-dias").innerHTML = DIAS_SEMANA.map(([key, label]) => {
+        const cfg = dias[key] || { aberto: true, abre: "18:00", fecha: "23:30" };
+        return `<div class="hf-dia-item" style="cursor:default;flex-wrap:wrap;"><strong class="hf-dia-nome" style="min-width:125px;">${label}</strong><div style="display:flex;gap:8px;align-items:center;"><label class="switch-wrap" style="margin:0;"><input type="checkbox" id="hor-aberto-${key}" ${cfg.aberto !== false ? "checked" : ""}><span>Aberto</span></label><input type="time" id="hor-abre-${key}" value="${escapeHtml(cfg.abre || "18:00")}" style="width:auto;"><span>às</span><input type="time" id="hor-fecha-${key}" value="${escapeHtml(cfg.fecha || "23:30")}" style="width:auto;"></div></div>`;
+      }).join("");
+    }
+    async function carregarHorarios() {
+      const res = await fetchComTimeout(`${apiBase}/api/horarios`, { cache: "no-store" }).catch(() => null);
+      if (res && res.ok) renderizarHorarios(await res.json().catch(() => ({})));
+    }
+    async function salvarHorarios() {
+      const dias = {};
+      for (const [key] of DIAS_SEMANA) dias[key] = { aberto: Boolean(document.get
