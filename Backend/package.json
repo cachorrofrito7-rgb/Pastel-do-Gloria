@@ -1,10 +1,10 @@
 {
   "name": "pastel-do-gloria",
   "version": "1.0.0",
-  "main": "server.js",
+  "main": "Backend/server.js",
   "scripts": {
-    "start": "node server.js",
-    "check": "node --check server.js"
+    "start": "node Backend/server.js",
+    "check": "node --check Backend/server.js"
   },
   "dependencies": {
     "express": "^4.19.2",
