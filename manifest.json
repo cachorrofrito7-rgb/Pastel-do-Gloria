@@ -1,0 +1,8 @@
+{
+  "name": "Painel Pastel do Glória",
+  "short_name": "Pastel do Glória",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F5F3F4",
+  "theme_color": "#EA1D2C"
+}
